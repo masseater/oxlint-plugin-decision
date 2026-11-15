@@ -6,4 +6,4 @@ Starting point: a project with `fail.js` (logs `user.email` and `user.phone`) an
 
 The task is done when `oxlint -c oxlint.config.ts` reports `fail.js` under a `team/<rule id>` diagnostic. It must report nothing for `pass.js`. The API key must not be written into the plugin file or the config. A rule that is defined but not turned on in `oxlint.config.ts` must send no request.
 
-`tests/skill-write-decision-rules.test.ts` checks the expected solution and the mistakes the skill warns about. It runs them against a mock OpenRouter server.
+`src/skill-write-decision-rules.test.ts` checks the expected solution and the mistakes the skill warns about. It runs them against a mock OpenRouter server.

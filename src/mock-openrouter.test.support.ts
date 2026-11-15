@@ -3,10 +3,10 @@ import { Context, Effect, Layer, Option, Record as Rec, Ref, Schema, String as S
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
 
-import { FIRST_HIT, NO_HITS, answer, isRefinement } from "./mock-answers.ts";
-import { RawBodySchema, normalized, rejectionOf } from "./mock-body.ts";
-import type { Body, RawBody } from "./mock-body.ts";
-import type { TestError } from "./oxlint.ts";
+import { FIRST_HIT, NO_HITS, answer, isRefinement } from "./mock-answers.test.support.ts";
+import { RawBodySchema, normalized, rejectionOf } from "./mock-body.test.support.ts";
+import type { Body, RawBody } from "./mock-body.test.support.ts";
+import type { TestError } from "./oxlint.test.support.ts";
 
 const UNAUTHORIZED = 401;
 const TOO_MANY_REQUESTS = 429;
@@ -29,7 +29,7 @@ interface MockShape extends MockState {
 }
 
 class MockOpenRouter extends Context.Service<MockOpenRouter, MockShape>()(
-  "@r_masseater/oxlint-plugin-decision/tests/mock-openrouter/MockOpenRouter",
+  "@r_masseater/oxlint-plugin-decision/mock-openrouter.test.support/MockOpenRouter",
 ) {}
 
 const unauthorized = HttpServerResponse.jsonUnsafe(

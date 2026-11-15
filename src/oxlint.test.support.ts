@@ -19,11 +19,10 @@ import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
-import { CACHE_DIR } from "#src/cache.ts";
-import { toJson } from "#src/runtime.ts";
-import type { DecisionPluginSetup } from "#src/types.ts";
-
-import { MockOpenRouter } from "./mock-openrouter.ts";
+import { CACHE_DIR } from "./cache.ts";
+import { MockOpenRouter } from "./mock-openrouter.test.support.ts";
+import { toJson } from "./runtime.ts";
+import type { DecisionPluginSetup } from "./types.ts";
 
 const DATA_FIRST_ARITY = 2;
 

@@ -2,9 +2,7 @@ import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } f
 import type { Scope } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
-import type { DecisionPluginSetup, DecisionRule } from "#src/types.ts";
-
-import type { MockOpenRouter } from "./mock-openrouter.ts";
+import type { MockOpenRouter } from "./mock-openrouter.test.support.ts";
 import {
   cacheDirOf,
   diagnosticsOf,
@@ -13,8 +11,15 @@ import {
   projectFilesFor,
   runOxlint,
   writeProject,
-} from "./oxlint.ts";
-import type { OxlintDiagnostic, OxlintRun, OxlintSpan, Services, TestError } from "./oxlint.ts";
+} from "./oxlint.test.support.ts";
+import type {
+  OxlintDiagnostic,
+  OxlintRun,
+  OxlintSpan,
+  Services,
+  TestError,
+} from "./oxlint.test.support.ts";
+import type { DecisionPluginSetup, DecisionRule } from "./types.ts";
 
 const SOURCE =
   "// Context 🐱\nexport function logUser(user) {\n\n\tconsole.log(user.email, user.phone);  \n}\n";

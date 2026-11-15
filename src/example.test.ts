@@ -3,8 +3,16 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } from "effect";
 
-import { FAILED, PASSED, TIMEOUT, lintExample, modelOf, outputOf, withMock } from "./fixtures.ts";
-import { loggedRequests } from "./mock-openrouter.ts";
+import {
+  FAILED,
+  PASSED,
+  TIMEOUT,
+  lintExample,
+  modelOf,
+  outputOf,
+  withMock,
+} from "./fixtures.test.support.ts";
+import { loggedRequests } from "./mock-openrouter.test.support.ts";
 import {
   cacheDirOf,
   decisionLines,
@@ -13,8 +21,8 @@ import {
   mockEnv,
   packageRoot,
   removeCache,
-} from "./oxlint.ts";
-import type { TestError } from "./oxlint.ts";
+} from "./oxlint.test.support.ts";
+import type { TestError } from "./oxlint.test.support.ts";
 
 const TWO = 2;
 const FOUR = 4;

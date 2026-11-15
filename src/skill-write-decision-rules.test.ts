@@ -4,11 +4,9 @@ import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/util
 import { Effect, Array as Arr, String as Str, pipe } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
-import { toJson } from "#src/runtime.ts";
-
-import { FAILED, PASSED, TIMEOUT, outputOf, withMock } from "./fixtures.ts";
-import { loggedRequests } from "./mock-openrouter.ts";
-import type { MockOpenRouter } from "./mock-openrouter.ts";
+import { FAILED, PASSED, TIMEOUT, outputOf, withMock } from "./fixtures.test.support.ts";
+import { loggedRequests } from "./mock-openrouter.test.support.ts";
+import type { MockOpenRouter } from "./mock-openrouter.test.support.ts";
 import {
   configSource,
   decisionLines,
@@ -16,8 +14,9 @@ import {
   pluginPath,
   runOxlint,
   writeProject,
-} from "./oxlint.ts";
-import type { OxlintRun, Services } from "./oxlint.ts";
+} from "./oxlint.test.support.ts";
+import type { OxlintRun, Services } from "./oxlint.test.support.ts";
+import { toJson } from "./runtime.ts";
 
 const FAIL_SOURCE =
   'export const load = (user) => console.log("loaded", user.email, user.phone);\n';

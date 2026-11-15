@@ -3,10 +3,22 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, Option, Order, Schema, String as Str, pipe } from "effect";
 
-import type { DecisionPluginSetup } from "#src/types.ts";
-
-import { RESPAN, TIMEOUT, callRule, lintProject, outputOf, withMock } from "./fixtures.ts";
-import { decisionLines, mockEnv, projectFilesFor, runOxlint, writeProject } from "./oxlint.ts";
+import {
+  RESPAN,
+  TIMEOUT,
+  callRule,
+  lintProject,
+  outputOf,
+  withMock,
+} from "./fixtures.test.support.ts";
+import {
+  decisionLines,
+  mockEnv,
+  projectFilesFor,
+  runOxlint,
+  writeProject,
+} from "./oxlint.test.support.ts";
+import type { DecisionPluginSetup } from "./types.ts";
 
 const SOURCE = "ok();\nconsole.log(user.email, user.phone);\n";
 const LOG_ONLY = "console.log(user.email, user.phone);\n";

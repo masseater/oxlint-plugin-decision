@@ -3,13 +3,19 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, Layer, Option, pipe } from "effect";
 
-import { yesByLabel } from "#src/cloudflare-chat.ts";
-
-import { FAILED, PASSED, TIMEOUT, callRule, lintProject, outputOf } from "./fixtures.ts";
-import { MockCloudflareLayer, cloudflareEnv, loggedChats } from "./mock-cloudflare.ts";
-import type { LoggedChat, MockCloudflare } from "./mock-cloudflare.ts";
-import { decisionLines } from "./oxlint.ts";
-import type { OxlintRun, Services, TestError } from "./oxlint.ts";
+import { yesByLabel } from "./cloudflare-chat.ts";
+import {
+  FAILED,
+  PASSED,
+  TIMEOUT,
+  callRule,
+  lintProject,
+  outputOf,
+} from "./fixtures.test.support.ts";
+import { MockCloudflareLayer, cloudflareEnv, loggedChats } from "./mock-cloudflare.test.support.ts";
+import type { LoggedChat, MockCloudflare } from "./mock-cloudflare.test.support.ts";
+import { decisionLines } from "./oxlint.test.support.ts";
+import type { OxlintRun, Services, TestError } from "./oxlint.test.support.ts";
 
 type CloudflareTest<Value = void> = Effect.Effect<Value, TestError, Services | MockCloudflare>;
 

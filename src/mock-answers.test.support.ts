@@ -8,8 +8,8 @@ import {
   Function as Fn,
 } from "effect";
 
-import { LOCATION_SUFFIX } from "./mock-body.ts";
-import type { Body, Question } from "./mock-body.ts";
+import { LOCATION_SUFFIX } from "./mock-body.test.support.ts";
+import type { Body, Question } from "./mock-body.test.support.ts";
 
 const DATA_FIRST_ARITY_3 = 3;
 

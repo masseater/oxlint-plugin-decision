@@ -15,9 +15,8 @@ import {
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
 
-import type { YesNo } from "#src/cloudflare-chat.ts";
-
-import type { TestError } from "./oxlint.ts";
+import type { YesNo } from "./cloudflare-chat.ts";
+import type { TestError } from "./oxlint.test.support.ts";
 
 type Answer = YesNo;
 
@@ -56,7 +55,7 @@ interface MockShape {
 }
 
 class MockCloudflare extends Context.Service<MockCloudflare, MockShape>()(
-  "@r_masseater/oxlint-plugin-decision/tests/mock-cloudflare/MockCloudflare",
+  "@r_masseater/oxlint-plugin-decision/mock-cloudflare.test.support/MockCloudflare",
 ) {}
 
 const logprobOf = (answer: Answer, word: Answer): number =>

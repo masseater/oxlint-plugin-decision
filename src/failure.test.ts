@@ -3,8 +3,16 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Effect, String as Str } from "effect";
 
-import { FAILED, PASSED, TIMEOUT, callRule, lintProject, outputOf, withMock } from "./fixtures.ts";
-import { decisionLines, mockEnv } from "./oxlint.ts";
+import {
+  FAILED,
+  PASSED,
+  TIMEOUT,
+  callRule,
+  lintProject,
+  outputOf,
+  withMock,
+} from "./fixtures.test.support.ts";
+import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
 
 const SOURCE = "console.log(user.email, user.phone);\n";
 const REASON = "http 401: bad key";

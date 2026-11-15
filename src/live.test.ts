@@ -15,9 +15,7 @@ import {
 } from "effect";
 import type { Scope } from "effect";
 
-import { toJson } from "#src/runtime.ts";
-
-import { RESPAN, TIMEOUT, outputOf } from "./fixtures.ts";
+import { RESPAN, TIMEOUT, outputOf } from "./fixtures.test.support.ts";
 import {
   configSource,
   decisionLines,
@@ -25,8 +23,9 @@ import {
   pluginPath,
   runOxlint,
   writeProject,
-} from "./oxlint.ts";
-import type { Services, TestError } from "./oxlint.ts";
+} from "./oxlint.test.support.ts";
+import type { Services, TestError } from "./oxlint.test.support.ts";
+import { toJson } from "./runtime.ts";
 
 const JEV_MODEL = "openrouter/~typesafe/jev-latest";
 const PROVIDER_FAILURE = /http \d+|network:|timeout|is not set/u;

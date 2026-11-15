@@ -3,10 +3,8 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, Option, Record as Rec, String as Str, pipe } from "effect";
 
-import type { CiBehavior } from "#src/types.ts";
-
-import { FAILED, PASSED, TIMEOUT, withMock } from "./fixtures.ts";
-import type { MockTest } from "./fixtures.ts";
+import { FAILED, PASSED, TIMEOUT, withMock } from "./fixtures.test.support.ts";
+import type { MockTest } from "./fixtures.test.support.ts";
 import {
   LARGE_SOURCE,
   LOG_CALL,
@@ -15,9 +13,10 @@ import {
   lineOf,
   locationProject,
   spanOf,
-} from "./location-fixture.ts";
-import { loggedRequests } from "./mock-openrouter.ts";
-import type { OxlintDiagnostic } from "./oxlint.ts";
+} from "./location-fixture.test.support.ts";
+import { loggedRequests } from "./mock-openrouter.test.support.ts";
+import type { OxlintDiagnostic } from "./oxlint.test.support.ts";
+import type { CiBehavior } from "./types.ts";
 
 const FIRST_LINE = 1;
 const CALL_LINE = 4;

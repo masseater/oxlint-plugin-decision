@@ -3,10 +3,9 @@ import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { Effect, Array as Arr, Record as Rec, pipe } from "effect";
 
-import type { Answers, DecisionRequest, NoulAnswer } from "#src/types.ts";
-import { mergeResponses, wireRequestsFor } from "#src/wire.ts";
-
-import { TIMEOUT } from "./fixtures.ts";
+import { TIMEOUT } from "./fixtures.test.support.ts";
+import type { Answers, DecisionRequest, NoulAnswer } from "./types.ts";
+import { mergeResponses, wireRequestsFor } from "./wire.ts";
 
 const RESPAN = "respan/span-01-lite";
 const SERVED = "respan/span-01-lite-20260925";

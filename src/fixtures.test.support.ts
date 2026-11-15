@@ -1,12 +1,11 @@
 import { Effect, Layer, Record as Rec, Function as Fn } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
-import type { DecisionPluginSetup, DecisionRule } from "#src/types.ts";
-
-import { MockOpenRouterLayer } from "./mock-openrouter.ts";
-import type { LoggedRequest, MockOpenRouter } from "./mock-openrouter.ts";
-import { packageRoot, projectFilesFor, runOxlint, writeProject } from "./oxlint.ts";
-import type { OxlintRun, Services, TestError } from "./oxlint.ts";
+import { MockOpenRouterLayer } from "./mock-openrouter.test.support.ts";
+import type { LoggedRequest, MockOpenRouter } from "./mock-openrouter.test.support.ts";
+import { packageRoot, projectFilesFor, runOxlint, writeProject } from "./oxlint.test.support.ts";
+import type { OxlintRun, Services, TestError } from "./oxlint.test.support.ts";
+import type { DecisionPluginSetup, DecisionRule } from "./types.ts";
 
 const DATA_FIRST_ARITY = 2;
 

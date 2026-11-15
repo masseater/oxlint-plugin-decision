@@ -2,9 +2,9 @@ import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Effect, Layer, Match, Option, String as Str } from "effect";
 
-import { openRouter } from "#src/openrouter.ts";
-import { envNameOf, envOf, failsInCi, messageOf, runOrElse, warnOnce } from "#src/runtime.ts";
-import type { ResolvedOptions } from "#src/types.ts";
+import { openRouter } from "./openrouter.ts";
+import { envNameOf, envOf, failsInCi, messageOf, runOrElse, warnOnce } from "./runtime.ts";
+import type { ResolvedOptions } from "./types.ts";
 
 const TIMEOUT_MS = 5;
 const NETWORK = "network: ";

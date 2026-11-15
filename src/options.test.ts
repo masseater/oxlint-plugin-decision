@@ -2,11 +2,11 @@ import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual, throws } from "@effect/vitest/utils";
 import { Effect, Layer, Array as Arr, pipe } from "effect";
 
-import { cloudflare } from "#src/cloudflare.ts";
-import { REPORT_LOC, snippetNodeFor } from "#src/nodes.ts";
-import { openRouter } from "#src/openrouter.ts";
-import { resolveOptions } from "#src/options.ts";
-import type { AstNode, DecisionRule } from "#src/types.ts";
+import { cloudflare } from "./cloudflare.ts";
+import { REPORT_LOC, snippetNodeFor } from "./nodes.ts";
+import { openRouter } from "./openrouter.ts";
+import { resolveOptions } from "./options.ts";
+import type { AstNode, DecisionRule } from "./types.ts";
 
 const SIGNATURE_LINE = 10;
 const SIGNATURE_COLUMN = 7;

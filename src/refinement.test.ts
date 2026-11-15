@@ -13,11 +13,8 @@ import {
   pipe,
 } from "effect";
 
-import { toJson } from "#src/runtime.ts";
-import type { CiBehavior } from "#src/types.ts";
-
-import { FAILED, TIMEOUT, outputOf, withMock } from "./fixtures.ts";
-import type { MockTest } from "./fixtures.ts";
+import { FAILED, TIMEOUT, outputOf, withMock } from "./fixtures.test.support.ts";
+import type { MockTest } from "./fixtures.test.support.ts";
 import {
   LARGE_SOURCE,
   SOURCE,
@@ -25,10 +22,12 @@ import {
   fileRule,
   lineOf,
   locationProject,
-} from "./location-fixture.ts";
-import { loggedRequests } from "./mock-openrouter.ts";
-import { firstSpan } from "./oxlint.ts";
-import type { TestError } from "./oxlint.ts";
+} from "./location-fixture.test.support.ts";
+import { loggedRequests } from "./mock-openrouter.test.support.ts";
+import { firstSpan } from "./oxlint.test.support.ts";
+import type { TestError } from "./oxlint.test.support.ts";
+import { toJson } from "./runtime.ts";
+import type { CiBehavior } from "./types.ts";
 
 const FIRST_LINE = 1;
 const CALL_LINE = 4;

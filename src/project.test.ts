@@ -3,9 +3,6 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, Option, Order, String as Str, pipe } from "effect";
 
-import { toJson } from "#src/runtime.ts";
-import type { RuleContext } from "#src/types.ts";
-
 import {
   FAILED,
   PASSED,
@@ -17,11 +14,13 @@ import {
   outputOf,
   questionCount,
   withMock,
-} from "./fixtures.ts";
-import { loggedRequests } from "./mock-openrouter.ts";
-import type { LoggedRequest } from "./mock-openrouter.ts";
-import { decisionLines, mockEnv } from "./oxlint.ts";
-import type { Services, TestError } from "./oxlint.ts";
+} from "./fixtures.test.support.ts";
+import { loggedRequests } from "./mock-openrouter.test.support.ts";
+import type { LoggedRequest } from "./mock-openrouter.test.support.ts";
+import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
+import type { Services, TestError } from "./oxlint.test.support.ts";
+import { toJson } from "./runtime.ts";
+import type { RuleContext } from "./types.ts";
 
 const ONE = 1;
 const TWO = 2;

@@ -3,13 +3,12 @@ import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, Option, Order, Record as Rec, pipe } from "effect";
 
-import type { DecisionOptions, RuleAnswer } from "#src/types.ts";
-
-import { RESPAN, TIMEOUT, callRule, lintProject, withMock } from "./fixtures.ts";
-import { loggedRequests } from "./mock-openrouter.ts";
-import type { MockOpenRouter } from "./mock-openrouter.ts";
-import { decisionLines, mockEnv } from "./oxlint.ts";
-import type { Services, TestError } from "./oxlint.ts";
+import { RESPAN, TIMEOUT, callRule, lintProject, withMock } from "./fixtures.test.support.ts";
+import { loggedRequests } from "./mock-openrouter.test.support.ts";
+import type { MockOpenRouter } from "./mock-openrouter.test.support.ts";
+import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
+import type { Services, TestError } from "./oxlint.test.support.ts";
+import type { DecisionOptions, RuleAnswer } from "./types.ts";
 
 const SOURCE = "ok();\nconsole.log(user.email, user.phone);\n";
 

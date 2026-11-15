@@ -3,11 +3,17 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
 
-import type { DecisionRule } from "#src/types.ts";
-
-import { PASSED, TIMEOUT, callRule, lintProject, outputOf, withMock } from "./fixtures.ts";
-import { loggedRequests } from "./mock-openrouter.ts";
-import { decisionLines, mockEnv } from "./oxlint.ts";
+import {
+  PASSED,
+  TIMEOUT,
+  callRule,
+  lintProject,
+  outputOf,
+  withMock,
+} from "./fixtures.test.support.ts";
+import { loggedRequests } from "./mock-openrouter.test.support.ts";
+import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
+import type { DecisionRule } from "./types.ts";
 
 const STRING_SELECT: object = { select: "console" };
 

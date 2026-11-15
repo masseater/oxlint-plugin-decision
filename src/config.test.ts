@@ -3,12 +3,11 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Effect, Array as Arr, String as Str, pipe } from "effect";
 
-import { toJson } from "#src/runtime.ts";
-import type { DecisionPluginSetup, DecisionRule } from "#src/types.ts";
-
-import { PASSED, TIMEOUT, lintProject, outputOf } from "./fixtures.ts";
-import { configSource, pluginPath, runOxlint, writeProject } from "./oxlint.ts";
-import type { Services, TestError } from "./oxlint.ts";
+import { PASSED, TIMEOUT, lintProject, outputOf } from "./fixtures.test.support.ts";
+import { configSource, pluginPath, runOxlint, writeProject } from "./oxlint.test.support.ts";
+import type { Services, TestError } from "./oxlint.test.support.ts";
+import { toJson } from "./runtime.ts";
+import type { DecisionPluginSetup, DecisionRule } from "./types.ts";
 
 const UNKNOWN_OPTION: object = { foo: 1 };
 const REPO_CONTEXT: object = { context: { scope: "repo" } };
