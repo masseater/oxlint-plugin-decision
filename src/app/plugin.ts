@@ -18,8 +18,7 @@ import {
   visitorFor,
 } from "#/features/judge-code/index.ts";
 
-import { cloudflare } from "./cloudflare.ts";
-import { typesafe } from "./typesafe.ts";
+import { decisionProviders } from "./providers.ts";
 
 const DEFAULT_NAME = "decision";
 
@@ -59,17 +58,16 @@ const memoizedRules = (
 
 export const createDecisionPlugin = (setup: DecisionPluginSetup): DecisionPlugin => {
   const name = setup.name ?? DEFAULT_NAME;
-  const providers: Readonly<Record<string, DecisionProvider>> = Rec.fromEntries(
-    pipe(
-      [cloudflare, typesafe],
-      Arr.map((provider) => [provider.name, provider]),
-    ),
-  );
   const rules = checkRules(setup.rules);
   const options = optionsOf(setup);
-  const resolve = memoized((settings) => resolveOptions({ options, settings }, rules, providers));
+  const resolve = memoized((settings) =>
+    resolveOptions({ options, settings }, rules, decisionProviders),
+  );
   resolve({});
-  const shared = sharedFile((settings) => resolve(settings[name]), memoizedRules(providers));
+  const shared = sharedFile(
+    (settings) => resolve(settings[name]),
+    memoizedRules(decisionProviders),
+  );
 
   return {
     meta: { name },

@@ -11,15 +11,13 @@ import {
   snippetNodeFor,
   optionsError,
   truncateSnippet,
-  envNameOf,
-  envOf,
+  missingEnvOf,
   failsInCi,
   nowMs,
   warnOnce,
 } from "#/entities/decision/index.ts";
 import type {
   AstNode,
-  DecisionProvider,
   Match,
   ModelRef,
   ResolvedOptions,
@@ -64,15 +62,8 @@ export type RuleFor = (rule: ResolvedRule, options: unknown) => ResolvedRule;
 
 const raisedMissing = new Set<string>();
 
-const missingEnvOf = (options: ResolvedOptions, provider: DecisionProvider): readonly string[] =>
-  pipe(
-    provider.requiredEnv,
-    Arr.map((name) => envNameOf(options.env, name)),
-    Arr.filter((name) => Option.isNone(envOf(name))),
-  );
-
 const isAvailable = (options: ResolvedOptions, { provider }: ModelRef): boolean => {
-  const missingNames = missingEnvOf(options, provider);
+  const missingNames = missingEnvOf(options.env, provider);
   if (Arr.isReadonlyArrayEmpty(missingNames)) {
     return true;
   }

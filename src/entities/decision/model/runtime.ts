@@ -1,4 +1,5 @@
 import {
+  Array as Arr,
   Cause,
   DateTime,
   Config,
@@ -8,11 +9,12 @@ import {
   Option,
   Schema,
   String as Str,
+  pipe,
   Function as Fn,
 } from "effect";
 
 import { PREFIX } from "./options.ts";
-import type { ResolvedOptions } from "./types.ts";
+import type { DecisionProvider, ResolvedOptions } from "./types.ts";
 
 const DATA_FIRST_ARITY = 2;
 
@@ -55,6 +57,19 @@ export const envNameOf: {
 } = Fn.dual(
   DATA_FIRST_ARITY,
   (env: Readonly<Record<string, string>>, name: string): string => env[name] ?? name,
+);
+
+export const missingEnvOf: {
+  (provider: DecisionProvider): (env: Readonly<Record<string, string>>) => readonly string[];
+  (env: Readonly<Record<string, string>>, provider: DecisionProvider): readonly string[];
+} = Fn.dual(
+  DATA_FIRST_ARITY,
+  (env: Readonly<Record<string, string>>, provider: DecisionProvider): readonly string[] =>
+    pipe(
+      provider.requiredEnv,
+      Arr.map((name) => envNameOf(env, name)),
+      Arr.filter((name) => Option.isNone(envOf(name))),
+    ),
 );
 
 export const failsInCi = (options: ResolvedOptions): boolean =>

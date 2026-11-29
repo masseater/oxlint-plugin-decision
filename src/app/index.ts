@@ -1,4 +1,5 @@
 export { defineDecisionRule } from "#/entities/decision/index.ts";
+export { judgeText } from "./judge-text.ts";
 export { createDecisionPlugin } from "./plugin.ts";
 export type {
   ChoiceQuestion,
@@ -24,3 +25,4 @@ export type {
   Severity,
   Target,
 } from "#/entities/decision/index.ts";
+export type { JudgeTextInput, JudgedText, TextRule } from "#/features/judge-code/index.ts";
