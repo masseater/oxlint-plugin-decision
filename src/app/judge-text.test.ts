@@ -8,7 +8,7 @@ import type { JudgedText } from "#/features/judge-code/index.ts";
 
 import { MockCloudflareLayer, cloudflareEnv, loggedRuns } from "./mock-cloudflare.test.support.ts";
 import type { MockCloudflare } from "./mock-cloudflare.test.support.ts";
-import { removeCache, writeProject } from "./oxlint.test.support.ts";
+import { inheritedEnv, removeCache, writeProject } from "./oxlint.test.support.ts";
 import type { Services, TestError } from "./oxlint.test.support.ts";
 
 const TIMEOUT = 60_000;
@@ -30,10 +30,11 @@ const judgeIn = (
     Effect.gen(function* run() {
       const path = yield* Path.Path;
       const script = path.join(import.meta.dirname, "judge-text-run.test.support.ts");
+      const inherited = yield* inheritedEnv;
       const handle = yield* ChildProcess.make(process.execPath, [script, call.text], {
         cwd,
-        env: call.env,
-        extendEnv: true,
+        env: { ...inherited, ...call.env },
+        extendEnv: false,
       });
       const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
       yield* handle.exitCode;

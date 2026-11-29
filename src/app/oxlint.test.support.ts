@@ -82,7 +82,8 @@ export const pluginPath = inPackage("dist", "index.mjs");
 export const cacheDirOf = (root: string): Effect.Effect<string, never, Path.Path> =>
   Path.Path.pipe(Effect.map((path) => path.join(root, CACHE_DIR)));
 
-const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
+/** @internal */
+export const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
   pipe(
     PASSED_ENV,
     Arr.map((name) => Config.option(Config.String(name)).pipe(Effect.orDie)),
