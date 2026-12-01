@@ -30,7 +30,6 @@ export default defineConfig({
   },
   run: {
     tasks: {
-      verify: { command: [], dependsOn: ["test"] },
       build: { command: "vp pack", cache: LOCKED },
       test: {
         command: "vp test run --exclude='src/**/*live.test.ts'",
