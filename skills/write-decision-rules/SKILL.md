@@ -18,7 +18,7 @@ metadata:
 sources:
   - src/**
   - README.md
-  - example/**
+  - fixtures/example/**
   - src/app/skill-write-decision-rules.task.md
   - src/app/skill-write-decision-rules.test.ts
 ---

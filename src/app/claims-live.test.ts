@@ -56,7 +56,7 @@ const claimsLive = (
     Effect.gen(function* test() {
       const fs = yield* FileSystem.FileSystem;
       const key = yield* Config.Redacted("TYPESAFE_API_KEY");
-      const example = yield* fromRoot("example-presets", "claims");
+      const example = yield* fromRoot("fixtures", "presets", "claims");
       const cwd = yield* tempProject({
         "cart.js": yield* fs.readFileString(`${example}/cart.js`),
         "cart.test.js": yield* fs.readFileString(`${example}/cart.test.js`),

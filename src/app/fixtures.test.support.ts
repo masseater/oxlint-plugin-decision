@@ -42,7 +42,7 @@ export const lintExample: {
       const cwd = yield* packageRoot;
       return yield* runOxlint({
         cwd,
-        args: ["--format", format, "-c", "example/oxlint.config.ts", "example/"],
+        args: ["--format", format, "-c", "fixtures/example/oxlint.config.ts", "fixtures/example/"],
         env,
       });
     }),

@@ -59,7 +59,7 @@ const aiSlopLive = Effect.scoped(
   Effect.gen(function* test() {
     const fs = yield* FileSystem.FileSystem;
     const key = yield* Config.Redacted("TYPESAFE_API_KEY");
-    const example = yield* fromRoot("example-presets", "ai-slop");
+    const example = yield* fromRoot("fixtures", "presets", "ai-slop");
     const cwd = yield* tempProject({
       "fail.ts": yield* fs.readFileString(`${example}/fail.ts`),
       "pass.ts": yield* fs.readFileString(`${example}/pass.ts`),

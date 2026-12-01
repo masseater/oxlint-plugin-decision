@@ -182,7 +182,7 @@ const loadsEntry = (entry: (typeof ENTRIES)[number]): Check =>
   );
 
 const customExample = Effect.gen(function* test() {
-  const cwd = yield* fromRoot("example-presets", "custom");
+  const cwd = yield* fromRoot("fixtures", "presets", "custom");
   const run = yield* oxlint(cwd, ["--format", "unix", "-c", "oxlint.config.ts", "handler.js"], {});
   strictEqual(run.status, PASSED, outputOf(run));
   assertInclude(

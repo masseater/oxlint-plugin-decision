@@ -83,13 +83,17 @@ const exampleProject = ({
     const root = yield* packageRoot;
     const plugin2 = yield* pluginPath;
     return yield* writeProject({
-      "plugin.mjs": livePlugin(path.join(root, "example", "plugin.mjs"), plugin2, cutoff),
+      "plugin.mjs": livePlugin(
+        path.join(root, "fixtures", "example", "plugin.mjs"),
+        plugin2,
+        cutoff,
+      ),
       "oxlint.config.ts": configSource({
         jsPlugins: ["./plugin.mjs"],
         rules,
       }),
-      "fail.js": yield* fs.readFileString(path.join(root, "example", "fail.js")),
-      "pass.js": yield* fs.readFileString(path.join(root, "example", "pass.js")),
+      "fail.js": yield* fs.readFileString(path.join(root, "fixtures", "example", "fail.js")),
+      "pass.js": yield* fs.readFileString(path.join(root, "fixtures", "example", "pass.js")),
     });
   });
 

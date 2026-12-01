@@ -130,7 +130,7 @@ export const exampleFiles: Effect.Effect<Env, PlatformError, Services> = Effect.
       pipe(
         EXAMPLE_FILES,
         Arr.map((name) =>
-          Effect.flatMap(fromRoot("example-presets", name), (file) => fs.readFileString(file)),
+          Effect.flatMap(fromRoot("fixtures", "presets", name), (file) => fs.readFileString(file)),
         ),
       ),
       { concurrency: 1 },

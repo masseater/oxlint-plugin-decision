@@ -127,7 +127,7 @@ const exampleFile = (
 ): Effect.Effect<string, PlatformError, FileSystem.FileSystem | Services> =>
   Effect.gen(function* read() {
     const fs = yield* FileSystem.FileSystem;
-    const file = yield* fromRoot("example-presets", "ai-slop", name);
+    const file = yield* fromRoot("fixtures", "presets", "ai-slop", name);
     return yield* fs.readFileString(file);
   });
 

@@ -4,7 +4,6 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   msch: {
     publish: { installSize: "13 MB" },
-    lint: { ignorePatterns: ["example/**", "example-presets/**"] },
   },
   pack: {
     entry: {
