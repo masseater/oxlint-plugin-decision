@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/oxlint-plugin-decision",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "description": "Oxlint JS plugin that lints code with plain-English rules answered by decision models: Clef on Workers AI or Jev on the Typesafe System One API.",
   "keywords": [
     "ai-gateway",
@@ -44,30 +44,12 @@
   },
   "publishConfig": {
     "exports": {
-      ".": {
-        "types": "./dist/index.d.mts",
-        "default": "./dist/index.mjs"
-      },
-      "./presets": {
-        "types": "./dist/presets/index.d.mts",
-        "default": "./dist/presets/index.mjs"
-      },
-      "./presets/recommended": {
-        "types": "./dist/presets/recommended.d.mts",
-        "default": "./dist/presets/recommended.mjs"
-      },
-      "./presets/strict": {
-        "types": "./dist/presets/strict.d.mts",
-        "default": "./dist/presets/strict.mjs"
-      },
-      "./presets/review-only": {
-        "types": "./dist/presets/review-only.d.mts",
-        "default": "./dist/presets/review-only.mjs"
-      },
-      "./presets/ai-slop": {
-        "types": "./dist/presets/ai-slop.d.mts",
-        "default": "./dist/presets/ai-slop.mjs"
-      },
+      ".": "./dist/index.mjs",
+      "./presets": "./dist/presets.mjs",
+      "./presets/recommended": "./dist/presets/recommended.mjs",
+      "./presets/strict": "./dist/presets/strict.mjs",
+      "./presets/review-only": "./dist/presets/review-only.mjs",
+      "./presets/ai-slop": "./dist/presets/ai-slop.mjs",
       "./package.json": "./package.json"
     },
     "access": "public",

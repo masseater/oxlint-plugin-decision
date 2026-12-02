@@ -139,7 +139,7 @@ const askedWhere = (preset: Preset): Effect.Effect<void, PlatformError, Services
   Effect.scoped(
     Effect.gen(function* test() {
       const core = yield* fromRoot("dist", "index.mjs");
-      const entry = yield* fromRoot("dist", "presets", "index.mjs");
+      const entry = yield* fromRoot("dist", "presets.mjs");
       const cwd = yield* tempProject({
         "plugin.mjs": pluginSource(core, entry, preset),
         "cart.js": yield* exampleFile("cart.js"),
