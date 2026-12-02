@@ -1,4 +1,5 @@
 import type { Plugin, RuleMeta } from "@oxlint/plugins";
+import { usageMeter } from "@r_masseater/masseater-utils/usage-meter";
 import { Array as Arr, Record as Rec, Struct, pipe } from "effect";
 
 import { PREFIX, checkRules, resolveOptions, toJson } from "#/entities/decision/index.ts";
@@ -69,13 +70,16 @@ export const createDecisionPlugin = (setup: DecisionPluginSetup): DecisionPlugin
     memoizedRules(decisionProviders),
   );
 
+  const created = Rec.fromEntries(
+    pipe(
+      rules,
+      Arr.map((rule) => [rule.id, { meta: metaOf(rule), createOnce: visitorFor(shared, rule) }]),
+    ),
+  );
   return {
     meta: { name },
-    rules: Rec.fromEntries(
-      pipe(
-        rules,
-        Arr.map((rule) => [rule.id, { meta: metaOf(rule), createOnce: visitorFor(shared, rule) }]),
-      ),
-    ),
+    rules: usageMeter(import.meta.url)
+      .within(name)
+      .rules(created),
   } satisfies Plugin;
 };
