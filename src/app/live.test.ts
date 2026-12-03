@@ -194,11 +194,13 @@ layer(nodeServices, { excludeTestServices: true })("the live decision model APIs
     () => answersLive,
     TIMEOUT,
   );
+
   it.effect(
     "answers each rule with the model its rule options pick, Jev and Clef in one run",
     () => mixedLive,
     TIMEOUT,
   );
+
   it.effect(
     "logs the probability of every answer about the example",
     () => probabilitiesLive,

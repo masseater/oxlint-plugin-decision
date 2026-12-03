@@ -167,20 +167,24 @@ layer(nodeServices, { excludeTestServices: true })("choosing what to ask about",
     () => withMock(byName),
     TIMEOUT,
   );
+
   it.effect(
     "asks only about calls the selector picks from the AST",
     () => withMock(byCallee),
     TIMEOUT,
   );
+
   it.effect(
     "asks only about elements the selector picks by tag",
     () => withMock(byElement),
     TIMEOUT,
   );
+
   it.effect(
     "sends the comment above a match and skips matches without one",
     () => withMock(withComment),
     TIMEOUT,
   );
+
   it.effect("refuses a select that is not a function", () => refusesNonFunction, TIMEOUT);
 });

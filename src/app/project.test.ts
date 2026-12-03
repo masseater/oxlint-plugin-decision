@@ -181,14 +181,19 @@ layer(nodeServices, { excludeTestServices: true })("linting a project", (it) => 
     () => withMock(askedTwins),
     TIMEOUT,
   );
+
   it.effect("sends every match in a file without a cap", () => withMock(uncapped), TIMEOUT);
+
   it.effect(
     "reports each model's yes as its own diagnostic, one request per model",
     () => withMock(perModel),
     TIMEOUT,
   );
+
   it.effect("lets a rule override the default model", () => withMock(ruleModel), TIMEOUT);
+
   it.effect("sends the source a rule's context scope asks for", () => contexts, TIMEOUT);
+
   it.effect(
     "reads the key and base URL from the variables env names",
     () => withMock(renamedEnv),

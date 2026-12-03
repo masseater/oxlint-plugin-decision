@@ -190,28 +190,35 @@ const asksOnlyTheAddedRule = Effect.scoped(
 
 layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (it) => {
   it.effect("reports a yes answer", () => withCloudflare(reportsYes), TIMEOUT);
+
   it.effect(
     "asks the Workers AI decision model directly",
     () => withCloudflare(sendsTheGatewayRequest),
     TIMEOUT,
   );
+
   it.effect(
     "sends the repository and where it runs to the configured gateway",
     () => withCloudflare(namesTheCaller),
     TIMEOUT,
   );
+
   it.effect("passes on a no answer", () => withCloudflare(passesOnNo), TIMEOUT);
+
   it.effect(
     "warns with the Cloudflare error message",
     () => withCloudflare(warnsOnDenied),
     TIMEOUT,
   );
+
   it.effect(
     "asks each match with only its own snippet",
     () => withCloudflare(asksEachMatchWithItsSnippet),
     TIMEOUT,
   );
+
   it.effect("retries a rate limited request", () => withCloudflare(retriesRateLimits), TIMEOUT);
+
   it.effect(
     "asks only the added rule when the other answers are cached",
     () => withCloudflare(asksOnlyTheAddedRule),

@@ -116,16 +116,20 @@ layer(nodeServices, { excludeTestServices: true })("judgeText", (it) => {
     () => withCloudflare(reportsAYesAsAViolation),
     TIMEOUT,
   );
+
   it.effect("passes a no answer", () => withCloudflare(passesANo), TIMEOUT);
+
   it.effect(
     "returns unknown when the call is refused",
     () => withCloudflare(failsSoftWhenDenied),
     TIMEOUT,
   );
+
   it.effect(
     "asks the model once for the same text",
     () => withCloudflare(asksOnceForTheSameText),
     TIMEOUT,
   );
+
   it.effect("returns unknown when the credentials are not set", () => missingEnv);
 });

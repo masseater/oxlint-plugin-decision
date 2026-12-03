@@ -65,11 +65,14 @@ const explainsTheFailure = Effect.gen(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("a failed decision request", (it) => {
   it.effect("warns and lets the run pass", () => withMock(warnsAndPasses), TIMEOUT);
+
   it.effect("fails the run in CI when ci is fail", () => withMock(failsInCi), TIMEOUT);
+
   it.effect(
     "only warns in CI when the provider budget is spent",
     () => withMock(warnsInCiWhenOutOfBudget),
     TIMEOUT,
   );
+
   it.effect("is explained with its reason", () => withMock(explainsTheFailure), TIMEOUT);
 });

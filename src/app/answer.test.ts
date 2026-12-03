@@ -73,12 +73,15 @@ layer(nodeServices, { excludeTestServices: true })("answer kinds", (it) => {
     () => withMock(classify),
     TIMEOUT,
   );
+
   it.effect(
     "reports a severity rule at or above warn by default",
     () => withMock(severity),
     TIMEOUT,
   );
+
   it.effect("honours a severity rule's minimum", () => withMock(severityAboveError), TIMEOUT);
+
   it.effect(
     "asks a severity rule as a choice between the four levels",
     () => withMock(asksChoice),

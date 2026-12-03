@@ -103,11 +103,13 @@ layer(nodeServices, { excludeTestServices: true })("skill task: write-decision-r
     () => withMock(expectedSolution),
     TIMEOUT,
   );
+
   it.effect(
     "an API key in the plugin setup fails the run",
     () => withMock(keyInSetupIsRefused),
     TIMEOUT,
   );
+
   it.effect(
     "a rule that is not turned on sends no request",
     () => withMock(ruleNotEnabledSendsNothing),

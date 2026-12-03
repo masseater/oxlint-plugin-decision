@@ -202,12 +202,16 @@ layer(nodeServices, { excludeTestServices: true })("the presets", (it) => {
     () => reportsOnlyFail("recommended"),
     TIMEOUT,
   );
+
   it.effect("strict adds the stricter rules", () => reportsOnlyFail("strict"), TIMEOUT);
+
   it.effect("reviewOnly asks only the review rules", () => reportsOnlyFail("reviewOnly"), TIMEOUT);
+
   it.effect.each(ENTRIES)(
     "dist/%s.mjs loads as an oxlint plugin",
     (entry) => loadsEntry(entry),
     TIMEOUT,
   );
+
   it.effect("the custom example combines a preset with its own rule", () => customExample, TIMEOUT);
 });

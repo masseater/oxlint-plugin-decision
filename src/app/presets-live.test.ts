@@ -98,11 +98,13 @@ layer(nodeServices, { excludeTestServices: true })("the presets on Span-01 Lite"
     () => presetLive("recommended"),
     TIMEOUT,
   );
+
   it.effect(
     "strict reports exactly the risky lines of the example",
     () => presetLive("strict"),
     TIMEOUT,
   );
+
   it.effect(
     "review-only reports exactly the lines worth a review",
     () => presetLive("review-only"),

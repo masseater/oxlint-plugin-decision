@@ -159,14 +159,20 @@ const reportLocations = Effect.sync(() => {
 
 layer(Layer.empty)("resolving options", (it) => {
   it.effect("fills the default model and a boolean answer", () => resolvesDefaults);
+
   it.effect("lets oxlint settings override the plugin's own options", () => settingsOverrideCode);
+
   it.effect("refuses a plugin with no rules", () => refusesEmpty);
+
   it.effect("asks each listed model once", () => dedupesModels);
+
   it.effect("refuses a Workers AI model that is not a decision model", () => refusesChatModels);
+
   it.effect(
     "sends the binding for an anonymous function stored under a name",
     () => namesAnonymousFunctions,
   );
+
   it.effect(
     "reports functions on their signature, files on line 1, JSX on its opening tag",
     () => reportLocations,

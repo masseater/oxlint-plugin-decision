@@ -174,5 +174,6 @@ const loadsEntry = Effect.scoped(
 
 layer(nodeServices, { excludeTestServices: true })("the ai-slop rules", (it) => {
   it.effect("ask only about the functions each rule's select picks", () => askedWhere, TIMEOUT);
+
   it.effect("dist/ai-slop.mjs loads as an oxlint plugin", () => loadsEntry, TIMEOUT);
 });

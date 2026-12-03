@@ -143,21 +143,26 @@ const skipsOutsideCi = Effect.gen(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("the example project", (it) => {
   it.effect("reports each rule the model answered yes to", () => withMock(reportsYes), TIMEOUT);
+
   it.effect(
     "sends one request per file with the key and default model",
     () => withMock(oneRequestPerFile),
     TIMEOUT,
   );
+
   it.effect(
     "answers a second run from the cache and re-asks a malformed entry",
     () => withMock(cachesAnswers),
     TIMEOUT,
   );
+
   it.effect(
     "underlines a function's signature and a call's whole expression",
     () => withMock(underlines),
     TIMEOUT,
   );
+
   it.effect("fails the run by default when the key is missing under CI", () => failsInCi, TIMEOUT);
+
   it.effect("warns and skips when the key is missing outside CI", () => skipsOutsideCi, TIMEOUT);
 });

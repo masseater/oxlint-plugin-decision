@@ -74,10 +74,15 @@ const reportsWorkerFailure = Effect.sync(() => {
 
 layer(Layer.empty)("runtime helpers", (it) => {
   it.effect("describes errors and non-errors", () => describesErrors);
+
   it.effect("falls back when an effect fails", () => fallsBack);
+
   it.effect("renames environment variables", () => renamesEnv);
+
   it.effect("reads optional environment variables", () => readsEnv);
+
   it.effect("warns once per reason", () => warnsOnce);
+
   it.effect(
     "reports a worker call that cannot reach the worker as a network failure",
     () => reportsWorkerFailure,

@@ -156,6 +156,7 @@ layer(nodeServices, { excludeTestServices: true })("plugin configuration", (it) 
     () => withMock(registersRules),
     TIMEOUT,
   );
+
   it.effect.each(badConfigs)(
     "refuses a config where %s",
     (badConfig) => refuses(badConfig),

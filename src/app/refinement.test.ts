@@ -210,21 +210,25 @@ layer(nodeServices, { excludeTestServices: true })("refining a large file's loca
     () => withMock(refines),
     TIMEOUT,
   );
+
   it.effect(
     "keeps later findings when a refinement fails, without more requests",
     () => withMock(keepsLaterFindings),
     TIMEOUT,
   );
+
   it.effect.each(failedRefinements)(
     "keeps the finding when refinement fails (%o)",
     (failure) => withMock(preservesFinding(failure)),
     TIMEOUT,
   );
+
   it.effect.each(missingOnce)(
     "retries a malformed location answer on the next run (%o)",
     (missing) => withMock(retriesMalformed(missing)),
     TIMEOUT,
   );
+
   it.effect(
     "retries malformed refinement answers already on disk",
     () => withMock(retriesCorruptCache),

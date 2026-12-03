@@ -152,26 +152,31 @@ layer(nodeServices, { excludeTestServices: true })("locating a file rule's viola
     (newline) => withMock(lineAndColumn(newline)),
     TIMEOUT,
   );
+
   it.effect.each([LINE_SEPARATOR, PARAGRAPH_SEPARATOR])(
     "reports the source span across %j",
     (newline) => spanAcross(newline).pipe(Effect.asVoid, withMock),
     TIMEOUT,
   );
+
   it.effect(
     "keeps the file-level report without a location question",
     () => withMock(withoutLocation),
     TIMEOUT,
   );
+
   it.effect.each(truncations)(
     "never locates a truncated snippet (%o)",
     (truncation) => withMock(neverLocatesTruncated(truncation)),
     TIMEOUT,
   );
+
   it.effect.each(["location-uncertain", "location-unknown"])(
     "caches an uncertain answer and reports at file level (%s)",
     (token) => withMock(cachesUncertain(token)),
     TIMEOUT,
   );
+
   it.effect(
     "does not let a confident location create a violation",
     () => withMock(noViolation),

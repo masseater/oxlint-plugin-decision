@@ -73,5 +73,6 @@ layer(nodeServices)("rule options in the oxlint config", (it) => {
     () => withMock(perRuleModel),
     TIMEOUT,
   );
+
   it.effect("reject an invalid rule option", () => withMock(badRuleOptions), TIMEOUT);
 });

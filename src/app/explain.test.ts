@@ -173,16 +173,20 @@ layer(nodeServices, { excludeTestServices: true })("explain mode", (it) => {
     () => withMock(silentByDefault),
     TIMEOUT,
   );
+
   it.effect(
     "prints each match's question, probabilities and verdict when the option is on",
     () => withMock(textFromOption),
     TIMEOUT,
   );
+
   it.effect(
     "prints JSON lines with each question the model is asked",
     () => withMock(jsonFromEnv),
     TIMEOUT,
   );
+
   it.effect("names the model each rule was asked with", () => withMock(modelPerRule), TIMEOUT);
+
   it.effect("says when an answer came from the cache", () => withMock(cachedOnSecondRun), TIMEOUT);
 });
