@@ -8,22 +8,11 @@ description: >
   explain mode, and keeping request cost under control. Also use when someone wants a lint check
   that a pattern-based linter cannot express. Not for choosing or enabling the ready-made rules in
   @r_masseater/oxlint-plugin-decision/presets.
-metadata:
-  purpose: >
-    Teach an agent to author decision rules with @r_masseater/oxlint-plugin-decision, load them into
-    Oxlint, tune their questions and cutoffs, and avoid the mistakes that silently report nothing or
-    send far more paid requests than intended.
-  type: core
-  library: "@r_masseater/oxlint-plugin-decision"
-sources:
-  - src/**
-  - README.md
-  - fixtures/example/**
-  - src/app/skill-write-decision-rules.task.md
-  - src/app/skill-write-decision-rules.test.ts
 ---
 
 # write-decision-rules
+
+This skill exists to teach an agent to author decision rules with @r_masseater/oxlint-plugin-decision, load them into Oxlint, tune their questions and cutoffs, and avoid the mistakes that silently report nothing or send far more paid requests than intended.
 
 The package root ships no rules; the ready-made ones are under `/presets`. You write each rule as a yes/no (or pick-one) question with `defineDecisionRule`. You bundle the rules with `createDecisionPlugin` in a plugin file of your own. Then you load that file through `jsPlugins` in `oxlint.config.ts` and turn each rule on by name. Decision models return probabilities, never text. So a rule cannot produce an explanation or a fix.
 
@@ -233,3 +222,5 @@ Asking whether a function is named well reports the well-named functions. With t
 1. Run `npx oxlint` (or the CI overlay) on a file that should fail and one that should pass. Result: the failing file gets a diagnostic like `[no-pii-in-logs] cloudflare/... answered yes (0.93 >= 0.80): ...`. The passing file gets none.
 2. If nothing is reported, run once with `OXLINT_DECISION_EXPLAIN=1` and check stderr. A missing match means the target, `select` or `context: { scope: "comment" }` excluded it. An `error` line means the key, timeout or API failed. A low probability means the question or cutoff needs tuning (see [tuning rules](references/tuning.md)).
 3. If the plugin fails to load, fix the rule or setting the thrown error names; do not remove validation.
+
+This skill describes [`src`](../../src), [`README.md`](../../README.md), [`src/app/skill-write-decision-rules.task.md`](../../src/app/skill-write-decision-rules.task.md) and [`src/app/skill-write-decision-rules.test.ts`](../../src/app/skill-write-decision-rules.test.ts).
