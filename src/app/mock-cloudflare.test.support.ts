@@ -119,6 +119,23 @@ const replyFor = (
       { status: UNAUTHORIZED },
     );
   }
+  if (token === "spent") {
+    return HttpServerResponse.jsonUnsafe(
+      {
+        success: false,
+        result: {},
+        messages: [],
+        errors: [
+          {
+            message:
+              "Spend limit exceeded: rule 'rule-id' (cost limit 0.11 per 86400s, sliding) for internal-workers-ai @cf/cloudflare/clef-flash",
+            code: 2045,
+          },
+        ],
+      },
+      { status: TOO_MANY_REQUESTS },
+    );
+  }
   if (token === "busy" && hits === FIRST_HIT) {
     return HttpServerResponse.jsonUnsafe(
       {},

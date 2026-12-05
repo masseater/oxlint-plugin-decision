@@ -2,10 +2,11 @@ import { Array as Arr, Effect, Option, Schedule, Schema, pipe } from "effect";
 import type { Redacted } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
-import { AnswerSchema } from "#/entities/decision/index.ts";
+import { AnswerSchema, OUT_OF_BUDGET } from "#/entities/decision/index.ts";
 import type { DecisionResponse, WireRequest } from "#/entities/decision/index.ts";
 
 const FIRST_REDIRECT = 300;
+const TRANSIENT = /^http (?:408|429|5\d\d):/u;
 const RETRY_INITIAL_MS = 10;
 const RETRY_EXPONENT = 2;
 
@@ -78,17 +79,14 @@ const decisionsOf = (
   return decodeDecisions(response).pipe(Effect.mapError(invalid));
 };
 
+const isTransient = (error: string): boolean => TRANSIENT.test(error) && !OUT_OF_BUDGET.test(error);
+
 /** @internal */
 export const sendSystemOne = Effect.fn("sendSystemOne")(function* sendSystemOne(
   call: SystemOneCall,
   wire: WireRequest,
 ) {
-  const client = (yield* HttpClient.HttpClient).pipe(
-    HttpClient.retryTransient({
-      retryOn: "response-only",
-      schedule: Schedule.exponential(RETRY_INITIAL_MS, RETRY_EXPONENT),
-    }),
-  );
+  const client = yield* HttpClient.HttpClient;
   const response = yield* HttpClientRequest.post(call.url).pipe(
     HttpClientRequest.bearerToken(call.token),
     HttpClientRequest.setHeaders(call.headers),
@@ -99,10 +97,12 @@ export const sendSystemOne = Effect.fn("sendSystemOne")(function* sendSystemOne(
     }),
     client.execute,
     Effect.mapError(({ message }) => `network: ${message}`),
+    Effect.filterOrElse((sent) => sent.status < FIRST_REDIRECT, failureOf),
+    Effect.retry({
+      schedule: Schedule.exponential(RETRY_INITIAL_MS, RETRY_EXPONENT),
+      while: isTransient,
+    }),
   );
-  if (response.status >= FIRST_REDIRECT) {
-    return yield* failureOf(response);
-  }
   const decisions = yield* decisionsOf(response, call.envelope);
   return { model: decisions.model, answers: decisions.answers } satisfies DecisionResponse;
 });

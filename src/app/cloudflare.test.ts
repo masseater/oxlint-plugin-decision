@@ -127,6 +127,21 @@ const retriesRateLimits = Effect.gen(function* test() {
   strictEqual(runs.length, RETRIED);
 });
 
+const ONE_REQUEST = 1;
+
+const stopsAskingOnceTheSpendLimitIsHit = Effect.gen(function* test() {
+  const env = yield* cloudflareEnv("spent");
+  const run = yield* lintProject({
+    files: { "log.js": SOURCE, "other.js": SOURCE },
+    options: { ci: "fail", model: `cloudflare/${MODEL}`, rules: [callRule] },
+    env: { ...env, CI: "true" },
+  });
+  strictEqual(run.status, PASSED, outputOf(run));
+  deepStrictEqual(decisionLines(run), []);
+  assertInclude(run.stderr, "http 429: Spend limit exceeded");
+  strictEqual((yield* loggedRuns).length, ONE_REQUEST);
+});
+
 const asksEachMatchWithItsSnippet = Effect.gen(function* test() {
   const env = yield* cloudflareEnv("yes");
   const run = yield* lintProject({
@@ -218,6 +233,12 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   );
 
   it.effect("retries a rate limited request", () => withCloudflare(retriesRateLimits), TIMEOUT);
+
+  it.effect(
+    "stops asking without failing CI once the spend limit is hit",
+    () => withCloudflare(stopsAskingOnceTheSpendLimitIsHit),
+    TIMEOUT,
+  );
 
   it.effect(
     "asks only the added rule when the other answers are cached",

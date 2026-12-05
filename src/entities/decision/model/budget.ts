@@ -1,1 +1,1 @@
-export const OUT_OF_BUDGET = /^http (?:402|403): .*(?:credit|budget)/iu;
+export const OUT_OF_BUDGET = /^http (?:402|403|429): .*(?:credit|budget|spend limit)/iu;

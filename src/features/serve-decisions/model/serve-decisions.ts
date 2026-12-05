@@ -1,9 +1,9 @@
-import { Array as Arr, Effect, Option, pipe } from "effect";
+import { Array as Arr, Effect, MutableRef, Option, pipe } from "effect";
 import type { Config } from "effect";
 import type { HttpClient } from "effect/http";
 import { runAsWorker } from "synckit";
 
-import { mergeResponses, messageOf } from "#/entities/decision/index.ts";
+import { OUT_OF_BUDGET, mergeResponses, messageOf } from "#/entities/decision/index.ts";
 import type {
   DecideInput,
   DecideResult,
@@ -33,6 +33,15 @@ export interface Transport {
   ) => Effect.Effect<DecisionResponse, Config.ConfigError | string, Services>;
 }
 
+const spent = MutableRef.make(Option.none<string>());
+
+const remember = (error: unknown): Effect.Effect<void> =>
+  Effect.sync(() => {
+    if (typeof error === "string" && OUT_OF_BUDGET.test(error)) {
+      MutableRef.set(spent, Option.some(error));
+    }
+  });
+
 const ask = Effect.fn("ask")(function* ask(
   transport: Transport,
   endpoint: string,
@@ -50,6 +59,19 @@ const ask = Effect.fn("ask")(function* ask(
   );
   return mergeResponses(responses);
 });
+
+const askUnlessSpent = (
+  transport: Transport,
+  endpoint: string,
+  input: DecideInput,
+): ReturnType<typeof ask> =>
+  spent.pipe(
+    MutableRef.get,
+    Option.match({
+      onSome: (reason) => Effect.fail(reason),
+      onNone: () => ask(transport, endpoint, input).pipe(Effect.tapError(remember)),
+    }),
+  );
 
 const store = Effect.fn("store")(function* store(
   entries: readonly QuestionCache[],
@@ -90,7 +112,7 @@ const askMissing = Effect.fn("askMissing")(function* askMissing(
   );
   yield* Effect.annotateCurrentSpan({ askedQuestions: missing.length });
   const request = pipe(input.request, missingRequest(idsOf(missing)));
-  const asked = yield* ask(transport, endpoint, { ...input, request });
+  const asked = yield* askUnlessSpent(transport, endpoint, { ...input, request });
   const response = { model: asked.model, answers: { ...cachedAnswers(entries), ...asked.answers } };
   if (isComplete(response, input.request)) {
     yield* store(missing, asked);
