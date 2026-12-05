@@ -4,6 +4,9 @@ import { defineConfig } from "vite-plus";
 
 export default defineConfig({
   msch: {
+    fallow: {
+      dynamicallyLoaded: ["src/app/cloudflare-worker.ts", "src/app/typesafe-worker.ts"],
+    },
     publish: { installSize: "13 MB" },
   },
   pack: await library({
