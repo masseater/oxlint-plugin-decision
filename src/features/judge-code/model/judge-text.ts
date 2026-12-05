@@ -38,7 +38,6 @@ export interface JudgeTextInput {
   readonly text: string;
   readonly model: string;
   readonly timeoutMs: number;
-  readonly env: Readonly<Record<string, string>>;
 }
 
 /** @internal */
@@ -67,7 +66,7 @@ const matchOf = ({ rule, text }: JudgeTextInput, model: ModelRef): Match => ({
 const judgeWith = (input: JudgeTextInput, model: ModelRef): JudgedText => {
   const match = matchOf(input, model);
   const request = buildRequest(model.model, [match]);
-  const asking: Asking = { model, deadline: nowMs() + input.timeoutMs, env: input.env };
+  const asking: Asking = { model, deadline: nowMs() + input.timeoutMs };
   const decided = verdictsOf(model.provider.decide(inputOf(asking, request)), request);
   if (!decided.ok) {
     return unknownBecause(decided.reason);
@@ -90,7 +89,7 @@ export const judgeTextWith =
   (providers: Readonly<Record<string, DecisionProvider>>) =>
   (input: JudgeTextInput): JudgedText => {
     const model = resolveModel(input.model, providers);
-    const missing = missingEnvOf(input.env, model.provider);
+    const missing = missingEnvOf(model.provider);
     if (Arr.isReadonlyArrayNonEmpty(missing)) {
       return unknownBecause(`${pipe(missing, Arr.join(", "))} is not set`);
     }

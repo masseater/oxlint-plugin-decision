@@ -63,7 +63,7 @@ export type RuleFor = (rule: ResolvedRule, options: unknown) => ResolvedRule;
 const raisedMissing = new Set<string>();
 
 const isAvailable = (options: ResolvedOptions, { provider }: ModelRef): boolean => {
-  const missingNames = missingEnvOf(options.env, provider);
+  const missingNames = missingEnvOf(provider);
   if (Arr.isReadonlyArrayEmpty(missingNames)) {
     return true;
   }

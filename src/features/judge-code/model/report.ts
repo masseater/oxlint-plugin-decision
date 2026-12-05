@@ -161,7 +161,7 @@ interface Prepared {
 
 const prepare = (pass: ModelPass): Prepared => ({
   pass,
-  asking: { model: pass.model, deadline: pass.deadline, env: pass.options.env },
+  asking: { model: pass.model, deadline: pass.deadline },
   request: buildRequest(pass.model.model, pass.matches),
 });
 

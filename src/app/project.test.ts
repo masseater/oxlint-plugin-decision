@@ -105,31 +105,6 @@ const ruleModel = Effect.gen(function* test() {
   deepStrictEqual(sortedModels(requests), ["jev-1.2"]);
 });
 
-const renamedEnv = Effect.gen(function* test() {
-  const { TYPESAFE_API_KEY: key, TYPESAFE_BASE_URL: url } = yield* mockEnv("team-key");
-  const files = { "log.js": LOG_LINE };
-  const options = {
-    env: { TYPESAFE_API_KEY: "TEAM_TYPESAFE_KEY", TYPESAFE_BASE_URL: "TEAM_TYPESAFE_URL" },
-    rules: [callRule],
-  };
-  const without = yield* lintProject({ files, options, env: { TYPESAFE_API_KEY: "ignored" } });
-  assertInclude(without.stderr, "TEAM_TYPESAFE_KEY is not set, skipping typesafe models");
-  const run = yield* lintProject({
-    files,
-    options,
-    env: { TEAM_TYPESAFE_KEY: String(key), TEAM_TYPESAFE_URL: String(url) },
-  });
-  const requests = yield* loggedRequests;
-  deepStrictEqual(
-    pipe(
-      requests,
-      Arr.map(({ authorization }) => authorization),
-    ),
-    ["Bearer team-key"],
-  );
-  strictEqual(decisionLines(run).length, ONE);
-});
-
 const contextFor = (
   context: RuleContext,
   source = AROUND,
@@ -193,10 +168,4 @@ layer(nodeServices, { excludeTestServices: true })("linting a project", (it) => 
   it.effect("lets a rule override the default model", () => withMock(ruleModel), TIMEOUT);
 
   it.effect("sends the source a rule's context scope asks for", () => contexts, TIMEOUT);
-
-  it.effect(
-    "reads the key and base URL from the variables env names",
-    () => withMock(renamedEnv),
-    TIMEOUT,
-  );
 });

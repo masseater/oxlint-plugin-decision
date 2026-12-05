@@ -1,8 +1,12 @@
 import { snippetRequestsFor } from "#/entities/decision/index.ts";
-import { endpointOf, sendWorkersAi, serveDecisions } from "#/features/serve-decisions/index.ts";
+import {
+  workersAiEndpoint,
+  sendWorkersAi,
+  serveDecisions,
+} from "#/features/serve-decisions/index.ts";
 
 serveDecisions({
-  endpoint: endpointOf,
+  endpoint: workersAiEndpoint,
   wires: snippetRequestsFor,
   send: sendWorkersAi,
 });

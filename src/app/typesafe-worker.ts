@@ -2,11 +2,11 @@ import { fileRequestsFor } from "#/entities/decision/index.ts";
 import {
   sendTypesafe,
   serveDecisions,
-  typesafeEndpointOf,
+  typesafeEndpoint,
 } from "#/features/serve-decisions/index.ts";
 
 serveDecisions({
-  endpoint: typesafeEndpointOf,
+  endpoint: typesafeEndpoint,
   wires: fileRequestsFor,
   send: sendTypesafe,
 });

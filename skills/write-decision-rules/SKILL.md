@@ -158,7 +158,6 @@ Settings apply to the whole plugin. Pass them to `createDecisionPlugin` or put t
 | `ci`              | `"fail"`                                 | When `CI` is set and a model can't be asked: `"fail"` fails the run, `"skip"` warns. A spent budget only warns. |
 | `timeoutMs`       | `10000`                                  | Per-file budget shared by every request, retry, and location refinement.                                        |
 | `maxSnippetChars` | `4000`                                   | Longer snippets are cut and end with `/* ...truncated */`.                                                      |
-| `env`             | `{}`                                     | Renames variables providers read, e.g. `{ CLOUDFLARE_API_TOKEN: "TEAM_KEY" }`. Names only.                      |
 | `explain`         | `false`                                  | `true`/`"text"` or `"json"` prints why each match was or wasn't reported, to stderr.                            |
 
 A rule's model comes from the first source that sets one. The rule's options in `oxlint.config.ts` come first, such as `["warn", { model: "typesafe/jev-latest" }]`. Next comes the rule's own `model`, and then `settings.<plugin name>.model`. After that comes the `model` passed to `createDecisionPlugin`. The default comes last.
@@ -175,15 +174,11 @@ The plugin asks only Clef and Jev. Other models and custom providers are refused
 // Wrong: there is no apiKey setting; createDecisionPlugin rejects unknown keys
 createDecisionPlugin({ name: "team", apiKey: process.env.KEY, rules });
 
-// Right: export CLOUDFLARE_API_TOKEN, or rename the variable the provider reads
-createDecisionPlugin({
-  name: "team",
-  env: { CLOUDFLARE_API_TOKEN: "TEAM_CLOUDFLARE_TOKEN" },
-  rules,
-});
+// Right: export CLOUDFLARE_API_TOKEN, which the provider reads
+createDecisionPlugin({ name: "team", rules });
 ```
 
-Keys are read only from environment variables, and `env` values are variable names, not keys.
+Keys are read only from environment variables.
 See `options.ts` and `runtime.ts` in `src/entities/decision/model/`.
 
 ### HIGH: a broad target on a whole codebase

@@ -50,26 +50,11 @@ export const envOf = (name: string): Option.Option<string> =>
     Option.filter(Str.isNonEmpty),
   );
 
-export const envNameOf: {
-  (name: string): (env: Readonly<Record<string, string>>) => string;
-  (env: Readonly<Record<string, string>>, name: string): string;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
-  (env: Readonly<Record<string, string>>, name: string): string => env[name] ?? name,
-);
-
-export const missingEnvOf: {
-  (provider: DecisionProvider): (env: Readonly<Record<string, string>>) => readonly string[];
-  (env: Readonly<Record<string, string>>, provider: DecisionProvider): readonly string[];
-} = Fn.dual(
-  DATA_FIRST_ARITY,
-  (env: Readonly<Record<string, string>>, provider: DecisionProvider): readonly string[] =>
-    pipe(
-      provider.requiredEnv,
-      Arr.map((name) => envNameOf(env, name)),
-      Arr.filter((name) => Option.isNone(envOf(name))),
-    ),
-);
+export const missingEnvOf = (provider: DecisionProvider): readonly string[] =>
+  pipe(
+    provider.requiredEnv,
+    Arr.filter((name) => Option.isNone(envOf(name))),
+  );
 
 export const failsInCi = (options: ResolvedOptions): boolean =>
   options.ci === "fail" && Option.isSome(envOf("CI"));

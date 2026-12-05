@@ -2,14 +2,7 @@ import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Effect, Layer, Match, Option, String as Str } from "effect";
 
-import {
-  envNameOf,
-  envOf,
-  failsInCi,
-  messageOf,
-  runOrElse,
-  warnOnce,
-} from "#/entities/decision/index.ts";
+import { envOf, failsInCi, messageOf, runOrElse, warnOnce } from "#/entities/decision/index.ts";
 import type { ResolvedOptions } from "#/entities/decision/index.ts";
 
 import { typesafe } from "./typesafe.ts";
@@ -18,14 +11,13 @@ const TIMEOUT_MS = 5;
 const NETWORK = "network: ";
 const ONE_PREFIX = 2;
 const NO_FAILURE = 0;
-const UNCLONEABLE_ENV = new Proxy<Readonly<Record<string, string>>>({}, {});
+const UNCLONEABLE_SNIPPETS = new Proxy<Readonly<Record<string, string>>>({ snippet: "ok();" }, {});
 
 const options: ResolvedOptions = {
   ci: "fail",
   explain: false,
   timeoutMs: TIMEOUT_MS,
   maxSnippetChars: 1,
-  env: { TYPESAFE_API_KEY: "TEAM_KEY" },
   rules: [],
 };
 
@@ -36,11 +28,6 @@ const describesErrors = Effect.sync(() => {
 
 const fallsBack = Effect.sync(() => {
   strictEqual(runOrElse(Effect.fail("nope"), messageOf), "nope");
-});
-
-const renamesEnv = Effect.sync(() => {
-  strictEqual(envNameOf(options.env, "TYPESAFE_API_KEY"), "TEAM_KEY");
-  strictEqual(envNameOf(options.env, "OTHER"), "OTHER");
 });
 
 const readsEnv = Effect.sync(() => {
@@ -57,11 +44,10 @@ const reportsWorkerFailure = Effect.sync(() => {
   const result = typesafe.decide({
     request: {
       model: "jev-latest",
-      state: { snippets: { snippet: "ok();" } },
+      state: { snippets: UNCLONEABLE_SNIPPETS },
       questions: { snippet: { type: "noul", instructions: "Is it bad?" } },
     },
     timeoutMs: TIMEOUT_MS,
-    env: UNCLONEABLE_ENV,
   });
   deepStrictEqual(
     Match.value(result).pipe(
@@ -76,8 +62,6 @@ layer(Layer.empty)("runtime helpers", (it) => {
   it.effect("describes errors and non-errors", () => describesErrors);
 
   it.effect("falls back when an effect fails", () => fallsBack);
-
-  it.effect("renames environment variables", () => renamesEnv);
 
   it.effect("reads optional environment variables", () => readsEnv);
 

@@ -44,7 +44,6 @@ const DEFAULTS = {
   timeoutMs: 10_000,
   maxSnippetChars: 4000,
   model: "cloudflare/@cf/cloudflare/clef-flash",
-  env: {},
   explain: false,
 } as const satisfies Required<DecisionOptions>;
 
@@ -70,7 +69,6 @@ const OptionsSchema = Schema.Struct({
   timeoutMs: Schema.optionalKey(PositiveInt),
   maxSnippetChars: Schema.optionalKey(PositiveInt),
   model: Schema.optionalKey(ModelSpecSchema),
-  env: Schema.optionalKey(Schema.Record(Schema.NonEmptyString, Schema.NonEmptyString)),
   explain: Schema.optionalKey(ExplainSettingSchema),
 });
 
@@ -245,7 +243,6 @@ export const resolveOptions: {
       ci: merged.ci,
       timeoutMs: merged.timeoutMs,
       maxSnippetChars: merged.maxSnippetChars,
-      env: merged.env,
       explain: merged.explain,
       rules: pipe(
         checkRules(rules),

@@ -63,7 +63,6 @@ export interface DecisionOptions {
   readonly timeoutMs?: number;
   readonly maxSnippetChars?: number;
   readonly model?: ModelSpec;
-  readonly env?: Readonly<Record<string, string>>;
   readonly explain?: ExplainSetting;
 }
 
@@ -116,7 +115,6 @@ export type DecideResult =
 export interface DecideInput {
   readonly request: DecisionRequest;
   readonly timeoutMs: number;
-  readonly env: Readonly<Record<string, string>>;
 }
 
 export interface DecisionProvider {
@@ -152,7 +150,6 @@ export interface ResolvedOptions {
   readonly ci: CiBehavior;
   readonly timeoutMs: number;
   readonly maxSnippetChars: number;
-  readonly env: Readonly<Record<string, string>>;
   readonly explain: ExplainSetting;
   readonly rules: readonly ResolvedRule[];
 }

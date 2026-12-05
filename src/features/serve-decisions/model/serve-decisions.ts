@@ -24,12 +24,11 @@ type Inputs = Arr.NonEmptyReadonlyArray<DecideInput>;
 
 /** @internal */
 export interface Transport {
-  readonly endpoint: (env: DecideInput["env"]) => Config.Config<string>;
+  readonly endpoint: Config.Config<string>;
   readonly wires: (request: DecisionRequest) => Arr.NonEmptyReadonlyArray<WireRequest>;
   readonly send: (
     endpoint: string,
     wire: WireRequest,
-    input: Pick<DecideInput, "env">,
   ) => Effect.Effect<DecisionResponse, Config.ConfigError | string, Services>;
 }
 
@@ -45,11 +44,11 @@ const remember = (error: unknown): Effect.Effect<void> =>
 const ask = Effect.fn("ask")(function* ask(
   transport: Transport,
   endpoint: string,
-  { request, timeoutMs, env }: DecideInput,
+  { request, timeoutMs }: DecideInput,
 ) {
   const responses = yield* Effect.forEach(
     transport.wires(request),
-    (wire) => transport.send(endpoint, wire, { env }),
+    (wire) => transport.send(endpoint, wire),
     { concurrency: "unbounded" },
   ).pipe(
     Effect.timeoutOrElse({
@@ -122,7 +121,7 @@ const askMissing = Effect.fn("askMissing")(function* askMissing(
 
 const decide = Effect.fn("decide")(function* decide(transport: Transport, input: DecideInput) {
   yield* Effect.annotateCurrentSpan({ model: input.request.model });
-  const endpoint = yield* transport.endpoint(input.env);
+  const endpoint = yield* transport.endpoint;
   const entries = yield* readCache(endpoint, input.request);
   const hit = pipe(
     entries,

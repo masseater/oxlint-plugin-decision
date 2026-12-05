@@ -16,7 +16,6 @@ const program = Effect.gen(function* run() {
     text,
     model: "cloudflare/@cf/cloudflare/clef-flash",
     timeoutMs: 60_000,
-    env: {},
   });
   const encoded = yield* encodeJson(judged);
   yield* Console.log(encoded);

@@ -41,7 +41,6 @@ export interface Located {
 export interface Asking {
   readonly model: ModelRef;
   readonly deadline: number;
-  readonly env: Readonly<Record<string, string>>;
 }
 
 interface Refinement {
@@ -78,7 +77,6 @@ export const inputOf: {
 } = Fn.dual(DATA_FIRST_ARITY, (asking: Asking, request: DecisionRequest): DecideInput => ({
   request,
   timeoutMs: remainingMs(asking.deadline),
-  env: asking.env,
 }));
 
 const fetchVerdicts = (asking: Asking, request: DecisionRequest): VerdictResult =>

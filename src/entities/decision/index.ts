@@ -33,7 +33,6 @@ export {
   truncateSnippet,
 } from "./model/request.ts";
 export {
-  envNameOf,
   envOf,
   failsInCi,
   messageOf,
