@@ -100,9 +100,9 @@ const awaitedOf = (expression: SelectedNode): SelectedNode =>
   );
 
 const isForwardingStatement = (statements: readonly SelectedNode[]): boolean =>
-  Option.exists(
-    Option.flatMap(Arr.head(statements), expressionOf),
-    (expression) => awaitedOf(expression).type === "CallExpression",
+  Arr.head(statements).pipe(
+    Option.flatMap(expressionOf),
+    Option.exists((expression) => awaitedOf(expression).type === "CallExpression"),
   );
 
 const isSingleCall: NodeTest = (node) =>
@@ -216,8 +216,9 @@ const referencedNameOf = (type: SelectedNode): Option.Option<string> =>
   );
 
 const isGenericParameter = (node: SelectedNode, param: SelectedNode): boolean =>
-  Option.exists(Option.flatMap(declaredTypeOf(param), referencedNameOf), (name) =>
-    typeParameterNamesOf(node).includes(name),
+  declaredTypeOf(param).pipe(
+    Option.flatMap(referencedNameOf),
+    Option.exists((name) => typeParameterNamesOf(node).includes(name)),
   );
 
 const returnedOf = (node: SelectedNode): Option.Option<SelectedNode> =>

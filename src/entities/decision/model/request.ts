@@ -107,8 +107,9 @@ const contextsOf = (
   const contexts = pipe(
     matches,
     Arr.flatMap((match, index) =>
-      Option.toArray(
-        Option.map(Option.fromUndefinedOr(match.context), (text) => [refAt(index), text] as const),
+      Option.fromUndefinedOr(match.context).pipe(
+        Option.map((text) => [refAt(index), text] as const),
+        Option.toArray,
       ),
     ),
   );

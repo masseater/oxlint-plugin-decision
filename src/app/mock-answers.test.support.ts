@@ -1,11 +1,12 @@
 import {
   Array as Arr,
   Boolean as Bool,
+  Function as Fn,
+  Number as Num,
   Option,
   Record as Rec,
   String as Str,
   pipe,
-  Function as Fn,
 } from "effect";
 
 import { LOCATION_SUFFIX } from "./mock-body.test.support.ts";
@@ -66,7 +67,7 @@ const keyContains = (key: string, line: number): boolean =>
     Option.exists((groups) => {
       const start = Number(groups["start"]);
       const end = Number(Option.getOrElse(lookup(groups, "end"), () => groups["start"]));
-      return start <= line && line <= end;
+      return Num.between(line, { minimum: start, maximum: end });
     }),
   );
 
@@ -111,7 +112,10 @@ const skipsChoice = (body: Body, token: string, hits: number): boolean =>
   (token === "refinement-missing-once" && isRefinement(body) && hits === SECOND_HIT);
 
 const labelAnswer = (body: Body, ref: string, question: Question): unknown => {
-  const labels = Rec.keys(Option.getOrElse(Option.fromUndefinedOr(question.criteria), () => ({})));
+  const labels = Option.fromUndefinedOr(question.criteria).pipe(
+    Option.getOrElse(() => ({})),
+    Rec.keys,
+  );
   const flagged = scoreFor(question.instructions, snippetOf(body, ref)) === YES;
   const choice = Option.getOrElse(
     Bool.match(flagged, { onTrue: () => Arr.last(labels), onFalse: () => Arr.head(labels) }),

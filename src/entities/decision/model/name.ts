@@ -33,10 +33,9 @@ const nameNodeOf = (node: SelectedNode): Option.Option<SelectedNode> =>
   );
 
 const nameOf = (node: SelectedNode, context: Context): string | undefined =>
-  Option.getOrUndefined(
-    Option.map(nameNodeOf(node), (name) =>
-      Str.slice(name.start, name.end)(context.sourceCode.text),
-    ),
+  nameNodeOf(node).pipe(
+    Option.map((name) => Str.slice(name.start, name.end)(context.sourceCode.text)),
+    Option.getOrUndefined,
   );
 
 export const isSelected: {

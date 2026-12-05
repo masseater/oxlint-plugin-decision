@@ -25,7 +25,10 @@ export const endpointOf = (env: DecideInput["env"]): Config.Config<string> =>
   }).pipe(Config.map(accountUrl));
 
 const modelNameOf = (model: string): string =>
-  Option.getOrElse(captured(Str.match(MODEL_NAME)(model), "name"), () => model);
+  Str.match(MODEL_NAME)(model).pipe(
+    captured("name"),
+    Option.getOrElse(() => model),
+  );
 
 /** @internal */
 export const sendWorkersAi = Effect.fn("sendWorkersAi")(function* sendWorkersAi(

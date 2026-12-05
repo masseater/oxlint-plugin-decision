@@ -39,14 +39,19 @@ export const runOrElse: {
     effect: Effect.Effect<Value, Failure>,
     fallback: (error: unknown) => Value,
   ): Value =>
-    Exit.match(Effect.runSyncExit(effect), {
-      onSuccess: (value) => value,
-      onFailure: (cause) => fallback(Cause.squash(cause)),
-    }),
+    effect.pipe(
+      Effect.runSyncExit,
+      Exit.match({
+        onSuccess: (value) => value,
+        onFailure: (cause) => fallback(Cause.squash(cause)),
+      }),
+    ),
 );
 
 export const envOf = (name: string): Option.Option<string> =>
-  runOrElse(Config.option(Config.NonEmptyString(name)), () => Option.none()).pipe(
+  Config.NonEmptyString(name).pipe(
+    Config.option,
+    runOrElse(() => Option.none()),
     Option.map((value) => Str.trim(value)),
     Option.filter(Str.isNonEmpty),
   );

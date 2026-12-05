@@ -65,7 +65,10 @@ const calleeOf = (node: SelectedNode): Option.Option<SelectedNode> =>
 const callingAny =
   (roots: readonly string[]): Select =>
   (node) =>
-    Option.exists(Option.flatMap(calleeOf(node), rootOf), (root) => roots.includes(root));
+    calleeOf(node).pipe(
+      Option.flatMap(rootOf),
+      Option.exists((root) => roots.includes(root)),
+    );
 
 const LOG_LEVELS: ReadonlySet<string> = new Set([
   "trace",
@@ -104,11 +107,14 @@ const logCallOf = (callee: SelectedNode): Option.Option<LogCall> =>
   );
 
 export const isLogCall: DualSelect = dualSelect((node) =>
-  Option.exists(Option.flatMap(calleeOf(node), logCallOf), ({ level, logger }) =>
-    Predicate.and(
-      () => Option.exists(level, (found) => LOG_LEVELS.has(found)),
-      () => Option.exists(logger, isLogger),
-    )(node),
+  calleeOf(node).pipe(
+    Option.flatMap(logCallOf),
+    Option.exists(({ level, logger }) =>
+      Predicate.and(
+        () => Option.exists(level, (found) => LOG_LEVELS.has(found)),
+        () => Option.exists(logger, isLogger),
+      )(node),
+    ),
   ),
 );
 
