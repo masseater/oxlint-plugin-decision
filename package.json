@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/oxlint-plugin-decision",
-  "version": "0.10.10",
+  "version": "0.11.0",
   "description": "Oxlint JS plugin that lints code with plain-English rules answered by decision models: Clef on Workers AI or Jev on the Typesafe System One API.",
   "keywords": [
     "ai-gateway",
@@ -30,26 +30,15 @@
   "type": "module",
   "sideEffects": false,
   "imports": {
-    "#example-presets/*": "./fixtures/presets/*",
     "#/*": "./src/*"
   },
   "exports": {
     ".": "./src/app/index.ts",
-    "./presets": "./src/app/presets.ts",
-    "./presets/recommended": "./src/app/recommended.ts",
-    "./presets/strict": "./src/app/strict.ts",
-    "./presets/review-only": "./src/app/review-only.ts",
-    "./presets/ai-slop": "./src/app/ai-slop.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
-      "./presets": "./dist/presets.mjs",
-      "./presets/recommended": "./dist/presets/recommended.mjs",
-      "./presets/strict": "./dist/presets/strict.mjs",
-      "./presets/review-only": "./dist/presets/review-only.mjs",
-      "./presets/ai-slop": "./dist/presets/ai-slop.mjs",
       "./package.json": "./package.json"
     },
     "access": "public",
@@ -65,7 +54,7 @@
     "@effect/vitest": "catalog:",
     "@masseater.dev/lint-host": "workspace:*",
     "@oxlint/plugins": "catalog:",
-    "@r_masseater/masseater-utils": "workspace:>=0.5.0",
+    "@r_masseater/masseater-utils": "workspace:>=0.16.0",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
     "oxlint": "catalog:",

@@ -1,3 +1,4 @@
+import { toJson } from "@r_masseater/masseater-utils/text";
 import {
   Array as Arr,
   Config,
@@ -19,7 +20,6 @@ import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
-import { toJson } from "#/entities/decision/index.ts";
 import type { DecisionPluginSetup } from "#/entities/decision/index.ts";
 import { CACHE_DIR } from "#/features/serve-decisions/index.test.support.ts";
 

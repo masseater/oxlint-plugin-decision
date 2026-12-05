@@ -1,10 +1,9 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Effect, Array as Arr, String as Str, pipe } from "effect";
 import type { PlatformError } from "effect/PlatformError";
-
-import { toJson } from "#/entities/decision/index.ts";
 
 import { FAILED, PASSED, TIMEOUT, outputOf, withMock } from "./fixtures.test.support.ts";
 import { loggedRequests } from "./mock-typesafe.test.support.ts";

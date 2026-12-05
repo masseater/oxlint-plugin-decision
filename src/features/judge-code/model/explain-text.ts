@@ -1,6 +1,7 @@
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Array as Arr, Boolean as Bool, Option, Predicate, Record as Rec, pipe } from "effect";
 
-import { PREFIX, toJson } from "#/entities/decision/index.ts";
+import { PREFIX } from "#/entities/decision/index.ts";
 import type { Verdict } from "#/entities/decision/index.ts";
 
 const DECIMALS = 2;

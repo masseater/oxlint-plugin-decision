@@ -1,6 +1,7 @@
+import { groupOf, toJson } from "@r_masseater/masseater-utils/text";
 import { Config, Effect, Option, String as Str } from "effect";
 
-import { PREFIX, captured, envNameOf, toJson } from "#/entities/decision/index.ts";
+import { PREFIX, envNameOf } from "#/entities/decision/index.ts";
 import type { DecideInput, WireRequest } from "#/entities/decision/index.ts";
 
 import { appContext } from "./app-context.ts";
@@ -26,7 +27,7 @@ export const endpointOf = (env: DecideInput["env"]): Config.Config<string> =>
 
 const modelNameOf = (model: string): string =>
   Str.match(MODEL_NAME)(model).pipe(
-    captured("name"),
+    Option.flatMap(groupOf("name")),
     Option.getOrElse(() => model),
   );
 

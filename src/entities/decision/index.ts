@@ -33,7 +33,6 @@ export {
   truncateSnippet,
 } from "./model/request.ts";
 export {
-  captured,
   envNameOf,
   envOf,
   failsInCi,
@@ -41,7 +40,6 @@ export {
   missingEnvOf,
   nowMs,
   runOrElse,
-  toJson,
   warnOnce,
 } from "./model/runtime.ts";
 export type {

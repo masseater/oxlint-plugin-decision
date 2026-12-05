@@ -1,4 +1,5 @@
 import type { Location } from "@oxlint/plugins";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -13,7 +14,7 @@ import {
   pipe,
 } from "effect";
 
-import { refAt, envOf, toJson, snippetRequestsFor } from "#/entities/decision/index.ts";
+import { refAt, envOf, snippetRequestsFor } from "#/entities/decision/index.ts";
 import type {
   Answer,
   Answers,

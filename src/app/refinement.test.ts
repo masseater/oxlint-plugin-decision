@@ -1,6 +1,7 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import {
   Array as Arr,
   Effect,
@@ -12,7 +13,6 @@ import {
   pipe,
 } from "effect";
 
-import { toJson } from "#/entities/decision/index.ts";
 import type { CiBehavior } from "#/entities/decision/index.ts";
 
 import { FAILED, TIMEOUT, outputOf, withMock } from "./fixtures.test.support.ts";

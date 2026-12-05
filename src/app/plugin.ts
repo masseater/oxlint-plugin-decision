@@ -1,8 +1,9 @@
 import type { Plugin, RuleMeta } from "@oxlint/plugins";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { usageMeter } from "@r_masseater/masseater-utils/usage-meter";
 import { Array as Arr, Record as Rec, Struct, pipe } from "effect";
 
-import { PREFIX, checkRules, resolveOptions, toJson } from "#/entities/decision/index.ts";
+import { PREFIX, checkRules, resolveOptions } from "#/entities/decision/index.ts";
 import type {
   DecisionOptions,
   DecisionPlugin,

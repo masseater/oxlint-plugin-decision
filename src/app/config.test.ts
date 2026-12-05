@@ -1,9 +1,9 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Effect, Array as Arr, Record as Rec, String as Str, pipe } from "effect";
 
-import { toJson } from "#/entities/decision/index.ts";
 import type { DecisionPluginSetup, DecisionRule } from "#/entities/decision/index.ts";
 
 import { PASSED, TIMEOUT, lintProject, outputOf, withMock } from "./fixtures.test.support.ts";

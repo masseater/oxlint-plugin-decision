@@ -1,3 +1,4 @@
+import { groupOf } from "@r_masseater/masseater-utils/text";
 import {
   Array as Arr,
   Config,
@@ -9,8 +10,6 @@ import {
   pipe,
 } from "effect";
 import type { PlatformError } from "effect/PlatformError";
-
-import { captured } from "#/entities/decision/index.ts";
 
 const SELF = "masseater/masseater.dev";
 const GIT_SUFFIX = /\.git\/?$/u;
@@ -56,7 +55,8 @@ const linkedGitDir = Effect.fn("linkedGitDir")(function* linkedGitDir(dir: strin
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const text = yield* fs.readFileString(dotGit);
-  return captured(Str.match(GITDIR)(text), "dir").pipe(
+  return Str.match(GITDIR)(text).pipe(
+    Option.flatMap(groupOf("dir")),
     Option.map((found) => path.resolve(dir, Str.trim(found))),
   );
 });
@@ -110,7 +110,7 @@ const remoteSlug = Effect.gen(function* remoteSlug() {
   }
   const commonDir = yield* commonDirOf(gitDir.value);
   const config = yield* fs.readFileString(path.join(commonDir, "config"));
-  return captured(Str.match(ORIGIN_URL)(config), "url").pipe(Option.flatMap(slugOf));
+  return Str.match(ORIGIN_URL)(config).pipe(Option.flatMap(groupOf("url")), Option.flatMap(slugOf));
 }).pipe(Effect.orElseSucceed(() => Option.none<string>()));
 
 const repoOf = Effect.gen(function* repoOf() {

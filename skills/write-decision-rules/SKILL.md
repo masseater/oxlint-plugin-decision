@@ -6,15 +6,14 @@ description: >
   JSX elements, or whole files in an Oxlint run. Covers defineDecisionRule, createDecisionPlugin,
   enabling the rules in oxlint.config.ts, select, answer kinds, context, per-rule models, settings,
   explain mode, and keeping request cost under control. Also use when someone wants a lint check
-  that a pattern-based linter cannot express. Not for choosing or enabling the ready-made rules in
-  @r_masseater/oxlint-plugin-decision/presets.
+  that a pattern-based linter cannot express.
 ---
 
 # write-decision-rules
 
 This skill exists to teach an agent to author decision rules with @r_masseater/oxlint-plugin-decision, load them into Oxlint, tune their questions and cutoffs, and avoid the mistakes that silently report nothing or send far more paid requests than intended.
 
-The package root ships no rules; the ready-made ones are under `/presets`. You write each rule as a yes/no (or pick-one) question with `defineDecisionRule`. You bundle the rules with `createDecisionPlugin` in a plugin file of your own. Then you load that file through `jsPlugins` in `oxlint.config.ts` and turn each rule on by name. Decision models return probabilities, never text. So a rule cannot produce an explanation or a fix.
+The package ships no rules. You write each rule as a yes/no (or pick-one) question with `defineDecisionRule`. You bundle the rules with `createDecisionPlugin` in a plugin file of your own. Then you load that file through `jsPlugins` in `oxlint.config.ts` and turn each rule on by name. Decision models return probabilities, never text. So a rule cannot produce an explanation or a fix.
 
 ## Setup
 

@@ -7,7 +7,6 @@ import {
   Effect,
   Exit,
   Option,
-  Schema,
   String as Str,
   pipe,
   Function as Fn,
@@ -17,11 +16,6 @@ import { PREFIX } from "./options.ts";
 import type { DecisionProvider, ResolvedOptions } from "./types.ts";
 
 const DATA_FIRST_ARITY = 2;
-
-const encodeJson = Schema.encodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-
-export const toJson = (value: unknown): string =>
-  Option.getOrElse(encodeJson(value), () => String(value));
 
 export const nowMs = (): number => DateTime.toEpochMillis(DateTime.nowUnsafe());
 
@@ -99,15 +93,3 @@ export const messageOf = (error: unknown): string => {
   }
   return String(error);
 };
-
-export const captured: {
-  (name: string): (match: Option.Option<RegExpMatchArray>) => Option.Option<string>;
-  (match: Option.Option<RegExpMatchArray>, name: string): Option.Option<string>;
-} = Fn.dual(
-  DATA_FIRST_ARITY,
-  (match: Option.Option<RegExpMatchArray>, name: string): Option.Option<string> =>
-    match.pipe(
-      Option.flatMap((found) => Option.fromNullishOr(found.groups)),
-      Option.flatMap((groups) => Option.fromNullishOr(groups[name])),
-    ),
-);

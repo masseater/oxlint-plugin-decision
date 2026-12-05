@@ -1,10 +1,10 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import { Array as Arr, Effect, FileSystem, Layer, Option, Path, Record as Rec, pipe } from "effect";
 
 import type { DecisionRule } from "#/entities/decision/index.ts";
-import { toJson } from "#/entities/decision/index.ts";
 
 import {
   FAILED,

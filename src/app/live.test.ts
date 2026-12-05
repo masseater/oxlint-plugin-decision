@@ -1,6 +1,7 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { toJson } from "@r_masseater/masseater-utils/text";
 import {
   Array as Arr,
   Config,
@@ -14,8 +15,6 @@ import {
   pipe,
 } from "effect";
 import type { Scope } from "effect";
-
-import { toJson } from "#/entities/decision/index.ts";
 
 import { TIMEOUT, outputOf } from "./fixtures.test.support.ts";
 import {
