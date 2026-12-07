@@ -5,7 +5,7 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   msch: {
     fallow: {
-      dynamicallyLoaded: ["src/app/cloudflare-worker.ts", "src/app/typesafe-worker.ts"],
+      dynamicallyLoaded: ["src/cloudflare-worker.ts", "src/typesafe-worker.ts"],
     },
     publish: { installSize: "13 MB" },
   },
@@ -13,8 +13,8 @@ export default defineConfig({
     directory: import.meta.dirname,
     deps: { resolveDepSubpath: true },
     entry: {
-      "typesafe-worker": "src/app/typesafe-worker.ts",
-      "cloudflare-worker": "src/app/cloudflare-worker.ts",
+      "typesafe-worker": "src/typesafe-worker.ts",
+      "cloudflare-worker": "src/cloudflare-worker.ts",
     },
   }),
   test: {

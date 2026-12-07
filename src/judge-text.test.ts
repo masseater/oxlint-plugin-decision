@@ -1,0 +1,135 @@
+import { layer as nodeServices } from "@effect/platform-node/NodeServices";
+import { layer } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { Array as Arr, Effect, Layer, Path, Record as Rec, Schema, Stream, pipe } from "effect";
+import { ChildProcess } from "effect/process";
+
+import type { JudgedText } from "#/judge-code/index.ts";
+
+import { MockCloudflareLayer, cloudflareEnv, loggedRuns } from "./mock-cloudflare.test.support.ts";
+import type { MockCloudflare } from "./mock-cloudflare.test.support.ts";
+import { inheritedEnv, removeCache, writeProject } from "./oxlint.test.support.ts";
+import type { Services, TestError } from "./oxlint.test.support.ts";
+
+const TIMEOUT = 60_000;
+const ONE_ASK = 1;
+const FIRST_LINE = 1;
+
+const Violation = Schema.Struct({ status: Schema.Literal("violation"), line: Schema.Int });
+const Passed = Schema.Struct({ status: Schema.Literal("pass") });
+const Unknown = Schema.Struct({ status: Schema.Literal("unknown"), reason: Schema.String });
+const Judged = Schema.Union([Violation, Passed, Unknown]);
+
+const decodeJudged = Schema.decodeUnknownEffect(Schema.fromJsonString(Judged));
+
+const judgeIn = (
+  cwd: string,
+  call: { readonly text: string; readonly env: Readonly<Record<string, string>> },
+): Effect.Effect<JudgedText, TestError, Services> =>
+  Effect.scoped(
+    Effect.gen(function* run() {
+      const path = yield* Path.Path;
+      const script = path.join(import.meta.dirname, "judge-text-run.test.support.ts");
+      const inherited = yield* inheritedEnv;
+      const handle = yield* ChildProcess.make(process.execPath, [script, call.text], {
+        cwd,
+        env: { ...inherited, ...call.env },
+        extendEnv: false,
+      });
+      const stdout = yield* handle.stdout.pipe(Stream.decodeText(), Stream.mkString);
+      yield* handle.exitCode;
+      return yield* decodeJudged(stdout);
+    }),
+  );
+
+const judge = (
+  text: string,
+  token: string,
+  cwd?: string,
+): Effect.Effect<JudgedText, TestError, Services | MockCloudflare> =>
+  Effect.scoped(
+    Effect.gen(function* judging() {
+      const env = yield* cloudflareEnv(token);
+      const dir = cwd ?? (yield* writeProject({}));
+      return yield* judgeIn(dir, { text, env });
+    }),
+  );
+
+const withCloudflare = <Value>(
+  effect: Effect.Effect<Value, TestError, Services | MockCloudflare>,
+): Effect.Effect<Value, TestError, Services> =>
+  MockCloudflareLayer.pipe(
+    Layer.build,
+    Effect.flatMap((context) => Effect.provideContext(effect, context)),
+    Effect.scoped,
+  );
+
+const reportsAYesAsAViolation = Effect.gen(function* test() {
+  const judged = yield* judge("Done: moved the parser on 2026-11-29.\n", "yes");
+  deepStrictEqual(judged, { status: "violation", line: FIRST_LINE });
+  const runs = yield* loggedRuns;
+  deepStrictEqual(
+    pipe(
+      runs,
+      Arr.map(({ body }) => Rec.keys(body.questions)),
+    ),
+    [["s0", "s0_location"]],
+  );
+});
+
+const passesANo = Effect.gen(function* test() {
+  const judged = yield* judge("Keep the parser in one file for every format.\n", "no");
+  deepStrictEqual(judged, { status: "pass" });
+  deepStrictEqual((yield* loggedRuns).length, ONE_ASK);
+});
+
+const failsSoftWhenDenied = Effect.gen(function* test() {
+  const judged = yield* judge("Another note about finished work.\n", "denied");
+  deepStrictEqual(judged.status, "unknown");
+});
+
+const asksOnceForTheSameText = Effect.scoped(
+  Effect.gen(function* test() {
+    const dir = yield* writeProject({});
+    const first = yield* judge("A third note about finished work.\n", "yes", dir);
+    const second = yield* judge("A third note about finished work.\n", "yes", dir);
+    deepStrictEqual(second, first);
+    deepStrictEqual((yield* loggedRuns).length, ONE_ASK);
+    yield* removeCache(dir);
+  }),
+);
+
+const missingEnv = Effect.scoped(
+  Effect.gen(function* test() {
+    const dir = yield* writeProject({});
+    const judged = yield* judgeIn(dir, { text: "A note.\n", env: {} });
+    deepStrictEqual(judged, {
+      status: "unknown",
+      reason: "CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID is not set",
+    });
+  }),
+);
+
+layer(nodeServices, { excludeTestServices: true })("judgeText", (it) => {
+  it.effect(
+    "reports a yes answer as a violation with a line",
+    () => withCloudflare(reportsAYesAsAViolation),
+    TIMEOUT,
+  );
+
+  it.effect("passes a no answer", () => withCloudflare(passesANo), TIMEOUT);
+
+  it.effect(
+    "returns unknown when the call is refused",
+    () => withCloudflare(failsSoftWhenDenied),
+    TIMEOUT,
+  );
+
+  it.effect(
+    "asks the model once for the same text",
+    () => withCloudflare(asksOnceForTheSameText),
+    TIMEOUT,
+  );
+
+  it.effect("returns unknown when the credentials are not set", () => missingEnv);
+});

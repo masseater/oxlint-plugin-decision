@@ -179,7 +179,7 @@ createDecisionPlugin({ name: "team", rules });
 ```
 
 Keys are read only from environment variables.
-See `options.ts` and `runtime.ts` in `src/entities/decision/model/`.
+See `options.ts` and `runtime.ts` in `src/decision/`.
 
 ### HIGH: a broad target on a whole codebase
 
@@ -209,7 +209,7 @@ Asking whether a function is named well reports the well-named functions. With t
 
 ### MEDIUM: rule ids that are not lowercase-hyphenated or are repeated
 
-`id` must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` and be unique within the plugin. `rules` must list at least one rule. Otherwise loading the plugin throws (`src/entities/decision/model/options.ts`).
+`id` must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` and be unique within the plugin. `rules` must list at least one rule. Otherwise loading the plugin throws (`src/decision/options.ts`).
 
 ## Completion
 
@@ -217,4 +217,4 @@ Asking whether a function is named well reports the well-named functions. With t
 2. If nothing is reported, run once with `OXLINT_DECISION_EXPLAIN=1` and check stderr. A missing match means the target, `select` or `context: { scope: "comment" }` excluded it. An `error` line means the key, timeout or API failed. A low probability means the question or cutoff needs tuning (see [tuning rules](references/tuning.md)).
 3. If the plugin fails to load, fix the rule or setting the thrown error names; do not remove validation.
 
-This skill describes [`src`](../../src), [`README.md`](../../README.md), [`src/app/skill-write-decision-rules.task.md`](../../src/app/skill-write-decision-rules.task.md) and [`src/app/skill-write-decision-rules.test.ts`](../../src/app/skill-write-decision-rules.test.ts).
+This skill describes [`src`](../../src), [`README.md`](../../README.md), [`src/skill-write-decision-rules.task.md`](../../src/skill-write-decision-rules.task.md) and [`src/skill-write-decision-rules.test.ts`](../../src/skill-write-decision-rules.test.ts).
