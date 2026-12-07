@@ -1,5 +1,5 @@
-import { ancestorsBy } from "@masseater.dev/lint-host/collections";
 import type { Context } from "@oxlint/plugins";
+import { ancestorsBy } from "@r_masseater/lint-host/collections";
 import { Array as Arr, Option, Predicate, String as Str, pipe, Function as Fn } from "effect";
 
 import { sourceLines } from "./location.ts";

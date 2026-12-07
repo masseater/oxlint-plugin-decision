@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/oxlint-plugin-decision",
-  "version": "0.12.3",
+  "version": "0.12.4",
   "description": "Oxlint JS plugin that lints code with plain-English rules answered by decision models: Clef on Workers AI or Jev on the Typesafe System One API.",
   "keywords": [
     "ai-gateway",
@@ -52,9 +52,9 @@
     "@effect/platform-node-shared": "catalog:",
     "@effect/tsgo": "catalog:stack",
     "@effect/vitest": "catalog:",
-    "@masseater.dev/lint-host": "workspace:*",
     "@oxlint/plugins": "catalog:",
-    "@r_masseater/masseater-utils": "workspace:>=0.16.0",
+    "@r_masseater/lint-host": "workspace:*",
+    "@r_masseater/node-repo": "workspace:>=0.1.0",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
     "oxlint": "catalog:",

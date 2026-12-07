@@ -1,4 +1,4 @@
-import { groupOf, toJson } from "@r_masseater/masseater-utils/text";
+import { groupOf, toJson } from "@r_masseater/node-repo/text";
 import { Config, Effect, Option, String as Str } from "effect";
 
 import { PREFIX } from "#/decision/index.ts";

@@ -1,5 +1,5 @@
 import type { Location } from "@oxlint/plugins";
-import { toJson } from "@r_masseater/masseater-utils/text";
+import { toJson } from "@r_masseater/node-repo/text";
 import {
   Array as Arr,
   Boolean as Bool,

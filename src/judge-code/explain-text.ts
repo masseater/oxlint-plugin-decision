@@ -1,4 +1,4 @@
-import { toJson } from "@r_masseater/masseater-utils/text";
+import { toJson } from "@r_masseater/node-repo/text";
 import { Array as Arr, Boolean as Bool, Option, Predicate, Record as Rec, pipe } from "effect";
 
 import { PREFIX } from "#/decision/index.ts";
