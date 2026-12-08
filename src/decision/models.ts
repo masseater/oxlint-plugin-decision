@@ -1,5 +1,6 @@
 import { Schema } from "effect";
 
+/** @hime5 oxlint-plugin-decision.models.decision-model-type */
 export type DecisionModel =
   | "typesafe/jev-latest"
   | `typesafe/jev-${number}.${number}`

@@ -17,13 +17,16 @@ const BUILT_EXTENSION = ".mjs";
 /** @hime5 oxlint-plugin-decision.sync-provider.module-extension */
 const MODULE_EXTENSION = /\.[cm]?[jt]s$/u;
 
+/** @hime5 oxlint-plugin-decision.sync-provider.inputs */
 type Inputs = Arr.NonEmptyReadonlyArray<DecideInput>;
 
+/** @hime5 oxlint-plugin-decision.sync-provider.results */
 type Results = Arr.NonEmptyReadonlyArray<DecideResult>;
 
+/** @hime5 oxlint-plugin-decision.sync-provider.worker */
 type Worker = (inputs: Inputs) => Promise<Results>;
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.sync-provider.sync-provider-setup @internal */
 export interface SyncProviderSetup extends Pick<
   DecisionProvider,
   "name" | "requiredEnv" | "models"

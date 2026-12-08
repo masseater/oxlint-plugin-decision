@@ -6,8 +6,10 @@ import type { DecisionRequest, DecisionResponse, Question } from "./types.ts";
 /** @hime5 oxlint-plugin-decision.wire.max-questions */
 const MAX_QUESTIONS = 64;
 
+/** @hime5 oxlint-plugin-decision.wire.state */
 type State = DecisionRequest["state"];
 
+/** @hime5 oxlint-plugin-decision.wire.wire-request */
 export interface WireRequest extends Readonly<Pick<DecisionRequest, "model" | "state">> {
   readonly questions: Readonly<Record<string, Question>>;
 }

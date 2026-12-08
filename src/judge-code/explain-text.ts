@@ -7,12 +7,14 @@ import type { Verdict } from "#/decision/index.ts";
 /** @hime5 oxlint-plugin-decision.explain-text.decimals */
 const DECIMALS = 2;
 
+/** @hime5 oxlint-plugin-decision.explain-text.explain-question */
 export interface ExplainQuestion {
   readonly id: string;
   readonly question: string;
   readonly probabilities: Readonly<Record<string, number>>;
 }
 
+/** @hime5 oxlint-plugin-decision.explain-text.explanation */
 export interface Explanation {
   readonly file: string;
   readonly line: number;

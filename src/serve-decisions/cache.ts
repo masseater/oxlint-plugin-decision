@@ -51,7 +51,7 @@ const cacheFile = Effect.fn("cacheFile")(function* cacheFile(key: unknown) {
 
 const CachedAnswerSchema = Schema.Struct({ model: Schema.NonEmptyString, answer: AnswerSchema });
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.cache.cached-answer @internal */
 export interface CachedAnswer {
   readonly model: string;
   readonly answer: Answer;
@@ -59,7 +59,7 @@ export interface CachedAnswer {
 
 const decodeCached = Schema.decodeOption(Schema.fromJsonString(CachedAnswerSchema));
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.cache.question-cache @internal */
 export interface QuestionCache {
   readonly id: string;
   readonly file: string;
@@ -181,5 +181,5 @@ export const writeCache = Effect.fn("writeCache")(function* writeCache(
   yield* fs.rename(temp, file);
 });
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.cache.cache-services @internal */
 export type CacheServices = Digest.Digest | FileSystem.FileSystem | Path.Path;

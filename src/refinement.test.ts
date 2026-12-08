@@ -59,6 +59,7 @@ const SHORT_TIMEOUT_MS = 5000;
 /** @hime5 oxlint-plugin-decision.test.refinement.long-timeout-ms */
 const LONG_TIMEOUT_MS = 60_000;
 
+/** @hime5 oxlint-plugin-decision.test.refinement.failed-refinement */
 interface FailedRefinement {
   readonly ci: CiBehavior;
   readonly token: string;
@@ -67,6 +68,7 @@ interface FailedRefinement {
   readonly timeoutMs: number;
 }
 
+/** @hime5 oxlint-plugin-decision.test.refinement.missing-once-type */
 interface MissingOnce {
   readonly token: string;
   readonly text: string;

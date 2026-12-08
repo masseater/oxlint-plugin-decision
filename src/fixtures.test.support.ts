@@ -11,7 +11,7 @@ import type { OxlintRun, Services, TestError } from "./oxlint.test.support.ts";
 /** @hime5 oxlint-plugin-decision.test.fixtures.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.fixtures.env @internal */
 export type Env = Readonly<Record<string, string>>;
 
 /** @internal */
@@ -49,7 +49,7 @@ export const lintExample: {
     }),
 );
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.fixtures.project-run @internal */
 export interface ProjectRun {
   readonly files: Env;
   readonly options: DecisionPluginSetup;

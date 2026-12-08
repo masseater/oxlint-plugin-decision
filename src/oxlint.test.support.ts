@@ -28,24 +28,24 @@ import { MockTypesafe } from "./mock-typesafe.test.support.ts";
 /** @hime5 oxlint-plugin-decision.test.oxlint.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.oxlint.oxlint-run @internal */
 export interface OxlintRun {
   readonly status: number;
   readonly stdout: string;
   readonly stderr: string;
 }
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.oxlint.oxlint-call @internal */
 export interface OxlintCall {
   readonly cwd: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.oxlint.services @internal */
 export type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.oxlint.test-error @internal */
 export type TestError =
   | PlatformError
   | Schema.SchemaError

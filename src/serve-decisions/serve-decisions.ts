@@ -17,12 +17,13 @@ import { cachedAnswers, isComplete, missingRequest, readCache, writeCache } from
 import type { CacheServices, QuestionCache } from "./cache.ts";
 import { workerServices } from "./services.ts";
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.serve-decisions.services @internal */
 export type Services = AppServices | CacheServices | HttpClient.HttpClient;
 
+/** @hime5 oxlint-plugin-decision.serve-decisions.inputs */
 type Inputs = Arr.NonEmptyReadonlyArray<DecideInput>;
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.serve-decisions.transport @internal */
 export interface Transport {
   readonly endpoint: Config.Config<string>;
   readonly wires: (request: DecisionRequest) => Arr.NonEmptyReadonlyArray<WireRequest>;

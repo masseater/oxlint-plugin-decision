@@ -49,6 +49,7 @@ const LINE_SEPARATOR = String.fromCodePoint(LINE_SEPARATOR_CODE);
 /** @hime5 oxlint-plugin-decision.test.locations.paragraph-separator */
 const PARAGRAPH_SEPARATOR = String.fromCodePoint(PARAGRAPH_SEPARATOR_CODE);
 
+/** @hime5 oxlint-plugin-decision.test.locations.truncation */
 interface Truncation {
   readonly ci: CiBehavior;
   readonly maxSnippetChars: number;

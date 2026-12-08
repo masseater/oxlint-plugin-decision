@@ -55,6 +55,7 @@ const EXPECTED_REPORTS = Arr.sort(
   Order.String,
 );
 
+/** @hime5 oxlint-plugin-decision.test.live.rule-entries */
 type RuleEntries = Readonly<Record<string, unknown>>;
 
 /** @hime5 oxlint-plugin-decision.test.live.example-rules */
@@ -80,6 +81,7 @@ export default createDecisionPlugin({
 });
 `;
 
+/** @hime5 oxlint-plugin-decision.test.live.live-run */
 interface LiveRun {
   readonly cutoff: string;
   readonly rules: RuleEntries;

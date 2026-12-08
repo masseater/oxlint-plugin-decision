@@ -220,6 +220,7 @@ const resolveRule =
     ),
   });
 
+/** @hime5 oxlint-plugin-decision.options.sources */
 export interface Sources {
   readonly options: DecisionOptions;
   readonly settings?: unknown;

@@ -58,7 +58,7 @@ const failureOf = (response: HttpClientResponse.HttpClientResponse): Effect.Effe
     ),
   );
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.system-one.system-one-call @internal */
 export interface SystemOneCall {
   readonly url: string;
   readonly model: string;

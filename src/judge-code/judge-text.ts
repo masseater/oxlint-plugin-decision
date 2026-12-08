@@ -27,7 +27,7 @@ const DEFAULT_LOCATION: RuleLocation = {
   cutoff: 0.5,
 };
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.judge-text.text-rule @internal */
 export interface TextRule {
   readonly id: string;
   readonly question: string;
@@ -35,7 +35,7 @@ export interface TextRule {
   readonly location?: RuleLocation;
 }
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.judge-text.judge-text-input @internal */
 export interface JudgeTextInput {
   readonly rule: TextRule;
   readonly text: string;
@@ -43,7 +43,7 @@ export interface JudgeTextInput {
   readonly timeoutMs: number;
 }
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.judge-text.judged-text @internal */
 export type JudgedText =
   | { readonly status: "violation"; readonly line: number }
   | { readonly status: "pass" }

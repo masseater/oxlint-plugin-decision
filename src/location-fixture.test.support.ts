@@ -45,19 +45,19 @@ export const fileRule: DecisionRule = {
   location: { question: "Select the call that logs personal data.", cutoff: 0.8 },
 };
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.linted @internal */
 export interface Linted {
   readonly run: OxlintRun;
   readonly diagnostics: readonly OxlintDiagnostic[];
 }
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.location-project @internal */
 export interface LocationProject {
   readonly cwd: string;
   readonly lint: Effect.Effect<Linted, TestError, Services>;
 }
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.project-setup @internal */
 export interface ProjectSetup {
   readonly text?: string;
   readonly options?: Partial<DecisionPluginSetup>;

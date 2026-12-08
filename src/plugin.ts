@@ -33,6 +33,7 @@ const metaOf = (rule: DecisionRule): RuleMeta => ({
 const optionsOf = (setup: DecisionPluginSetup): DecisionOptions =>
   Struct.omit(setup, ["name", "rules"]);
 
+/** @hime5 oxlint-plugin-decision.plugin.resolve */
 type Resolve = (settings: unknown) => ResolvedOptions;
 
 const memoized = (resolve: Resolve): Resolve => {

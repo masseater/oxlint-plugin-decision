@@ -32,6 +32,7 @@ import type { ModelPass } from "./report.ts";
 /** @hime5 oxlint-plugin-decision.visitor.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 oxlint-plugin-decision.visitor.collected */
 export interface Collected {
   readonly options: ResolvedOptions;
   readonly contexts: Readonly<Record<string, Context>>;
@@ -39,6 +40,7 @@ export interface Collected {
   readonly matches: readonly Match[];
 }
 
+/** @hime5 oxlint-plugin-decision.visitor.file-batch */
 export interface FileBatch extends Collected {
   readonly contexts: Record<string, Context>;
   readonly rules: Record<string, ResolvedRule>;
@@ -47,18 +49,22 @@ export interface FileBatch extends Collected {
   exits: number;
 }
 
+/** @hime5 oxlint-plugin-decision.visitor.rule-file */
 export interface RuleFile {
   readonly batch: FileBatch;
   readonly rule: ResolvedRule;
 }
 
+/** @hime5 oxlint-plugin-decision.visitor.shared-file */
 export interface SharedFile {
   readonly join: (context: Context, id: string) => RuleFile;
   readonly leave: () => void;
 }
 
+/** @hime5 oxlint-plugin-decision.visitor.options-for */
 export type OptionsFor = (settings: Readonly<Record<string, unknown>>) => ResolvedOptions;
 
+/** @hime5 oxlint-plugin-decision.visitor.rule-for */
 export type RuleFor = (rule: ResolvedRule, options: unknown) => ResolvedRule;
 
 /** @hime5 oxlint-plugin-decision.visitor.raised-missing */
@@ -217,11 +223,13 @@ export const sharedFile: {
   };
 });
 
+/** @hime5 oxlint-plugin-decision.visitor.visited */
 type Visited = SelectedNode & AstNode;
 
 const isSkipped = (context: Context, node: Visited, rule: ResolvedRule): boolean =>
   !isSelected(context, node, rule) || lacksComment(context, node, rule);
 
+/** @hime5 oxlint-plugin-decision.visitor.rule-target */
 export interface RuleTarget {
   readonly id: string;
   readonly target: Target;

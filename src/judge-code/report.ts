@@ -25,6 +25,7 @@ import type { ExplainPass, Explainer, Outcome, Placed } from "./explain.ts";
 import { inputOf, locateMatch, verdictsOf } from "./locate.ts";
 import type { Asking, Located } from "./locate.ts";
 
+/** @hime5 oxlint-plugin-decision.report.model-pass */
 export interface ModelPass {
   readonly contextOf: (match: Match) => Context;
   readonly filename: string;
@@ -34,12 +35,14 @@ export interface ModelPass {
   readonly deadline: number;
 }
 
+/** @hime5 oxlint-plugin-decision.report.failure */
 interface Failure {
   readonly match: Match;
   readonly loc: Location;
   readonly reason: string;
 }
 
+/** @hime5 oxlint-plugin-decision.report.answered */
 interface Answered {
   readonly asking: Asking;
   readonly verdicts: Verdicts;
@@ -154,6 +157,7 @@ const explainPassOf = (
   durationMs,
 });
 
+/** @hime5 oxlint-plugin-decision.report.prepared */
 interface Prepared {
   readonly pass: ModelPass;
   readonly asking: Asking;

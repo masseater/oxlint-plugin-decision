@@ -73,6 +73,7 @@ const declarationOf = (node: AstNode): AstNode =>
     Option.match({ onNone: () => node, onSome: declarationOf }),
   );
 
+/** @hime5 oxlint-plugin-decision.context.span */
 interface Span {
   readonly start: number;
   readonly end: number;

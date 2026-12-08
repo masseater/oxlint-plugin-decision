@@ -16,17 +16,19 @@ const TOO_MANY_REQUESTS = 429;
 /** @hime5 oxlint-plugin-decision.test.mock-typesafe.forbidden-status */
 const FORBIDDEN = 403;
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.logged-request @internal */
 export interface LoggedRequest {
   readonly authorization: string;
   readonly body: Body;
 }
 
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.mock-state */
 interface MockState {
   readonly log: Ref.Ref<readonly LoggedRequest[]>;
   readonly hits: Ref.Ref<Readonly<Record<string, number>>>;
 }
 
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.mock-shape */
 interface MockShape extends MockState {
   readonly baseURL: string;
 }

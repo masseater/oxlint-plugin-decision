@@ -29,8 +29,10 @@ import type {
 import { asText } from "./explain-text.ts";
 import type { Explanation } from "./explain-text.ts";
 
+/** @hime5 oxlint-plugin-decision.explain.explain-format */
 type ExplainFormat = Extract<ExplainSetting, string>;
 
+/** @hime5 oxlint-plugin-decision.explain.explain-mode */
 type ExplainMode = "off" | ExplainFormat;
 
 /** @hime5 oxlint-plugin-decision.explain.env-var */
@@ -54,6 +56,7 @@ const START = 0;
 /** @hime5 oxlint-plugin-decision.explain.column-base */
 const COLUMN_BASE = 1;
 
+/** @hime5 oxlint-plugin-decision.explain.outcome */
 export interface Outcome {
   readonly served: string;
   readonly answers: Answers;
@@ -62,16 +65,19 @@ export interface Outcome {
   readonly reported: boolean;
 }
 
+/** @hime5 oxlint-plugin-decision.explain.explainer */
 export interface Explainer {
   readonly outcome: (match: RuleMatch, at: Placed, outcome: Outcome) => void;
   readonly failure: (matches: readonly RuleMatch[], reason: string) => void;
 }
 
+/** @hime5 oxlint-plugin-decision.explain.placed */
 export interface Placed {
   readonly ref: string;
   readonly loc: Location;
 }
 
+/** @hime5 oxlint-plugin-decision.explain.explain-pass */
 export interface ExplainPass {
   readonly setting: ExplainSetting;
   readonly cwd: string;
@@ -157,11 +163,13 @@ const summaryOf = (text: string): Explanation["state"] => ({
   head: Str.slice(START, STATE_HEAD_CHARS)(Str.trim(Str.replaceAll(/\s+/gu, " ")(text))),
 });
 
+/** @hime5 oxlint-plugin-decision.explain.base */
 type Base = Pick<
   Explanation,
   "file" | "line" | "column" | "rule" | "model" | "cutoff" | "durationMs" | "state" | "questions"
 >;
 
+/** @hime5 oxlint-plugin-decision.explain.sent */
 interface Sent {
   readonly pass: ExplainPass;
   readonly sent: readonly WireRequest[];

@@ -18,6 +18,7 @@ import type { HttpServerError } from "effect/http";
 
 import type { TestError } from "./oxlint.test.support.ts";
 
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.reply */
 type Reply = "yes" | "no";
 
 /** @hime5 oxlint-plugin-decision.test.mock-cloudflare.unauthorized */
@@ -55,7 +56,7 @@ const RunBody = Schema.Struct({
 /** @internal */
 export type Body = typeof RunBody.Type;
 
-/** @internal */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.logged-run @internal */
 export interface LoggedRun {
   readonly url: string;
   readonly authorization: string;
@@ -64,6 +65,7 @@ export interface LoggedRun {
   readonly body: Body;
 }
 
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.mock-shape */
 interface MockShape {
   readonly log: Ref.Ref<readonly LoggedRun[]>;
   readonly hits: Ref.Ref<number>;

@@ -31,20 +31,24 @@ const DATA_FIRST_ARITY_3 = 3;
 /** @hime5 oxlint-plugin-decision.locate.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
+/** @hime5 oxlint-plugin-decision.locate.verdict-result */
 export type VerdictResult =
   | { readonly ok: true; readonly verdicts: Verdicts; readonly cached: boolean | undefined }
   | { readonly ok: false; readonly reason: string };
 
+/** @hime5 oxlint-plugin-decision.locate.located */
 export interface Located {
   readonly loc: Location;
   readonly failure: Option.Option<string>;
 }
 
+/** @hime5 oxlint-plugin-decision.locate.asking */
 export interface Asking {
   readonly model: ModelRef;
   readonly deadline: number;
 }
 
+/** @hime5 oxlint-plugin-decision.locate.refinement */
 interface Refinement {
   readonly asking: Asking;
   readonly match: Match & LocatedMatch;
@@ -130,6 +134,7 @@ const refine = (refinement: Refinement, first: Option.Option<LineRange>): Locate
   };
 };
 
+/** @hime5 oxlint-plugin-decision.locate.locate-input */
 export interface LocateInput {
   readonly ref: string;
   readonly verdicts: Verdicts;

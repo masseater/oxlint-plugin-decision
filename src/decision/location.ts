@@ -35,6 +35,7 @@ const UNKNOWN_CHOICE = "unknown";
 export const sourceLines = (text: string): readonly string[] =>
   Str.split(text, /\r\n|[\n\r\u2028\u2029]/u);
 
+/** @hime5 oxlint-plugin-decision.location.located-match */
 export type LocatedMatch = RequestMatch & {
   readonly rule: { readonly question: string; readonly location: RuleLocation };
 };
@@ -42,6 +43,7 @@ export type LocatedMatch = RequestMatch & {
 export const locates = (match: RequestMatch): match is LocatedMatch =>
   Predicate.isNotUndefined(match.rule.location) && !match.truncated;
 
+/** @hime5 oxlint-plugin-decision.location.numbered-line */
 export interface NumberedLine {
   readonly text: string;
   readonly line: number;
@@ -130,6 +132,7 @@ export const locationQuestion: {
   }),
 );
 
+/** @hime5 oxlint-plugin-decision.location.choice-criteria */
 export type ChoiceCriteria = ChoiceQuestion["criteria"];
 
 export const validChoice: {

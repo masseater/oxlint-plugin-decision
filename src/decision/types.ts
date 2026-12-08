@@ -17,8 +17,10 @@ export type Frozen<Value> = Value extends (...args: never) => unknown
     ? { readonly [Key in keyof Value]: Frozen<Value[Key]> }
     : Value;
 
+/** @hime5 oxlint-plugin-decision.types.selected-node */
 export type SelectedNode = Frozen<ESTree.Node>;
 
+/** @hime5 oxlint-plugin-decision.types.select-match */
 export interface SelectMatch {
   readonly name: string | undefined;
   readonly context: Context;
@@ -28,10 +30,12 @@ export type Target = typeof TargetSchema.Type;
 
 export type CiBehavior = typeof CiBehaviorSchema.Type;
 
+/** @hime5 oxlint-plugin-decision.types.model-spec */
 export type ModelSpec = DecisionModel | readonly DecisionModel[];
 
 export type ExplainSetting = typeof ExplainSettingSchema.Type;
 
+/** @hime5 oxlint-plugin-decision.types.rule-location */
 export interface RuleLocation {
   readonly question: string;
   readonly cutoff: number;
@@ -45,6 +49,7 @@ export type Severity = typeof SeveritySchema.Type;
 
 export type RuleAnswer = typeof RuleAnswerSchema.Type;
 
+/** @hime5 oxlint-plugin-decision.types.decision-rule */
 export interface DecisionRule {
   readonly id: string;
   readonly target: Target;
@@ -58,6 +63,7 @@ export interface DecisionRule {
   readonly answer?: RuleAnswer;
 }
 
+/** @hime5 oxlint-plugin-decision.types.decision-options */
 export interface DecisionOptions {
   readonly ci?: CiBehavior;
   readonly timeoutMs?: number;
@@ -66,19 +72,23 @@ export interface DecisionOptions {
   readonly explain?: ExplainSetting;
 }
 
+/** @hime5 oxlint-plugin-decision.types.noul-question */
 export interface NoulQuestion {
   readonly type: "noul";
   readonly instructions: string;
 }
 
+/** @hime5 oxlint-plugin-decision.types.choice-question */
 export interface ChoiceQuestion {
   readonly type: "choice";
   readonly instructions: string;
   readonly criteria: Readonly<Record<string, string | null>>;
 }
 
+/** @hime5 oxlint-plugin-decision.types.question */
 export type Question = NoulQuestion | ChoiceQuestion;
 
+/** @hime5 oxlint-plugin-decision.types.decision-request */
 export interface DecisionRequest {
   readonly model: string;
   readonly state: {
@@ -88,35 +98,43 @@ export interface DecisionRequest {
   readonly questions: Readonly<Record<string, Question>>;
 }
 
+/** @hime5 oxlint-plugin-decision.types.noul-answer */
 export interface NoulAnswer {
   readonly type: "noul";
   readonly noul: number;
 }
 
+/** @hime5 oxlint-plugin-decision.types.choice-answer */
 export interface ChoiceAnswer {
   readonly type: "choice";
   readonly choice: string;
   readonly probabilities?: Readonly<Record<string, number>> | undefined;
 }
 
+/** @hime5 oxlint-plugin-decision.types.answer */
 export type Answer = NoulAnswer | ChoiceAnswer;
 
+/** @hime5 oxlint-plugin-decision.types.answers */
 export type Answers = Readonly<Record<string, Answer>>;
 
+/** @hime5 oxlint-plugin-decision.types.decision-response */
 export interface DecisionResponse {
   readonly model: string;
   readonly answers: Answers;
 }
 
+/** @hime5 oxlint-plugin-decision.types.decide-result */
 export type DecideResult =
   | { readonly ok: true; readonly response: DecisionResponse; readonly cached?: boolean }
   | { readonly ok: false; readonly reason: string };
 
+/** @hime5 oxlint-plugin-decision.types.decide-input */
 export interface DecideInput {
   readonly request: DecisionRequest;
   readonly timeoutMs: number;
 }
 
+/** @hime5 oxlint-plugin-decision.types.decision-provider */
 export interface DecisionProvider {
   readonly name: string;
   readonly requiredEnv: readonly string[];
@@ -125,27 +143,32 @@ export interface DecisionProvider {
   readonly decideAll: (inputs: readonly DecideInput[]) => readonly DecideResult[];
 }
 
+/** @hime5 oxlint-plugin-decision.types.decision-plugin-setup */
 export interface DecisionPluginSetup extends DecisionOptions {
   readonly name?: string;
   readonly rules: readonly DecisionRule[];
 }
 
+/** @hime5 oxlint-plugin-decision.types.decision-plugin */
 export interface DecisionPlugin {
   readonly meta: { readonly name: string };
   readonly rules: Readonly<Record<string, object>>;
 }
 
+/** @hime5 oxlint-plugin-decision.types.model-ref */
 export interface ModelRef {
   readonly id: string;
   readonly provider: DecisionProvider;
   readonly model: string;
 }
 
+/** @hime5 oxlint-plugin-decision.types.resolved-rule */
 export interface ResolvedRule extends DecisionRule {
   readonly models: readonly ModelRef[];
   readonly answer: RuleAnswer;
 }
 
+/** @hime5 oxlint-plugin-decision.types.resolved-options */
 export interface ResolvedOptions {
   readonly ci: CiBehavior;
   readonly timeoutMs: number;
@@ -154,6 +177,7 @@ export interface ResolvedOptions {
   readonly rules: readonly ResolvedRule[];
 }
 
+/** @hime5 oxlint-plugin-decision.types.request-match */
 export interface RequestMatch {
   readonly rule: Pick<ResolvedRule, "question" | "location" | "answer">;
   readonly snippet: string;
@@ -161,16 +185,19 @@ export interface RequestMatch {
   readonly context?: string;
 }
 
+/** @hime5 oxlint-plugin-decision.types.match */
 export interface Match extends RequestMatch {
   readonly rule: ResolvedRule;
   readonly loc: Location;
 }
 
+/** @hime5 oxlint-plugin-decision.types.verdict */
 export interface Verdict {
   readonly answer: string;
   readonly probability: number;
 }
 
+/** @hime5 oxlint-plugin-decision.types.verdicts */
 export interface Verdicts {
   readonly model: string;
   readonly results: Readonly<Record<string, Verdict>>;
@@ -178,11 +205,13 @@ export interface Verdicts {
   readonly complete: boolean;
 }
 
+/** @hime5 oxlint-plugin-decision.types.line-range */
 export interface LineRange {
   readonly start: number;
   readonly end: number;
 }
 
+/** @hime5 oxlint-plugin-decision.types.ast-node */
 export interface AstNode {
   readonly type: string;
   readonly range: Range;
