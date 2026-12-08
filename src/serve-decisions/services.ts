@@ -5,12 +5,12 @@ import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { OtlpSerialization, OtlpTracer } from "effect/observability";
 
-/** @hime5 oxlint-plugin-decision.services.tracing Layer that exports the decision server's spans over OTLP as JSON, configured from the environment. */
+/** @hime5 oxlint-plugin-decision.services.tracing */
 const tracing = OtlpTracer.layerFromConfig({
   resource: { serviceName: "oxlint-plugin-decision" },
 }).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(FetchHttpClient.layer));
 
-/** @hime5 oxlint-plugin-decision.services.worker-services Node layers the decision worker provides to its program: file system, paths, hashing, HTTP client and tracing. @internal */
+/** @hime5 oxlint-plugin-decision.services.worker-services @internal */
 export const workerServices: [
   typeof fileSystem,
   typeof path,

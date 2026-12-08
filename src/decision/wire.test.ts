@@ -6,25 +6,25 @@ import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
 import type { DecisionRequest, Question } from "./types.ts";
 import { fileRequestsFor, mergeResponses, snippetRequestsFor } from "./wire.ts";
 
-/** @hime5 oxlint-plugin-decision.test.wire.timeout Time limit for each wire test, in milliseconds. */
+/** @hime5 oxlint-plugin-decision.test.wire.timeout */
 const TIMEOUT = 120_000;
 
-/** @hime5 oxlint-plugin-decision.test.wire.model Model named in every request and response of the cases. */
+/** @hime5 oxlint-plugin-decision.test.wire.model */
 const MODEL = "@cf/cloudflare/clef-flash";
 
-/** @hime5 oxlint-plugin-decision.test.wire.max-questions Most questions one request may carry, which the first chunk should fill. */
+/** @hime5 oxlint-plugin-decision.test.wire.max-questions */
 const MAX_QUESTIONS = 64;
 
-/** @hime5 oxlint-plugin-decision.test.wire.over-limit Question count one over the per-request limit, forcing a second chunk. */
+/** @hime5 oxlint-plugin-decision.test.wire.over-limit */
 const OVER_LIMIT = 65;
 
-/** @hime5 oxlint-plugin-decision.test.wire.yes-probability Probability of an affirmative answer used in the merged responses. */
+/** @hime5 oxlint-plugin-decision.test.wire.yes-probability */
 const YES = 0.9;
 
-/** @hime5 oxlint-plugin-decision.test.wire.first-ref Number the generated snippet refs start from. */
+/** @hime5 oxlint-plugin-decision.test.wire.first-ref */
 const FIRST = 1;
 
-/** @hime5 oxlint-plugin-decision.test.wire.rest Questions left over for the second chunk. */
+/** @hime5 oxlint-plugin-decision.test.wire.rest */
 const REST = 1;
 
 const noul = (instructions: string): Question => ({ type: "noul", instructions });
@@ -53,14 +53,14 @@ const manySnippets = (count: number): DecisionRequest => ({
   ),
 });
 
-/** @hime5 oxlint-plugin-decision.test.wire.two-snippets Request with two snippets in different files, each carrying its context and question. */
+/** @hime5 oxlint-plugin-decision.test.wire.two-snippets */
 const twoSnippets: DecisionRequest = {
   model: MODEL,
   state: { snippets: { s0: "f()", s1: "g()" }, contexts: { s0: "file a", s1: "file b" } },
   questions: { s0: noul("Is f risky?"), s1: noul("Is g risky?") },
 };
 
-/** @hime5 oxlint-plugin-decision.test.wire.splits-by-snippet Checks that a request is split into one request per snippet, each keeping its own context and question. */
+/** @hime5 oxlint-plugin-decision.test.wire.splits-by-snippet */
 const splitsBySnippet = Effect.sync(() => {
   deepStrictEqual(snippetRequestsFor(twoSnippets), [
     {
@@ -76,7 +76,7 @@ const splitsBySnippet = Effect.sync(() => {
   ]);
 });
 
-/** @hime5 oxlint-plugin-decision.test.wire.chunks-large-requests Checks that a file with more questions than the limit is sent as a full chunk and a remainder. */
+/** @hime5 oxlint-plugin-decision.test.wire.chunks-large-requests */
 const chunksLargeRequests = Effect.sync(() => {
   const wires = fileRequestsFor(manySnippets(OVER_LIMIT));
   const sizes = pipe(
@@ -86,10 +86,10 @@ const chunksLargeRequests = Effect.sync(() => {
   deepStrictEqual(sizes, [MAX_QUESTIONS, REST]);
 });
 
-/** @hime5 oxlint-plugin-decision.test.wire.yes-answer Affirmative answer given to each question in the merged responses. */
+/** @hime5 oxlint-plugin-decision.test.wire.yes-answer */
 const yes = { type: "noul", noul: YES } as const;
 
-/** @hime5 oxlint-plugin-decision.test.wire.merges-answers Checks that the answers of several responses are combined into one response. */
+/** @hime5 oxlint-plugin-decision.test.wire.merges-answers */
 const mergesAnswers = Effect.sync(() => {
   const merged = mergeResponses([
     { model: MODEL, answers: { s0: yes } },

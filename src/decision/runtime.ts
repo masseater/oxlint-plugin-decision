@@ -15,7 +15,7 @@ import {
 import { PREFIX } from "./options.ts";
 import type { DecisionProvider, ResolvedOptions } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.runtime.data-first-arity Argument count at which the runtime helpers are called data-first, so Function.dual can tell that call from the curried form. */
+/** @hime5 oxlint-plugin-decision.runtime.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export const nowMs = (): number => DateTime.toEpochMillis(DateTime.nowUnsafe());
@@ -60,7 +60,7 @@ export const missingEnvOf = (provider: DecisionProvider): readonly string[] =>
 export const failsInCi = (options: ResolvedOptions): boolean =>
   options.ci === "fail" && Option.isSome(envOf("CI"));
 
-/** @hime5 oxlint-plugin-decision.runtime.warned Reasons already warned about in this process, kept so each warning is printed once per lint run. */
+/** @hime5 oxlint-plugin-decision.runtime.warned */
 const warned = new Set<string>();
 
 export const warnOnce: {

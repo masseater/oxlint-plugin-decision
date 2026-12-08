@@ -22,21 +22,21 @@ import type {
   TestError,
 } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.source Source file that logs personal data, with an emoji and trailing spaces to test location offsets. @internal */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.source @internal */
 export const SOURCE =
   "// Context 🐱\nexport function logUser(user) {\n\n\tconsole.log(user.email, user.phone);  \n}\n";
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.padding-lines Comment lines placed before the logging code to push it far into a large file. */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.padding-lines */
 const PADDING_LINES = 600;
-/** @hime5 oxlint-plugin-decision.test.location-fixture.large-source Logging source preceded by many comment lines, to test locations in a long file. @internal */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.large-source @internal */
 export const LARGE_SOURCE = `${Str.repeat(PADDING_LINES)("// Context\n")}${SOURCE}`;
-/** @hime5 oxlint-plugin-decision.test.location-fixture.log-call Call that logs personal data, which the location question must select. @internal */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.log-call @internal */
 export const LOG_CALL = "console.log(user.email, user.phone);";
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.max-snippet-chars Snippet size limit large enough that the whole fixture file is sent. */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.max-snippet-chars */
 const MAX_SNIPPET_CHARS = 64_000;
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.file-rule Decision rule asking whether a file logs personal data, with a follow-up question that locates the call. @internal */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.file-rule @internal */
 export const fileRule: DecisionRule = {
   id: "no-personal-data",
   target: "file",
@@ -64,7 +64,7 @@ export interface ProjectSetup {
   readonly token?: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.oxlint-args Command-line arguments that run oxlint once on the fixture source with JSON output. */
+/** @hime5 oxlint-plugin-decision.test.location-fixture.oxlint-args */
 const ARGS = [
   "--threads=1",
   "--disable-nested-config",

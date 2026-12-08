@@ -30,16 +30,16 @@ import type {
   Verdicts,
 } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.request.data-first-arity Argument count at which the dual functions here take their data first instead of returning a curried form. */
+/** @hime5 oxlint-plugin-decision.request.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 oxlint-plugin-decision.request.first-line First line number, decremented to the zero index used when slicing text. */
+/** @hime5 oxlint-plugin-decision.request.first-line */
 const FIRST_LINE = 1;
 
-/** @hime5 oxlint-plugin-decision.request.location-suffix Suffix that marks a question asking where in a snippet a finding is. */
+/** @hime5 oxlint-plugin-decision.request.location-suffix */
 const LOCATION_SUFFIX = "_location";
 
-/** @hime5 oxlint-plugin-decision.request.truncation-marker Comment appended to a snippet cut short so the model knows text is missing. */
+/** @hime5 oxlint-plugin-decision.request.truncation-marker */
 const TRUNCATION_MARKER = "/* ...truncated */";
 
 export const refAt = (index: number): string => `s${String(index)}`;

@@ -11,22 +11,22 @@ import {
 } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 
-/** @hime5 oxlint-plugin-decision.app-context.self Repository slug reported when neither GitHub Actions nor a git remote names one. */
+/** @hime5 oxlint-plugin-decision.app-context.self */
 const SELF = "masseater/masseater.dev";
 
-/** @hime5 oxlint-plugin-decision.app-context.git-suffix Matches the trailing .git of a remote URL so it can be dropped before taking the owner and name. */
+/** @hime5 oxlint-plugin-decision.app-context.git-suffix */
 const GIT_SUFFIX = /\.git\/?$/u;
 
-/** @hime5 oxlint-plugin-decision.app-context.separators Splits a remote URL at slashes and colons, covering both HTTPS and SSH forms. */
+/** @hime5 oxlint-plugin-decision.app-context.separators */
 const SEPARATORS = /[/:]/u;
 
-/** @hime5 oxlint-plugin-decision.app-context.slug-parts Count of trailing URL segments that form the owner and name of a repository. */
+/** @hime5 oxlint-plugin-decision.app-context.slug-parts */
 const SLUG_PARTS = 2;
 
-/** @hime5 oxlint-plugin-decision.app-context.gitdir Matches the gitdir line of a .git file that points a worktree at its real git directory. */
+/** @hime5 oxlint-plugin-decision.app-context.gitdir */
 const GITDIR = /^gitdir:\s*(?<dir>.+)$/mu;
 
-/** @hime5 oxlint-plugin-decision.app-context.origin-url Matches the url of the origin remote in a git config file. */
+/** @hime5 oxlint-plugin-decision.app-context.origin-url */
 const ORIGIN_URL = /\[remote "origin"\][^[]*?\burl\s*=\s*(?<url>\S+)/u;
 
 const isSet = (name: string): Effect.Effect<boolean> =>
@@ -35,7 +35,7 @@ const isSet = (name: string): Effect.Effect<boolean> =>
     Effect.orElseSucceed(() => false),
   );
 
-/** @hime5 oxlint-plugin-decision.app-context.run-context Names where the linter runs, from the environment: GitHub Actions, Claude Code in the cloud, Claude Code locally, or a plain local shell. */
+/** @hime5 oxlint-plugin-decision.app-context.run-context */
 const contextOf = Effect.gen(function* contextOf() {
   if (yield* isSet("GITHUB_ACTIONS")) {
     return "github-actions";
@@ -113,7 +113,7 @@ const commonDirOf = Effect.fn("commonDirOf")(function* commonDirOf(gitDir: strin
   });
 });
 
-/** @hime5 oxlint-plugin-decision.app-context.remote-slug Owner and name of the repository read from the origin remote of the enclosing git checkout, or nothing when it cannot be read. */
+/** @hime5 oxlint-plugin-decision.app-context.remote-slug */
 const remoteSlug = Effect.gen(function* remoteSlug() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
@@ -126,7 +126,7 @@ const remoteSlug = Effect.gen(function* remoteSlug() {
   return Str.match(ORIGIN_URL)(config).pipe(Option.flatMap(groupOf("url")), Option.flatMap(slugOf));
 }).pipe(Effect.orElseSucceed(() => Option.none<string>()));
 
-/** @hime5 oxlint-plugin-decision.app-context.repo Repository being linted, taken from GITHUB_REPOSITORY in Actions and otherwise from the origin remote. */
+/** @hime5 oxlint-plugin-decision.app-context.repo */
 const repoOf = Effect.gen(function* repoOf() {
   const fromActions = yield* Config.option(Config.NonEmptyString("GITHUB_REPOSITORY")).pipe(
     Effect.orElseSucceed(() => Option.none<string>()),
@@ -143,7 +143,7 @@ export interface AppContext {
   readonly context: string;
 }
 
-/** @hime5 oxlint-plugin-decision.app-context.app-context Attribution for decision requests, falling back to the masseater.dev slug when no repository can be found. @internal */
+/** @hime5 oxlint-plugin-decision.app-context.app-context @internal */
 export const appContext: Effect.Effect<AppContext, never, AppServices> = Effect.gen(
   function* app() {
     const context = yield* contextOf;

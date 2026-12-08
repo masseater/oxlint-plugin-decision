@@ -3,13 +3,13 @@ import { Option, String as Str, Record as Rec } from "effect";
 
 import type { AstNode, Target } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.nodes.first-line Line number where a whole-file report is placed, since oxlint counts lines from one. */
+/** @hime5 oxlint-plugin-decision.nodes.first-line */
 const FIRST_LINE = 1;
 
-/** @hime5 oxlint-plugin-decision.nodes.first-column Column where a whole-file report starts, since oxlint counts columns from zero. */
+/** @hime5 oxlint-plugin-decision.nodes.first-column */
 const FIRST_COLUMN = 0;
 
-/** @hime5 oxlint-plugin-decision.nodes.target-node-types AST node types each rule target listens to, so a function, call, JSX or file rule visits the right nodes. */
+/** @hime5 oxlint-plugin-decision.nodes.target-node-types */
 export const TARGET_NODE_TYPES = {
   function: ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"],
   call: ["CallExpression"],
@@ -17,7 +17,7 @@ export const TARGET_NODE_TYPES = {
   file: ["Program"],
 } as const satisfies Readonly<Record<Target, readonly string[]>>;
 
-/** @hime5 oxlint-plugin-decision.nodes.named-parents Parent node types that give an anonymous function its name, mapped to the field that holds the function. */
+/** @hime5 oxlint-plugin-decision.nodes.named-parents */
 const NAMED_PARENTS = {
   VariableDeclarator: "init",
   Property: "value",
@@ -27,13 +27,13 @@ const NAMED_PARENTS = {
 
 type NamedField = (typeof NAMED_PARENTS)[keyof typeof NAMED_PARENTS];
 
-/** @hime5 oxlint-plugin-decision.nodes.named-parent-types Lookup set of the naming parent types, used to narrow a node type before indexing the field map. */
+/** @hime5 oxlint-plugin-decision.nodes.named-parent-types */
 const NAMED_PARENT_TYPES: ReadonlySet<string> = new Set(Rec.keys(NAMED_PARENTS));
 
 const isNamedParentType = (type: string): type is keyof typeof NAMED_PARENTS =>
   NAMED_PARENT_TYPES.has(type);
 
-/** @hime5 oxlint-plugin-decision.nodes.anonymous-functions Function node types that have no name of their own and take the name of the binding or property they are assigned to. */
+/** @hime5 oxlint-plugin-decision.nodes.anonymous-functions */
 const ANONYMOUS_FUNCTIONS: ReadonlySet<string> = new Set([
   "FunctionExpression",
   "ArrowFunctionExpression",
@@ -58,7 +58,7 @@ const headOf = (text: string, line: number, column: number): Location => {
   return { start: { line, column }, end: { line, column: column + first.length } };
 };
 
-/** @hime5 oxlint-plugin-decision.nodes.report-loc Where a finding is underlined for each rule target: the head of a function, the whole call, the opening JSX tag, or the first line of a file. */
+/** @hime5 oxlint-plugin-decision.nodes.report-loc */
 export const REPORT_LOC = {
   function: (node: AstNode, text: string): Location =>
     headOf(text, node.loc.start.line, node.loc.start.column),

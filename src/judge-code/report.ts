@@ -48,7 +48,7 @@ interface Answered {
   readonly explainer: Explainer;
 }
 
-/** @hime5 oxlint-plugin-decision.report.decimals Digits after the point when scores and cutoffs are shown in a finding. */
+/** @hime5 oxlint-plugin-decision.report.decimals */
 const DECIMALS = 2;
 
 const failsHere = (pass: ModelPass, reason: string): boolean =>

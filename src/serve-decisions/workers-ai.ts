@@ -7,25 +7,25 @@ import type { WireRequest } from "#/decision/index.ts";
 import { appContext } from "./app-context.ts";
 import { sendSystemOne } from "./system-one.ts";
 
-/** @hime5 oxlint-plugin-decision.workers-ai.default-gateway AI Gateway that requests go through when none is configured. */
+/** @hime5 oxlint-plugin-decision.workers-ai.default-gateway */
 const DEFAULT_GATEWAY = "default";
 
-/** @hime5 oxlint-plugin-decision.workers-ai.default-api-url Cloudflare API base used when no other is configured. */
+/** @hime5 oxlint-plugin-decision.workers-ai.default-api-url */
 const DEFAULT_API_URL = "https://api.cloudflare.com/client/v4";
 
-/** @hime5 oxlint-plugin-decision.workers-ai.run-path Path under an account that runs a Workers AI model. */
+/** @hime5 oxlint-plugin-decision.workers-ai.run-path */
 const RUN_PATH = "/ai/run";
 
-/** @hime5 oxlint-plugin-decision.workers-ai.trailing-slashes Slashes at the end of a configured API base, removed before paths are added. */
+/** @hime5 oxlint-plugin-decision.workers-ai.trailing-slashes */
 const TRAILING_SLASHES = /\/+$/u;
 
-/** @hime5 oxlint-plugin-decision.workers-ai.model-name Last segment of a model id, the bare name the model server expects. */
+/** @hime5 oxlint-plugin-decision.workers-ai.model-name */
 const MODEL_NAME = /(?<name>[^/]+)$/u;
 
 const accountUrl = ({ api, account }: Readonly<{ api: string; account: string }>): string =>
   `${Str.replace(TRAILING_SLASHES, "")(Str.trim(api))}/accounts/${Str.trim(account)}`;
 
-/** @hime5 oxlint-plugin-decision.workers-ai.endpoint Cloudflare account address read from the environment, under which Workers AI models run. @internal */
+/** @hime5 oxlint-plugin-decision.workers-ai.endpoint @internal */
 export const workersAiEndpoint: Config.Config<string> = Config.all({
   api: Config.String("CLOUDFLARE_API_BASE_URL").pipe(Config.withDefault(DEFAULT_API_URL)),
   account: Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID"),

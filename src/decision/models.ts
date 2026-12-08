@@ -7,13 +7,13 @@ export type DecisionModel =
   | "cloudflare/@cf/cloudflare/clef-flash"
   | "cloudflare/@cf/cloudflare/clef-omni";
 
-/** @hime5 oxlint-plugin-decision.models.jev-model Pattern of Typesafe jev model names after the provider prefix, latest or a major.minor version, used to route a model to that provider. */
+/** @hime5 oxlint-plugin-decision.models.jev-model */
 export const JEV_MODEL = /^jev-(?:latest|\d+\.\d+)$/u;
 
-/** @hime5 oxlint-plugin-decision.models.clef-model Pattern of Cloudflare clef model names after the provider prefix, including the flash and omni variants, used to route a model to Workers AI. */
+/** @hime5 oxlint-plugin-decision.models.clef-model */
 export const CLEF_MODEL = /^@cf\/cloudflare\/clef(?:-flash|-omni)?$/u;
 
-/** @hime5 oxlint-plugin-decision.models.decision-model Pattern of every full model identifier with its provider prefix, used to validate the model named in plugin and rule options. */
+/** @hime5 oxlint-plugin-decision.models.decision-model */
 const DECISION_MODEL =
   /^(?:typesafe\/jev-(?:latest|\d+\.\d+)|cloudflare\/@cf\/cloudflare\/clef(?:-flash|-omni)?)$/u;
 

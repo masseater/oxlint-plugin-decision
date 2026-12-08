@@ -29,7 +29,7 @@ import type {
 import { reportModels } from "./report.ts";
 import type { ModelPass } from "./report.ts";
 
-/** @hime5 oxlint-plugin-decision.visitor.data-first-arity Argument count at which the dual functions here are called data-first. */
+/** @hime5 oxlint-plugin-decision.visitor.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export interface Collected {
@@ -61,7 +61,7 @@ export type OptionsFor = (settings: Readonly<Record<string, unknown>>) => Resolv
 
 export type RuleFor = (rule: ResolvedRule, options: unknown) => ResolvedRule;
 
-/** @hime5 oxlint-plugin-decision.visitor.raised-missing Providers whose missing environment variables already failed a CI run, so the error is thrown only once per provider. */
+/** @hime5 oxlint-plugin-decision.visitor.raised-missing */
 const raisedMissing = new Set<string>();
 
 const isAvailable = (options: ResolvedOptions, { provider }: ModelRef): boolean => {

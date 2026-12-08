@@ -14,22 +14,22 @@ import {
 import { choiceOf, probabilityOfChoice } from "./answer.ts";
 import type { Answer, ChoiceQuestion, LineRange, RequestMatch, RuleLocation } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.location.data-first-arity Argument count at which a dual location helper taking two arguments is called data-first rather than curried. */
+/** @hime5 oxlint-plugin-decision.location.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 oxlint-plugin-decision.location.data-first-arity-three Argument count at which a dual location helper taking three arguments is called data-first rather than curried. */
+/** @hime5 oxlint-plugin-decision.location.data-first-arity-three */
 const DATA_FIRST_ARITY_3 = 3;
 
-/** @hime5 oxlint-plugin-decision.location.choice-option-limit Most line options a location question offers the model, so long snippets are grouped into ranges to stay under it. */
+/** @hime5 oxlint-plugin-decision.location.choice-option-limit */
 const CHOICE_OPTION_LIMIT = 254;
 
-/** @hime5 oxlint-plugin-decision.location.first-line Number of the first source line, since locations are counted from one. */
+/** @hime5 oxlint-plugin-decision.location.first-line */
 const FIRST_LINE = 1;
 
-/** @hime5 oxlint-plugin-decision.location.minimum-width Fewest lines grouped into one candidate range when a snippet is split into choices. */
+/** @hime5 oxlint-plugin-decision.location.minimum-width */
 const MINIMUM_WIDTH = 1;
 
-/** @hime5 oxlint-plugin-decision.location.unknown-choice Choice the model selects when no violation exists or its place in the snippet is unclear. */
+/** @hime5 oxlint-plugin-decision.location.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
 
 export const sourceLines = (text: string): readonly string[] =>
@@ -47,7 +47,7 @@ export interface NumberedLine {
   readonly line: number;
 }
 
-/** @hime5 oxlint-plugin-decision.location.every-line Range covering a whole snippet, used when a question may point anywhere in the file. */
+/** @hime5 oxlint-plugin-decision.location.every-line */
 export const EVERY_LINE: LineRange = { start: FIRST_LINE, end: Number.POSITIVE_INFINITY };
 
 const isWithin = (line: number, within: LineRange): boolean =>

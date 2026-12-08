@@ -17,7 +17,7 @@ import { RULE_OPTIONS_SCHEMA, overrideRule, sharedFile, visitorFor } from "#/jud
 
 import { decisionProviders } from "./providers.ts";
 
-/** @hime5 oxlint-plugin-decision.plugin.default-name Plugin name used in rule ids and settings when the setup gives none. */
+/** @hime5 oxlint-plugin-decision.plugin.default-name */
 const DEFAULT_NAME = "decision";
 
 const metaOf = (rule: DecisionRule): RuleMeta => ({

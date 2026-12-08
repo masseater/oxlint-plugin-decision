@@ -6,22 +6,22 @@ import { sourceLines } from "./location.ts";
 import { snippetNodeFor } from "./nodes.ts";
 import type { AstNode, EnclosingKind, ResolvedRule, RuleContext } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.context.data-first-arity Argument count at which the context helpers are called data-first with the lint context, so Function.dual can tell that call from the curried form. */
+/** @hime5 oxlint-plugin-decision.context.data-first-arity */
 const DATA_FIRST_ARITY_3 = 3;
 
-/** @hime5 oxlint-plugin-decision.context.default-lines How many source lines are shown above and below a flagged node when a rule asks for surrounding lines without giving a count. */
+/** @hime5 oxlint-plugin-decision.context.default-lines */
 const DEFAULT_LINES = 5;
 
-/** @hime5 oxlint-plugin-decision.context.first-line Number of the opening line of a file, since oxlint counts lines from one, used to clamp and offset the excerpt window. */
+/** @hime5 oxlint-plugin-decision.context.first-line */
 const FIRST_LINE = 1;
 
-/** @hime5 oxlint-plugin-decision.context.last-comment-step Count of comments dropped from the end of the list on each step while walking back through the comments directly above a declaration. */
+/** @hime5 oxlint-plugin-decision.context.last-comment-step */
 const LAST = 1;
 
-/** @hime5 oxlint-plugin-decision.context.range-end-index Index of the end offset inside a node's range tuple, used to cut the commented snippet off where the node finishes. */
+/** @hime5 oxlint-plugin-decision.context.range-end-index */
 const END = 1;
 
-/** @hime5 oxlint-plugin-decision.context.enclosing-types AST node types that count as the enclosing function, class or block when a rule asks to see the code that surrounds a match. */
+/** @hime5 oxlint-plugin-decision.context.enclosing-types */
 const ENCLOSING_TYPES: Readonly<Record<EnclosingKind, readonly string[]>> = {
   function: ["FunctionDeclaration", "FunctionExpression", "ArrowFunctionExpression"],
   class: ["ClassDeclaration", "ClassExpression"],
@@ -60,7 +60,7 @@ const linesAround = (
   );
 };
 
-/** @hime5 oxlint-plugin-decision.context.declaring-parents Statement node types that wrap a declaration, climbed past so the comments above an exported or declared value are found. */
+/** @hime5 oxlint-plugin-decision.context.declaring-parents */
 const DECLARING_PARENTS: ReadonlySet<string> = new Set([
   "VariableDeclaration",
   "ExportNamedDeclaration",

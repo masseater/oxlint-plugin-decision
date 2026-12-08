@@ -15,13 +15,13 @@ import type { DecisionProvider, Match, ModelRef, RuleLocation } from "#/decision
 import { inputOf, locateMatch, verdictsOf } from "./locate.ts";
 import type { Asking } from "./locate.ts";
 
-/** @hime5 oxlint-plugin-decision.judge-text.first-match Index of the only match in a single-text request, whose verdict is read back. */
+/** @hime5 oxlint-plugin-decision.judge-text.first-match */
 const FIRST_MATCH = 0;
 
-/** @hime5 oxlint-plugin-decision.judge-text.file-start Zero-width location at the start of a file, used because judged text has no node position. */
+/** @hime5 oxlint-plugin-decision.judge-text.file-start */
 const FILE_START: Location = { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } };
 
-/** @hime5 oxlint-plugin-decision.judge-text.default-location Follow-up question and cutoff that pick the offending line when a text rule gives none of its own. */
+/** @hime5 oxlint-plugin-decision.judge-text.default-location */
 const DEFAULT_LOCATION: RuleLocation = {
   question: "Select the line that holds the text which breaks the rule.",
   cutoff: 0.5,

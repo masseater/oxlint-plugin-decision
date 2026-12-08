@@ -4,14 +4,14 @@ import { Option, Predicate, Schema, Array as Arr, pipe, Function as Fn } from "e
 import { ModelSpecSchema, STRICT, checked, modelIdsOf, resolveModel } from "#/decision/index.ts";
 import type { DecisionProvider, ResolvedRule } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.override.data-first-arity-3 Argument count at which the dual override function is called data-first with the rule. */
+/** @hime5 oxlint-plugin-decision.override.data-first-arity-3 */
 const DATA_FIRST_ARITY_3 = 3;
 
 const RuleOverrideSchema = Schema.Struct({
   model: Schema.optionalKey(ModelSpecSchema),
 });
 
-/** @hime5 oxlint-plugin-decision.override.rule-options-schema JSON Schema oxlint validates per-rule options against: an optional non-empty model id or list of model ids. */
+/** @hime5 oxlint-plugin-decision.override.rule-options-schema */
 export const RULE_OPTIONS_SCHEMA = [
   {
     type: "object",

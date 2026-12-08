@@ -15,12 +15,12 @@ import { Digest } from "effect/crypto";
 import { AnswerSchema, PREFIX, parseVerdicts, snippetRefOf } from "#/decision/index.ts";
 import type { Answer, DecisionRequest, DecisionResponse } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.cache.data-first-arity Argument count at which the dual helpers treat a call as data-first. */
+/** @hime5 oxlint-plugin-decision.cache.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 oxlint-plugin-decision.cache.version Number mixed into every cache key, raised to invalidate answers stored in an older format. */
+/** @hime5 oxlint-plugin-decision.cache.version */
 const CACHE_VERSION = 8;
-/** @hime5 oxlint-plugin-decision.cache.dir Directory under node_modules where decision answers are kept between lint runs. @internal */
+/** @hime5 oxlint-plugin-decision.cache.dir @internal */
 export const CACHE_DIR = `node_modules/.cache/${PREFIX}`;
 
 const encodeJson = (value: unknown): Effect.Effect<string> =>

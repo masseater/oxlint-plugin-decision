@@ -4,10 +4,10 @@ import { judgeText } from "./judge-text.ts";
 
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/** @hime5 oxlint-plugin-decision.test.judge-text-run.text Text to judge, taken from the last command-line argument. */
+/** @hime5 oxlint-plugin-decision.test.judge-text-run.text */
 const text = Option.getOrElse(Arr.last(process.argv), () => "");
 
-/** @hime5 oxlint-plugin-decision.test.judge-text-run.program Judges the text against a sample rule in a child process and prints the result. */
+/** @hime5 oxlint-plugin-decision.test.judge-text-run.program */
 const program = Effect.gen(function* run() {
   const judged = judgeText({
     rule: {

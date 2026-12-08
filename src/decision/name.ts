@@ -3,7 +3,7 @@ import { Match, Option, String as Str, Function as Fn } from "effect";
 
 import type { DecisionRule, SelectedNode } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.name.data-first-arity Argument count at which selection is called data-first with the lint context, so Function.dual can tell that call from the curried form. */
+/** @hime5 oxlint-plugin-decision.name.data-first-arity */
 const DATA_FIRST_ARITY_3 = 3;
 
 const heldName = (node: SelectedNode): Option.Option<SelectedNode> =>

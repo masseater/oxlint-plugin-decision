@@ -33,25 +33,25 @@ type ExplainFormat = Extract<ExplainSetting, string>;
 
 type ExplainMode = "off" | ExplainFormat;
 
-/** @hime5 oxlint-plugin-decision.explain.env-var Environment variable that overrides the configured explanation output for one run. */
+/** @hime5 oxlint-plugin-decision.explain.env-var */
 const EXPLAIN_ENV = "OXLINT_DECISION_EXPLAIN";
 
-/** @hime5 oxlint-plugin-decision.explain.off-values Values of the environment override that turn explanations off. */
+/** @hime5 oxlint-plugin-decision.explain.off-values */
 const OFF_VALUES: ReadonlySet<string> = new Set(["0", "false", "off", "no"]);
 
-/** @hime5 oxlint-plugin-decision.explain.state-head-chars How many characters of the sent code an explanation shows as a preview. */
+/** @hime5 oxlint-plugin-decision.explain.state-head-chars */
 const STATE_HEAD_CHARS = 60;
 
-/** @hime5 oxlint-plugin-decision.explain.option-separator Separator between a snippet reference and an option in a question id, used to find the questions about one match. */
+/** @hime5 oxlint-plugin-decision.explain.option-separator */
 const OPTION_SEPARATOR = "__";
 
-/** @hime5 oxlint-plugin-decision.explain.first Count of leading parts or characters to take, used for the snippet part of a question id and the path separator. */
+/** @hime5 oxlint-plugin-decision.explain.first */
 const FIRST = 1;
 
-/** @hime5 oxlint-plugin-decision.explain.start Offset at which the preview of the sent code begins. */
+/** @hime5 oxlint-plugin-decision.explain.start */
 const START = 0;
 
-/** @hime5 oxlint-plugin-decision.explain.column-base Offset that turns oxlint's zero-based columns into the one-based columns editors show. */
+/** @hime5 oxlint-plugin-decision.explain.column-base */
 const COLUMN_BASE = 1;
 
 export interface Outcome {
@@ -81,7 +81,7 @@ export interface ExplainPass {
   readonly durationMs: number;
 }
 
-/** @hime5 oxlint-plugin-decision.explain.path-separator Matches a leading path separator, to cut the working directory off a file path. */
+/** @hime5 oxlint-plugin-decision.explain.path-separator */
 const SEPARATOR = /^[/\\]/u;
 
 const relativeTo = (root: string, filename: string): string =>
@@ -228,7 +228,7 @@ const explaining = (pass: ExplainPass, mode: ExplainFormat): Explainer => {
   };
 };
 
-/** @hime5 oxlint-plugin-decision.explain.silent Explainer that ignores everything, used when explanations are off. */
+/** @hime5 oxlint-plugin-decision.explain.silent */
 const SILENT: Explainer = { outcome: Fn.constVoid, failure: Fn.constVoid };
 
 export const explainerFor = (pass: ExplainPass): Explainer =>

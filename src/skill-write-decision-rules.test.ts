@@ -18,11 +18,11 @@ import {
 } from "./oxlint.test.support.ts";
 import type { OxlintRun, Services } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.fail-source Code that logs personal data, which the decision rule must report. */
+/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.fail-source */
 const FAIL_SOURCE =
   'export const load = (user) => console.log("loaded", user.email, user.phone);\n';
 
-/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.pass-source Code that logs only an id, which the decision rule must accept. */
+/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.pass-source */
 const PASS_SOURCE = 'export const notify = (id) => console.log("notified", { userId: id });\n';
 
 const pluginSource = (
@@ -66,10 +66,10 @@ const lintTask = (
     }),
   );
 
-/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.enabled-rules Config that turns the skill's decision rule on. */
+/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.enabled-rules */
 const ENABLED = { "team/no-pii-in-logs": "error" };
 
-/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.expected-solution Checks that the setup from the skill reports only the file that logs personal data. */
+/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.expected-solution */
 const expectedSolution = Effect.gen(function* test() {
   const run = yield* lintTask("", ENABLED);
   strictEqual(run.status, FAILED, outputOf(run));
@@ -85,7 +85,7 @@ const expectedSolution = Effect.gen(function* test() {
   assertInclude(pipe(lines, Arr.join("\n")), "team(no-pii-in-logs)");
 });
 
-/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.key-in-setup-refused Checks that an API key written into the plugin setup fails type checking and sends no request. */
+/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.key-in-setup-refused */
 const keyInSetupIsRefused = Effect.gen(function* test() {
   const run = yield* lintTask('\n  apiKey: "sk-or-in-code",', ENABLED);
   strictEqual(run.status === PASSED, false);
@@ -94,7 +94,7 @@ const keyInSetupIsRefused = Effect.gen(function* test() {
   deepStrictEqual(requests, []);
 });
 
-/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.rule-not-enabled Checks that a rule left off sends no request and reports nothing. */
+/** @hime5 oxlint-plugin-decision.test.skill-write-decision-rules.rule-not-enabled */
 const ruleNotEnabledSendsNothing = Effect.gen(function* test() {
   const run = yield* lintTask("", {});
   strictEqual(run.status, PASSED, outputOf(run));

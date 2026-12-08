@@ -21,22 +21,22 @@ import type { OxlintRun, Services, TestError } from "./oxlint.test.support.ts";
 
 type CloudflareTest<Value = void> = Effect.Effect<Value, TestError, Services | MockCloudflare>;
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.model Workers AI decision model the cases configure. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.model */
 const MODEL = "@cf/cloudflare/clef-flash";
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.source Source with one call that logs personal data, the match the decision rule asks about. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.source */
 const SOURCE = "console.log(user.email, user.phone);\n";
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.yes-line Finding oxlint prints when the model answers yes for the logged call. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.yes-line */
 const YES_LINE = `log.js:1:1: [any-call] cloudflare/${MODEL} answered yes (0.95 >= 0.80): Does this call write personal data to a log? [Error/decision(any-call)]`;
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.retried Requests the mock sees when the first is rate limited and the retry succeeds. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.retried */
 const RETRIED = 2;
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.two-calls Source with two separate logging calls, each a match of its own. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.two-calls */
 const TWO_CALLS = "console.log(user.email);\nconsole.log(user.phone);\n";
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.both Count expected when each of two matches or rules is asked separately. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.both */
 const BOTH = 2;
 
 const withCloudflare = <Value>(
@@ -61,7 +61,7 @@ const lintWith = (
     });
   });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.reports-yes Checks that a yes answer fails the lint with the decision finding. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.reports-yes */
 const reportsYes = Effect.gen(function* test() {
   const run = yield* lintWith("yes");
   strictEqual(run.status, FAILED, outputOf(run));
@@ -79,7 +79,7 @@ const summaryOf = ({ url, authorization, gateway, body }: LoggedRun): object => 
   ),
 });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.sends-gateway-request Checks that the request goes to the Workers AI run endpoint through the default gateway with the token. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.sends-gateway-request */
 const sendsTheGatewayRequest = Effect.gen(function* test() {
   yield* lintWith("yes");
   const runs = yield* loggedRuns;
@@ -95,7 +95,7 @@ const sendsTheGatewayRequest = Effect.gen(function* test() {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.names-caller Checks that the configured gateway and metadata naming the repository and CI context are sent. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.names-caller */
 const namesTheCaller = Effect.gen(function* test() {
   yield* lintWith("yes", {
     GITHUB_ACTIONS: "true",
@@ -121,21 +121,21 @@ const namesTheCaller = Effect.gen(function* test() {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.passes-on-no Checks that a no answer passes without findings. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.passes-on-no */
 const passesOnNo = Effect.gen(function* test() {
   const run = yield* lintWith("no");
   strictEqual(run.status, PASSED, outputOf(run));
   deepStrictEqual(decisionLines(run), []);
 });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.warns-on-denied Checks that an authentication failure passes and prints the Cloudflare error. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.warns-on-denied */
 const warnsOnDenied = Effect.gen(function* test() {
   const run = yield* lintWith("denied");
   strictEqual(run.status, PASSED, outputOf(run));
   assertInclude(run.stderr, "http 401: Authentication error");
 });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.retries-rate-limits Checks that a rate limited request is retried and its answer still reported. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.retries-rate-limits */
 const retriesRateLimits = Effect.gen(function* test() {
   const run = yield* lintWith("busy");
   strictEqual(run.status, FAILED, outputOf(run));
@@ -144,10 +144,10 @@ const retriesRateLimits = Effect.gen(function* test() {
   strictEqual(runs.length, RETRIED);
 });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.one-request Requests made before the spend limit stops further asking. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.one-request */
 const ONE_REQUEST = 1;
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.stops-at-spend-limit Checks that hitting the spend limit stops further requests without failing CI. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.stops-at-spend-limit */
 const stopsAskingOnceTheSpendLimitIsHit = Effect.gen(function* test() {
   const env = yield* cloudflareEnv("spent");
   const run = yield* lintProject({
@@ -161,7 +161,7 @@ const stopsAskingOnceTheSpendLimitIsHit = Effect.gen(function* test() {
   strictEqual((yield* loggedRuns).length, ONE_REQUEST);
 });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.asks-each-match Checks that two matches in one file are asked in separate requests. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.asks-each-match */
 const asksEachMatchWithItsSnippet = Effect.gen(function* test() {
   const env = yield* cloudflareEnv("yes");
   const run = yield* lintProject({
@@ -173,7 +173,7 @@ const asksEachMatchWithItsSnippet = Effect.gen(function* test() {
   strictEqual((yield* loggedRuns).length, BOTH);
 });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.other-rule Second decision rule added to a cached project to check only it is asked anew. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.other-rule */
 const otherRule = {
   ...callRule,
   id: "phone-call",
@@ -187,7 +187,7 @@ const questionsOf = (runs: readonly LoggedRun[]): readonly string[] =>
     Arr.map(({ instructions }) => instructions),
   );
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.cloudflare-model Model setting naming the Workers AI provider, as the config file writes it. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.cloudflare-model */
 const CLOUDFLARE_MODEL = `cloudflare/${MODEL}`;
 
 const rewriteConfig = (
@@ -203,7 +203,7 @@ const rewriteConfig = (
     yield* Effect.forEach(Rec.toEntries(files), write, { concurrency: 1, discard: true });
   });
 
-/** @hime5 oxlint-plugin-decision.test.cloudflare.asks-only-added-rule Checks that after adding a rule only it is asked, while cached answers serve the first. */
+/** @hime5 oxlint-plugin-decision.test.cloudflare.asks-only-added-rule */
 const asksOnlyTheAddedRule = Effect.scoped(
   Effect.gen(function* test() {
     const env = yield* cloudflareEnv("yes");

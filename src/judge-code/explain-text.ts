@@ -4,7 +4,7 @@ import { Array as Arr, Boolean as Bool, Option, Predicate, Record as Rec, pipe }
 import { PREFIX } from "#/decision/index.ts";
 import type { Verdict } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.explain-text.decimals Decimal places shown for probabilities and cutoffs in an explanation. */
+/** @hime5 oxlint-plugin-decision.explain-text.decimals */
 const DECIMALS = 2;
 
 export interface ExplainQuestion {

@@ -32,7 +32,7 @@ export interface Transport {
   ) => Effect.Effect<DecisionResponse, Config.ConfigError | string, Services>;
 }
 
-/** @hime5 oxlint-plugin-decision.serve-decisions.spent-budget Reason the budget ran out, kept so later requests in the process fail at once instead of calling again. */
+/** @hime5 oxlint-plugin-decision.serve-decisions.spent-budget */
 const spent = MutableRef.make(Option.none<string>());
 
 const remember = (error: unknown): Effect.Effect<void> =>

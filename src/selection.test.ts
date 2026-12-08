@@ -16,10 +16,10 @@ import {
 import { loggedRequests } from "./mock-typesafe.test.support.ts";
 import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.selection.string-select Rule option that gives select a string instead of a predicate, so the plugin must refuse the configuration. */
+/** @hime5 oxlint-plugin-decision.test.selection.string-select */
 const STRING_SELECT: object = { select: "console" };
 
-/** @hime5 oxlint-plugin-decision.test.selection.function-rule Decision rule asking about every function, which the cases narrow with their own selector or context. */
+/** @hime5 oxlint-plugin-decision.test.selection.function-rule */
 const functionRule: DecisionRule = {
   id: "any-function",
   target: "function",
@@ -27,7 +27,7 @@ const functionRule: DecisionRule = {
   cutoff: 0.8,
 };
 
-/** @hime5 oxlint-plugin-decision.test.selection.named-source Source holding functions, arrows, methods and an anonymous callback, only some starting with compute, to check selection by name. */
+/** @hime5 oxlint-plugin-decision.test.selection.named-source */
 const NAMED = pipe(
   [
     "function computeTotal() { return 1; }",
@@ -41,7 +41,7 @@ const NAMED = pipe(
   Arr.join("\n"),
 );
 
-/** @hime5 oxlint-plugin-decision.test.selection.commented-source Source where some functions have a block or line comment above them and one has none, to check that comment context is sent and uncommented matches are skipped. */
+/** @hime5 oxlint-plugin-decision.test.selection.commented-source */
 const COMMENTED = pipe(
   [
     "/** Logs the user. */",
@@ -56,7 +56,7 @@ const COMMENTED = pipe(
   Arr.join("\n"),
 );
 
-/** @hime5 oxlint-plugin-decision.test.selection.sent-snippets Code snippets the mock model received, sorted so a case can compare what was asked about. */
+/** @hime5 oxlint-plugin-decision.test.selection.sent-snippets */
 const sentSnippets = loggedRequests.pipe(
   Effect.map((requests) =>
     pipe(
@@ -67,7 +67,7 @@ const sentSnippets = loggedRequests.pipe(
   ),
 );
 
-/** @hime5 oxlint-plugin-decision.test.selection.by-name Checks that a selector reading the function name sends only the compute functions to the model. */
+/** @hime5 oxlint-plugin-decision.test.selection.by-name */
 const byName = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
@@ -92,7 +92,7 @@ const byName = Effect.gen(function* test() {
   ]);
 });
 
-/** @hime5 oxlint-plugin-decision.test.selection.by-callee Checks that a selector inspecting the call AST sends only console calls to the model. */
+/** @hime5 oxlint-plugin-decision.test.selection.by-callee */
 const byCallee = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   yield* lintProject({
@@ -115,7 +115,7 @@ const byCallee = Effect.gen(function* test() {
   deepStrictEqual(snippets, ["console.log(user.email, user.phone)"]);
 });
 
-/** @hime5 oxlint-plugin-decision.test.selection.by-element Checks that a selector on JSX elements sends only capitalized components to the model. */
+/** @hime5 oxlint-plugin-decision.test.selection.by-element */
 const byElement = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   yield* lintProject({
@@ -135,7 +135,7 @@ const byElement = Effect.gen(function* test() {
   deepStrictEqual(snippets, ["<Button>Hi</Button>"]);
 });
 
-/** @hime5 oxlint-plugin-decision.test.selection.with-comment Checks that comment scope sends the comment together with the match, skips matches without one, and reports the rule's own message. */
+/** @hime5 oxlint-plugin-decision.test.selection.with-comment */
 const withComment = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
@@ -159,7 +159,7 @@ const withComment = Effect.gen(function* test() {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.selection.refuses-non-function Checks that a lint run fails and names select when select is not a function. */
+/** @hime5 oxlint-plugin-decision.test.selection.refuses-non-function */
 const refusesNonFunction = Effect.gen(function* test() {
   const run = yield* lintProject({
     files: { "pass.js": "ok();\n" },

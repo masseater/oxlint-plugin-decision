@@ -12,47 +12,47 @@ import {
 import { LOCATION_SUFFIX } from "./mock-body.test.support.ts";
 import type { Body, Question } from "./mock-body.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.data-first-arity Argument count at which the mock answer is called data-first rather than curried. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.data-first-arity */
 const DATA_FIRST_ARITY_3 = 3;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.pii-marker Text in a test snippet that the mock decider treats as personal data. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.pii-marker */
 const PII_MARKER = "user.email, user.phone";
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.marker-by-question Text a snippet must contain for the mock decider to answer yes to a question on each topic. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.marker-by-question */
 const MARKER_BY_QUESTION: Readonly<Record<string, string>> = {
   "personal data": PII_MARKER,
   "reading or fetching data": "loaded",
   "language model": String.raw`refunds.\n\n`,
 };
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.yes Score the mock decider gives when a snippet shows what a question asks about. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.yes */
 const YES = 0.95;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.no Score the mock decider gives when a snippet does not show what a question asks about. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.no */
 const NO = 0.05;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.sure Confident probability the mock decider attaches to a chosen answer. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.sure */
 const SURE = 0.99;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.unsure Low probability used to test how the plugin handles an uncertain location answer. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.unsure */
 const UNSURE = 0.6;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.no-hits Zero count of requests, also used as the zero token usage and cost the mock reports. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.no-hits */
 export const NO_HITS = 0;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.first-hit Count of the first request the mock server receives, when a scenario drops an answer once. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.first-hit */
 export const FIRST_HIT = 1;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.second-hit Count of the second request, when the refinement scenario drops an answer once. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.second-hit */
 const SECOND_HIT = 2;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.unknown-choice Choice the mock returns when no criterion matches or a scenario asks for an unknown location. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.located-line Reads the line number from the prefix of a numbered snippet line. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.located-line */
 const LOCATED_LINE = /^L(?<line>\d+)\|/u;
 
-/** @hime5 oxlint-plugin-decision.test.mock-answers.range-key Reads the first and last line of a location criterion such as L3-L5. */
+/** @hime5 oxlint-plugin-decision.test.mock-answers.range-key */
 const RANGE_KEY = /^L(?<start>\d+)(?:-L(?<end>\d+))?$/u;
 
 const lookup = <Value>(

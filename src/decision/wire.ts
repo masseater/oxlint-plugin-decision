@@ -3,7 +3,7 @@ import { Array as Arr, Option, Predicate, pipe, Record as Rec } from "effect";
 import { snippetRefOf } from "./request.ts";
 import type { DecisionRequest, DecisionResponse, Question } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.wire.max-questions Largest number of questions sent in one model request, so a file with many matches is split into several calls. */
+/** @hime5 oxlint-plugin-decision.wire.max-questions */
 const MAX_QUESTIONS = 64;
 
 type State = DecisionRequest["state"];

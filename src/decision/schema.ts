@@ -1,16 +1,16 @@
 import { Schema, Array as Arr, Record as Rec, pipe } from "effect";
 
-/** @hime5 oxlint-plugin-decision.schema.none Lowest count of context lines a rule may ask for around a finding. */
+/** @hime5 oxlint-plugin-decision.schema.none */
 const NONE = 0;
 
-/** @hime5 oxlint-plugin-decision.schema.minimum-labels Fewest labels a classify answer needs, since one label cannot classify anything. */
+/** @hime5 oxlint-plugin-decision.schema.minimum-labels */
 const MINIMUM_LABELS = 2;
 
 const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(NONE));
 
 export const Probability = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
 
-/** @hime5 oxlint-plugin-decision.schema.confident Lowest score cutoff allowed, so a finding is only reported when the model is fairly sure. */
+/** @hime5 oxlint-plugin-decision.schema.confident */
 export const CONFIDENT = 0.8;
 
 export const Cutoff = Schema.Finite.check(

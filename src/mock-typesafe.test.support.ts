@@ -7,13 +7,13 @@ import { FIRST_HIT, NO_HITS, answer, isRefinement } from "./mock-answers.test.su
 import { BodySchema } from "./mock-body.test.support.ts";
 import type { Body } from "./mock-body.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.unauthorized-status HTTP status the mock returns for a rejected API key. */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.unauthorized-status */
 const UNAUTHORIZED = 401;
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.too-many-requests-status HTTP status the mock returns once for the flaky token to exercise retries. */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.too-many-requests-status */
 const TOO_MANY_REQUESTS = 429;
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.forbidden-status HTTP status the mock returns when the workspace budget is exhausted. */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.forbidden-status */
 const FORBIDDEN = 403;
 
 /** @internal */
@@ -36,13 +36,13 @@ export class MockTypesafe extends Context.Service<MockTypesafe, MockShape>()(
   "@r_masseater/oxlint-plugin-decision/mock-typesafe.test.support/MockTypesafe",
 ) {}
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.unauthorized-response Response refusing a bad API key, so tests see how the plugin reports authentication failures. */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.unauthorized-response */
 const unauthorized = HttpServerResponse.jsonUnsafe(
   { detail: { message: "bad key" } },
   { status: UNAUTHORIZED },
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.out-of-budget-response Response reporting an exceeded weekly budget, so tests see how the plugin reports spending limits. */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.out-of-budget-response */
 const outOfBudget = HttpServerResponse.jsonUnsafe(
   { detail: { message: "Workspace weekly budget of $5.00 exceeded." } },
   { status: FORBIDDEN },
@@ -100,7 +100,7 @@ const handler = (
     return yield* Effect.flatMap(countHit(state, token), (hits) => replyFor(body, token, hits));
   });
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.mock-live Layer creating the mock's request log, hit counts and listening address. */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.mock-live */
 const MockLive = Layer.effect(
   MockTypesafe,
   Effect.gen(function* make() {
@@ -111,7 +111,7 @@ const MockLive = Layer.effect(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.routes Layer serving the decision endpoint of the mock on a test HTTP server. */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.routes */
 const routes = Layer.unwrap(
   Effect.gen(function* serve() {
     const state = yield* MockTypesafe;
@@ -122,13 +122,13 @@ const routes = Layer.unwrap(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.layer Complete mock Typesafe model server running on a test HTTP server, with its state available to tests. @internal */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.layer @internal */
 export const MockTypesafeLayer = routes.pipe(
   Layer.provideMerge(MockLive),
   Layer.provideMerge(layerTest),
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.logged-requests Every request the mock has received so far, in order. @internal */
+/** @hime5 oxlint-plugin-decision.test.mock-typesafe.logged-requests @internal */
 export const loggedRequests: Effect.Effect<readonly LoggedRequest[], never, MockTypesafe> =
   Effect.gen(function* logged() {
     const { log } = yield* MockTypesafe;

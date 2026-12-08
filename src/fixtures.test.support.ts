@@ -8,7 +8,7 @@ import type { LoggedRequest, MockTypesafe } from "./mock-typesafe.test.support.t
 import { packageRoot, projectFilesFor, runOxlint, writeProject } from "./oxlint.test.support.ts";
 import type { OxlintRun, Services, TestError } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.fixtures.data-first-arity Argument count at which the example lint helper treats its call as data-first. */
+/** @hime5 oxlint-plugin-decision.test.fixtures.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */
@@ -17,14 +17,14 @@ export type Env = Readonly<Record<string, string>>;
 /** @internal */
 export type MockTest<Value = void> = Effect.Effect<Value, TestError, Services | MockTypesafe>;
 
-/** @hime5 oxlint-plugin-decision.test.fixtures.timeout Time limit for tests that spawn oxlint and wait for model decisions. @internal */
+/** @hime5 oxlint-plugin-decision.test.fixtures.timeout @internal */
 export const TIMEOUT = 120_000;
-/** @hime5 oxlint-plugin-decision.test.fixtures.passed Exit status of an oxlint run that reported no errors. @internal */
+/** @hime5 oxlint-plugin-decision.test.fixtures.passed @internal */
 export const PASSED = 0;
-/** @hime5 oxlint-plugin-decision.test.fixtures.failed Exit status of an oxlint run that reported errors. @internal */
+/** @hime5 oxlint-plugin-decision.test.fixtures.failed @internal */
 export const FAILED = 1;
 
-/** @hime5 oxlint-plugin-decision.test.fixtures.call-rule Decision rule asking of every call whether it writes personal data to a log, used as the default rule in tests. @internal */
+/** @hime5 oxlint-plugin-decision.test.fixtures.call-rule @internal */
 export const callRule: DecisionRule = {
   id: "any-call",
   target: "call",

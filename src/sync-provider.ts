@@ -5,16 +5,16 @@ import type { Syncify } from "synckit";
 import { messageOf, runOrElse } from "#/decision/index.ts";
 import type { DecideInput, DecideResult, DecisionProvider } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.sync-provider.backstop-ms Longest time a lint run blocks waiting for the worker thread, so a stuck model call cannot hang it forever. */
+/** @hime5 oxlint-plugin-decision.sync-provider.backstop-ms */
 const BACKSTOP_MS = 60_000;
 
-/** @hime5 oxlint-plugin-decision.sync-provider.synckit-timeout Error message synckit raises when the wait for its worker expires, recognized to report a timeout. */
+/** @hime5 oxlint-plugin-decision.sync-provider.synckit-timeout */
 const SYNCKIT_TIMEOUT = "Internal error: Atomics.wait() failed: timed-out";
 
-/** @hime5 oxlint-plugin-decision.sync-provider.built-extension File extension of the worker modules in the published build, used when the current module's own extension is unknown. */
+/** @hime5 oxlint-plugin-decision.sync-provider.built-extension */
 const BUILT_EXTENSION = ".mjs";
 
-/** @hime5 oxlint-plugin-decision.sync-provider.module-extension Matches the script extension of the current module, so the worker is loaded from source in tests and from the build when published. */
+/** @hime5 oxlint-plugin-decision.sync-provider.module-extension */
 const MODULE_EXTENSION = /\.[cm]?[jt]s$/u;
 
 type Inputs = Arr.NonEmptyReadonlyArray<DecideInput>;
@@ -31,7 +31,7 @@ export interface SyncProviderSetup extends Pick<
   readonly worker: string;
 }
 
-/** @hime5 oxlint-plugin-decision.sync-provider.workers Synchronous wrappers already created, one per worker module, so each worker thread starts only once. */
+/** @hime5 oxlint-plugin-decision.sync-provider.workers */
 const workers = new Map<string, Syncify<Worker>>();
 
 const workerUrl = (worker: string): URL => {

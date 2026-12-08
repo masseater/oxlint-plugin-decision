@@ -25,7 +25,7 @@ import { CACHE_DIR } from "#/serve-decisions/index.test.support.ts";
 
 import { MockTypesafe } from "./mock-typesafe.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.data-first-arity Argument count at which the project file builder treats its call as data-first. */
+/** @hime5 oxlint-plugin-decision.test.oxlint.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 /** @internal */
@@ -52,7 +52,7 @@ export type TestError =
   | Config.ConfigError
   | HttpServerError.ServeError;
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.passed-env Variables copied from the test process into oxlint, so the child keeps its path, proxy, certificates and coverage settings without inheriting everything else. */
+/** @hime5 oxlint-plugin-decision.test.oxlint.passed-env */
 const PASSED_ENV = [
   "PATH",
   "HOME",
@@ -66,10 +66,10 @@ const PASSED_ENV = [
   "NODE_V8_COVERAGE",
 ] as const;
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.decision-plugins Plugin names whose diagnostics come from decision rules, used to filter oxlint output down to them. */
+/** @hime5 oxlint-plugin-decision.test.oxlint.decision-plugins */
 const DECISION_PLUGINS = ["decision", "team"] as const;
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.typesafe-default Model a generated test plugin uses when the test setup names none. */
+/** @hime5 oxlint-plugin-decision.test.oxlint.typesafe-default */
 const TYPESAFE_DEFAULT = "typesafe/jev-latest";
 
 const inPackage = (...segments: readonly string[]): Effect.Effect<string, never, Path.Path> =>
@@ -78,15 +78,15 @@ const inPackage = (...segments: readonly string[]): Effect.Effect<string, never,
     return path.join(import.meta.dirname, "..", ...segments);
   });
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.package-root Directory of the oxlint-plugin-decision package, where the example fixtures run. @internal */
+/** @hime5 oxlint-plugin-decision.test.oxlint.package-root @internal */
 export const packageRoot = inPackage();
-/** @hime5 oxlint-plugin-decision.test.oxlint.plugin-path Built plugin entry that generated test projects import. @internal */
+/** @hime5 oxlint-plugin-decision.test.oxlint.plugin-path @internal */
 export const pluginPath = inPackage("dist", "index.mjs");
 /** @internal */
 export const cacheDirOf = (root: string): Effect.Effect<string, never, Path.Path> =>
   Path.Path.pipe(Effect.map((path) => path.join(root, CACHE_DIR)));
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.inherited-env Values of the passed-through variables that are set in the test process. @internal */
+/** @hime5 oxlint-plugin-decision.test.oxlint.inherited-env @internal */
 export const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
   pipe(
     PASSED_ENV,
@@ -164,16 +164,16 @@ const ruleEntry = (options: object | undefined): unknown =>
     onSome: (value) => ["error", value],
   });
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.function-key Marker key that wraps a function's source while the plugin setup passes through JSON. */
+/** @hime5 oxlint-plugin-decision.test.oxlint.function-key */
 const FUNCTION_KEY = "\u0000function";
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.serialized-function Matches a wrapped function in the JSON setup so its source can be put back as code. */
+/** @hime5 oxlint-plugin-decision.test.oxlint.serialized-function */
 const SERIALIZED_FUNCTION = /\{"\\u0000function":(?<source>"(?:[^"\\]|\\.)*")\}/u;
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.split-step Stride of the split result, where text and captured function sources alternate. */
+/** @hime5 oxlint-plugin-decision.test.oxlint.split-step */
 const SPLIT_STEP = 2;
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.text-part Remainder that marks a split piece as plain text rather than a captured function. */
+/** @hime5 oxlint-plugin-decision.test.oxlint.text-part */
 const TEXT_PART = 0;
 
 const withFunctions = (_key: string, value: unknown): unknown => {

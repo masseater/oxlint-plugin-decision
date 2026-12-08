@@ -6,10 +6,10 @@ import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "eff
 import { TIMEOUT } from "./fixtures.test.support.ts";
 import { packageRoot } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.decision-models-only.chat-markers Text that shows source code calls a chat-completions model. */
+/** @hime5 oxlint-plugin-decision.test.decision-models-only.chat-markers */
 const CHAT_MARKERS = ["chat/completions", 'role: "user"', 'role: "system"'] as const;
 
-/** @hime5 oxlint-plugin-decision.test.decision-models-only.test-file File names of tests and test support, left out of the scan. */
+/** @hime5 oxlint-plugin-decision.test.decision-models-only.test-file */
 const TEST_FILE = /\.test(?:\.support)?\.ts$/u;
 
 const isSource = (file: string): boolean => Str.endsWith(".ts")(file) && !TEST_FILE.test(file);
@@ -20,7 +20,7 @@ const callsChat = (text: string): boolean =>
     Arr.some((marker) => Str.includes(marker)(text)),
   );
 
-/** @hime5 oxlint-plugin-decision.test.decision-models-only.chat-calls-in-source Checks that no plugin source calls a chat model, since the plugin uses decision models only. */
+/** @hime5 oxlint-plugin-decision.test.decision-models-only.chat-calls-in-source */
 const chatCallsInSource = Effect.gen(function* test() {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;

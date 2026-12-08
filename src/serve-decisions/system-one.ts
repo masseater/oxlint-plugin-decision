@@ -5,16 +5,16 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { AnswerSchema, OUT_OF_BUDGET } from "#/decision/index.ts";
 import type { DecisionResponse, WireRequest } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.system-one.first-redirect Lowest HTTP status that no longer counts as success. */
+/** @hime5 oxlint-plugin-decision.system-one.first-redirect */
 const FIRST_REDIRECT = 300;
 
-/** @hime5 oxlint-plugin-decision.system-one.transient Failures worth retrying: timeouts, rate limits and server errors. */
+/** @hime5 oxlint-plugin-decision.system-one.transient */
 const TRANSIENT = /^http (?:408|429|5\d\d):/u;
 
-/** @hime5 oxlint-plugin-decision.system-one.retry-initial-ms Delay before the first retry of a transient failure. */
+/** @hime5 oxlint-plugin-decision.system-one.retry-initial-ms */
 const RETRY_INITIAL_MS = 10;
 
-/** @hime5 oxlint-plugin-decision.system-one.retry-exponent Factor each retry delay grows by. */
+/** @hime5 oxlint-plugin-decision.system-one.retry-exponent */
 const RETRY_EXPONENT = 2;
 
 const Decisions = Schema.Struct({

@@ -29,34 +29,34 @@ import { loggedRequests } from "./mock-typesafe.test.support.ts";
 import { firstSpan } from "./oxlint.test.support.ts";
 import type { TestError } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.refinement.first-line Line a finding sits on before its location is refined, the start of the file. */
+/** @hime5 oxlint-plugin-decision.test.refinement.first-line */
 const FIRST_LINE = 1;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.call-line Line of the offending call in the small source, which a retried location answer must point to. */
+/** @hime5 oxlint-plugin-decision.test.refinement.call-line */
 const CALL_LINE = 4;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.refined-line Line inside the large source that a successful range refinement narrows the finding down to. */
+/** @hime5 oxlint-plugin-decision.test.refinement.refined-line */
 const REFINED_LINE = 604;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.none Count reported when a cache entry holds no choice answer and is left uncorrupted. */
+/** @hime5 oxlint-plugin-decision.test.refinement.none */
 const NONE = 0;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.one Count of one, used for the distinct request states, a corrupted cache entry and findings kept when CI skips. */
+/** @hime5 oxlint-plugin-decision.test.refinement.one */
 const ONE = 1;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.two Count of two, the requests a location plus one refinement make and the findings kept when CI fails. */
+/** @hime5 oxlint-plugin-decision.test.refinement.two */
 const TWO = 2;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.three Requests expected when a malformed refinement answer is asked for again on the next run. */
+/** @hime5 oxlint-plugin-decision.test.refinement.three */
 const THREE = 3;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.four Requests expected after corrupted cached refinement answers are fetched again. */
+/** @hime5 oxlint-plugin-decision.test.refinement.four */
 const FOUR = 4;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.short-timeout-ms Deadline short enough that the slow mock refinement times out. */
+/** @hime5 oxlint-plugin-decision.test.refinement.short-timeout-ms */
 const SHORT_TIMEOUT_MS = 5000;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.long-timeout-ms Deadline long enough that only an HTTP error, not a timeout, can fail the refinement. */
+/** @hime5 oxlint-plugin-decision.test.refinement.long-timeout-ms */
 const LONG_TIMEOUT_MS = 60_000;
 
 interface FailedRefinement {
@@ -74,7 +74,7 @@ interface MissingOnce {
   readonly requests: number;
 }
 
-/** @hime5 oxlint-plugin-decision.test.refinement.refines Checks that a large file's finding is narrowed to the refined line with one shared state, and that a second run is served from the cache. */
+/** @hime5 oxlint-plugin-decision.test.refinement.refines */
 const refines = Effect.scoped(
   Effect.gen(function* test() {
     const project = yield* locationProject({ text: LARGE_SOURCE });
@@ -92,7 +92,7 @@ const refines = Effect.scoped(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.refinement.keeps-later-findings Checks that when a refinement fails with HTTP 401, the findings of later rules are still reported alongside the error. */
+/** @hime5 oxlint-plugin-decision.test.refinement.keeps-later-findings */
 const keepsLaterFindings = Effect.scoped(
   Effect.gen(function* test() {
     const project = yield* locationProject({
@@ -126,7 +126,7 @@ const keepsLaterFindings = Effect.scoped(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.refinement.failed-refinements Combinations of CI behavior and failure cause (401 or timeout) under which the unrefined finding must survive. */
+/** @hime5 oxlint-plugin-decision.test.refinement.failed-refinements */
 const failedRefinements: readonly FailedRefinement[] = [
   {
     ci: "fail",
@@ -175,7 +175,7 @@ const preservesFinding = ({ ci, token, reason, reported, timeoutMs }: FailedRefi
     }),
   );
 
-/** @hime5 oxlint-plugin-decision.test.refinement.missing-once Cases of a location answer and of a refinement answer that are malformed once and then answered properly. */
+/** @hime5 oxlint-plugin-decision.test.refinement.missing-once */
 const missingOnce: readonly MissingOnce[] = [
   { token: "location-missing-once", text: SOURCE, line: CALL_LINE, requests: TWO },
   { token: "refinement-missing-once", text: LARGE_SOURCE, line: REFINED_LINE, requests: THREE },
@@ -209,7 +209,7 @@ const corruptChoice = (file: string): Effect.Effect<number, TestError, FileSyste
     return ONE;
   });
 
-/** @hime5 oxlint-plugin-decision.test.refinement.retries-corrupt-cache Checks that refinement answers corrupted on disk are discarded and requested again, still reaching the refined line. */
+/** @hime5 oxlint-plugin-decision.test.refinement.retries-corrupt-cache */
 const retriesCorruptCache = Effect.scoped(
   Effect.gen(function* test() {
     const project = yield* locationProject({ text: LARGE_SOURCE });

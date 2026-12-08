@@ -11,16 +11,16 @@ import type {
   Verdict,
 } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.answer.data-first-arity Argument count at which the answer helpers are called data-first, so Function.dual can tell that call from the curried form. */
+/** @hime5 oxlint-plugin-decision.answer.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 oxlint-plugin-decision.answer.yes Verdict label given to a yes-or-no answer, which a boolean rule reports. */
+/** @hime5 oxlint-plugin-decision.answer.yes */
 const YES = "yes";
 
-/** @hime5 oxlint-plugin-decision.answer.default-minimum Lowest severity a severity rule reports when it sets no minimum, so mere notes pass silently. */
+/** @hime5 oxlint-plugin-decision.answer.default-minimum */
 const DEFAULT_MINIMUM = "warn" satisfies Severity;
 
-/** @hime5 oxlint-plugin-decision.answer.severity-criteria Labels and their meanings offered to the model when it rates how serious a problem is, listed from harmless to clear. */
+/** @hime5 oxlint-plugin-decision.answer.severity-criteria */
 const SEVERITY_CRITERIA = {
   none: "No problem",
   info: "Worth noting, but not a problem",
@@ -28,10 +28,10 @@ const SEVERITY_CRITERIA = {
   error: "Clearly a problem",
 } as const;
 
-/** @hime5 oxlint-plugin-decision.answer.severity-order Severity labels ranked from least to most serious, used to compare a verdict against a rule's minimum. */
+/** @hime5 oxlint-plugin-decision.answer.severity-order */
 export const SEVERITY_ORDER: readonly string[] = Rec.keys(SEVERITY_CRITERIA);
 
-/** @hime5 oxlint-plugin-decision.answer.boolean-answer Answer setting of a rule that gives none, asking the model a plain yes-or-no question. */
+/** @hime5 oxlint-plugin-decision.answer.boolean-answer */
 export const BOOLEAN_ANSWER: RuleAnswer = { kind: "boolean" };
 
 const decodeAnswer = Schema.decodeUnknownResult(RuleAnswerSchema);

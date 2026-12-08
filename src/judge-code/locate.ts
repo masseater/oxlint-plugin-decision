@@ -25,10 +25,10 @@ import type {
   Verdicts,
 } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.locate.data-first-arity-3 Argument count at which the three-argument locating function is called data first rather than curried. */
+/** @hime5 oxlint-plugin-decision.locate.data-first-arity-3 */
 const DATA_FIRST_ARITY_3 = 3;
 
-/** @hime5 oxlint-plugin-decision.locate.data-first-arity Argument count at which the two-argument helpers are called data first rather than curried. */
+/** @hime5 oxlint-plugin-decision.locate.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
 export type VerdictResult =
@@ -52,7 +52,7 @@ interface Refinement {
   readonly state: DecisionRequest["state"];
 }
 
-/** @hime5 oxlint-plugin-decision.locate.minimum-timeout-ms Smallest timeout a request is given, so a request sent after the deadline still gets a positive one. */
+/** @hime5 oxlint-plugin-decision.locate.minimum-timeout-ms */
 const MINIMUM_TIMEOUT_MS = 1;
 
 const remainingMs = (deadline: number): number => Math.max(MINIMUM_TIMEOUT_MS, deadline - nowMs());

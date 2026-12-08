@@ -14,29 +14,29 @@ import {
   writeProject,
 } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.explain.source Two-line file with a harmless call and a personal-data log call, giving one reported and one unreported match. */
+/** @hime5 oxlint-plugin-decision.test.explain.source */
 const SOURCE = "ok();\nconsole.log(user.email, user.phone);\n";
 
-/** @hime5 oxlint-plugin-decision.test.explain.log-only File holding only the personal-data log call, so each rule has exactly one match. */
+/** @hime5 oxlint-plugin-decision.test.explain.log-only */
 const LOG_ONLY = "console.log(user.email, user.phone);\n";
 
-/** @hime5 oxlint-plugin-decision.test.explain.first-line Line of the harmless call, and the count of decision lines a run must print. */
+/** @hime5 oxlint-plugin-decision.test.explain.first-line */
 const FIRST_LINE = 1;
 
-/** @hime5 oxlint-plugin-decision.test.explain.head Start of the snippet text the explain record must show as the state head. */
+/** @hime5 oxlint-plugin-decision.test.explain.head */
 const HEAD = "console.log(user.email, user.phone)";
 
-/** @hime5 oxlint-plugin-decision.test.explain.leaks-line Line of the personal-data log call whose explain record is inspected. */
+/** @hime5 oxlint-plugin-decision.test.explain.leaks-line */
 const LEAKS_LINE = 2;
 
-/** @hime5 oxlint-plugin-decision.test.explain.leaks Classify answer that reports the leaks label, used to check the explained verdict of a label answer. */
+/** @hime5 oxlint-plugin-decision.test.explain.leaks */
 const LEAKS = {
   kind: "classify",
   labels: { safe: "Logs nothing personal", leaks: "Logs personal data" },
   report: ["leaks"],
 } as const;
 
-/** @hime5 oxlint-plugin-decision.test.explain.no-time Lower bound for the duration an explain record reports. */
+/** @hime5 oxlint-plugin-decision.test.explain.no-time */
 const NO_TIME = 0;
 
 const Probabilities = Schema.Record(Schema.String, Schema.Finite);
@@ -69,7 +69,7 @@ const recordsOf = (stderr: string): readonly Explained[] =>
 const recordAt = (records: readonly Explained[], line: number): Explained =>
   Option.getOrThrow(Arr.findFirst(records, (record) => record.line === line));
 
-/** @hime5 oxlint-plugin-decision.test.explain.silent-by-default Checks that a run prints no explain output unless explain mode is on. */
+/** @hime5 oxlint-plugin-decision.test.explain.silent-by-default */
 const silentByDefault = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
@@ -81,7 +81,7 @@ const silentByDefault = Effect.gen(function* test() {
   strictEqual(decisionLines(run).length, FIRST_LINE);
 });
 
-/** @hime5 oxlint-plugin-decision.test.explain.text-from-option Checks that the explain option prints each match's question, probabilities and verdict as text. */
+/** @hime5 oxlint-plugin-decision.test.explain.text-from-option */
 const textFromOption = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
@@ -99,7 +99,7 @@ const textFromOption = Effect.gen(function* test() {
   strictEqual(decisionLines(run).length, FIRST_LINE);
 });
 
-/** @hime5 oxlint-plugin-decision.test.explain.json-from-env Checks that the environment variable turns on JSON explain records carrying the questions, state head and verdict. */
+/** @hime5 oxlint-plugin-decision.test.explain.json-from-env */
 const jsonFromEnv = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
@@ -138,7 +138,7 @@ const jsonFromEnv = Effect.gen(function* test() {
   strictEqual(recordAt(records, FIRST_LINE).reported, false);
 });
 
-/** @hime5 oxlint-plugin-decision.test.explain.model-per-rule Checks that explain records name the model each rule was asked with when a rule overrides the default. */
+/** @hime5 oxlint-plugin-decision.test.explain.model-per-rule */
 const modelPerRule = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
@@ -161,10 +161,10 @@ const modelPerRule = Effect.gen(function* test() {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.explain.explain-setup Plugin setup with JSON explain mode and the call rule, written into a project that is linted twice. */
+/** @hime5 oxlint-plugin-decision.test.explain.explain-setup */
 const explainSetup: DecisionPluginSetup = { explain: "json", rules: [callRule] };
 
-/** @hime5 oxlint-plugin-decision.test.explain.cached-on-second-run Checks that explain records mark an answer as cached on the second run and not on the first. */
+/** @hime5 oxlint-plugin-decision.test.explain.cached-on-second-run */
 const cachedOnSecondRun = Effect.scoped(
   Effect.gen(function* test() {
     const env = yield* mockEnv("test-key");

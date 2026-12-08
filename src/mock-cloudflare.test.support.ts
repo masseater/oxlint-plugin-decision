@@ -20,22 +20,22 @@ import type { TestError } from "./oxlint.test.support.ts";
 
 type Reply = "yes" | "no";
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.unauthorized HTTP status returned for a rejected token. */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.unauthorized */
 const UNAUTHORIZED = 401;
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.too-many-requests HTTP status returned when the spend limit is exceeded or the mock is busy. */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.too-many-requests */
 const TOO_MANY_REQUESTS = 429;
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.no-hits Request count before the mock has been called. */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.no-hits */
 const NO_HITS = 0;
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.first-hit Count of the first request, which the busy token answers with a retry. */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.first-hit */
 const FIRST_HIT = 1;
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.likely Probability given to the answer the mock picks. */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.likely */
 const LIKELY = 0.95;
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.unlikely Probability given to answers the mock does not pick. */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.unlikely */
 const UNLIKELY = 0.05;
 
 const Criteria = Schema.Record(Schema.String, Schema.NullOr(Schema.String));
@@ -180,7 +180,7 @@ const handler = (
     return replyFor(body, Str.replace("Bearer ", "")(authorization), hits);
   });
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.mock-live Creates the mock's empty log, request counter and base URL on the test server. */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.mock-live */
 const MockLive = Layer.effect(
   MockCloudflare,
   Effect.gen(function* make() {
@@ -193,7 +193,7 @@ const MockLive = Layer.effect(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.routes Serves the Workers AI run route of the mock on the test HTTP server. */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.routes */
 const routes = Layer.unwrap(
   Effect.gen(function* serve() {
     const state = yield* MockCloudflare;
@@ -204,13 +204,13 @@ const routes = Layer.unwrap(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.layer Test HTTP server that stands in for the Cloudflare API together with its state. @internal */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.layer @internal */
 export const MockCloudflareLayer = routes.pipe(
   Layer.provideMerge(MockLive),
   Layer.provideMerge(layerTest),
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.logged-runs Requests the mock has received so far, in order. @internal */
+/** @hime5 oxlint-plugin-decision.test.mock-cloudflare.logged-runs @internal */
 export const loggedRuns: Effect.Effect<readonly LoggedRun[], TestError, MockCloudflare> =
   Effect.gen(function* logged() {
     const { log } = yield* MockCloudflare;

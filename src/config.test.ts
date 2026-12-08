@@ -17,22 +17,22 @@ import {
 } from "./oxlint.test.support.ts";
 import type { Services, TestError } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.config.unknown-option Plugin-level field the setup schema does not know, which must be refused as an excess property. */
+/** @hime5 oxlint-plugin-decision.test.config.unknown-option */
 const UNKNOWN_OPTION: object = { foo: 1 };
 
-/** @hime5 oxlint-plugin-decision.test.config.repo-context Rule context with a scope that does not exist, which configuration must refuse. */
+/** @hime5 oxlint-plugin-decision.test.config.repo-context */
 const REPO_CONTEXT: object = { context: { scope: "repo" } };
 
-/** @hime5 oxlint-plugin-decision.test.config.unknown-provider Model setting whose provider prefix matches no known provider, so it is refused as not a decision model. */
+/** @hime5 oxlint-plugin-decision.test.config.unknown-provider */
 const UNKNOWN_PROVIDER: object = { model: "acme/model-1" };
 
-/** @hime5 oxlint-plugin-decision.test.config.chat-model Workers AI chat model, which configuration must refuse because only decision models may answer rules. */
+/** @hime5 oxlint-plugin-decision.test.config.chat-model */
 const CHAT_MODEL: object = { model: "cloudflare/@cf/qwen/qwen3.8-27b" };
 
-/** @hime5 oxlint-plugin-decision.test.config.bare-model Model setting without a provider prefix, which configuration must refuse. */
+/** @hime5 oxlint-plugin-decision.test.config.bare-model */
 const BARE_MODEL: object = { model: "jev-latest" };
 
-/** @hime5 oxlint-plugin-decision.test.config.decision-models-only Error text expected whenever a configured model is not a decision model of a known provider. */
+/** @hime5 oxlint-plugin-decision.test.config.decision-models-only */
 const DECISION_MODELS_ONLY = "model must be a decision model";
 
 const customPlugin = (
@@ -48,11 +48,11 @@ export default createDecisionPlugin({
 });
 `;
 
-/** @hime5 oxlint-plugin-decision.test.config.custom-line Diagnostic expected from the custom plugin's enabled rule on the logging file, under the plugin's own name. */
+/** @hime5 oxlint-plugin-decision.test.config.custom-line */
 const CUSTOM_LINE =
   "log.js:1:1: [code-rule] typesafe/mock-decider answered yes (0.95 >= 0.80): Does this call write personal data to a log? [Error/custom(code-rule)]";
 
-/** @hime5 oxlint-plugin-decision.test.config.registers-rules Checks that a custom plugin registers each rule under its own id, skips without a key, and asks the model only about the enabled rule. */
+/** @hime5 oxlint-plugin-decision.test.config.registers-rules */
 const registersRules = Effect.scoped(
   Effect.gen(function* test() {
     const plugin = yield* pluginPath;
@@ -91,13 +91,13 @@ const registersRules = Effect.scoped(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.config.below-confident Cutoff just under the 0.8 floor, which configuration must refuse for both rules and locations. */
+/** @hime5 oxlint-plugin-decision.test.config.below-confident */
 const BELOW_CONFIDENT = 0.79;
 
-/** @hime5 oxlint-plugin-decision.test.config.above-certain Cutoff above a probability of one, which configuration must refuse. */
+/** @hime5 oxlint-plugin-decision.test.config.above-certain */
 const ABOVE_CERTAIN = 1.01;
 
-/** @hime5 oxlint-plugin-decision.test.config.good-rule Valid call rule that each refused configuration varies in a single way. */
+/** @hime5 oxlint-plugin-decision.test.config.good-rule */
 const goodRule: DecisionRule = { id: "a", target: "call", question: "Is it bad?", cutoff: 0.8 };
 
 const fileRuleAt = (cutoff: number): DecisionRule => ({
@@ -106,7 +106,7 @@ const fileRuleAt = (cutoff: number): DecisionRule => ({
   location: { question: "Where?", cutoff },
 });
 
-/** @hime5 oxlint-plugin-decision.test.config.bad-configs Table of invalid plugin setups, each with the case it covers and the error text the run must print. */
+/** @hime5 oxlint-plugin-decision.test.config.bad-configs */
 const badConfigs: readonly (readonly [string, DecisionPluginSetup, string])[] = [
   [
     "location is configured for a non-file rule",

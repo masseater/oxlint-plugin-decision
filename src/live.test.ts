@@ -27,25 +27,25 @@ import {
 } from "./oxlint.test.support.ts";
 import type { Services, TestError } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.live.jev-model Default decision model the live plugin asks for every rule. */
+/** @hime5 oxlint-plugin-decision.test.live.jev-model */
 const JEV_MODEL = "typesafe/jev-latest";
 
-/** @hime5 oxlint-plugin-decision.test.live.clef-model Workers AI model one rule switches to through its options, to check per-rule model choice. */
+/** @hime5 oxlint-plugin-decision.test.live.clef-model */
 const CLEF_MODEL = "cloudflare/@cf/cloudflare/clef-flash";
 
-/** @hime5 oxlint-plugin-decision.test.live.provider-failure Output patterns that mean a model provider call failed, which the live runs must never show. */
+/** @hime5 oxlint-plugin-decision.test.live.provider-failure */
 const PROVIDER_FAILURE = /http \d+|network:|timeout|is not set/u;
 
-/** @hime5 oxlint-plugin-decision.test.live.reported Unix-format oxlint line, capturing the position and the rule of a finding. */
+/** @hime5 oxlint-plugin-decision.test.live.reported */
 const REPORTED = /^(?<where>\S+:\d+:\d+): \[(?<rule>[^\]]+)\]/u;
 
-/** @hime5 oxlint-plugin-decision.test.live.every-answer Probability cutoff that makes the plugin log every model answer, not only violations. */
+/** @hime5 oxlint-plugin-decision.test.live.every-answer */
 const EVERY_ANSWER = 0;
 
-/** @hime5 oxlint-plugin-decision.test.live.example-matches Number of answers the example fixture produces across all rules when every answer is logged. */
+/** @hime5 oxlint-plugin-decision.test.live.example-matches */
 const EXAMPLE_MATCHES = 19;
 
-/** @hime5 oxlint-plugin-decision.test.live.expected-reports Violations in the example failing file that the live models must report, sorted by position. */
+/** @hime5 oxlint-plugin-decision.test.live.expected-reports */
 const EXPECTED_REPORTS = Arr.sort(
   [
     "fail.js:3:8 name-matches-behavior",
@@ -57,14 +57,14 @@ const EXPECTED_REPORTS = Arr.sort(
 
 type RuleEntries = Readonly<Record<string, unknown>>;
 
-/** @hime5 oxlint-plugin-decision.test.live.example-rules Every example decision rule turned on as an error with the default model. */
+/** @hime5 oxlint-plugin-decision.test.live.example-rules */
 const EXAMPLE_RULES: RuleEntries = {
   "decision/no-pii-in-logs": "error",
   "decision/name-matches-behavior": "error",
   "decision/no-prompt-injection": "error",
 };
 
-/** @hime5 oxlint-plugin-decision.test.live.mixed-rules Example rules with the prompt-injection rule moved to the Clef model, to run two providers in one lint. */
+/** @hime5 oxlint-plugin-decision.test.live.mixed-rules */
 const MIXED_RULES: RuleEntries = {
   ...EXAMPLE_RULES,
   "decision/no-prompt-injection": ["error", { model: CLEF_MODEL }],
@@ -145,7 +145,7 @@ const reportsOf = (lines: readonly string[]): readonly string[] =>
     (sorted) => Arr.sort(sorted, Order.String),
   );
 
-/** @hime5 oxlint-plugin-decision.test.live.answers-live Checks that the live models report exactly the expected violations of the example. */
+/** @hime5 oxlint-plugin-decision.test.live.answers-live */
 const answersLive = Effect.gen(function* test() {
   const lines = yield* lintLive({ cutoff: "{}", rules: EXAMPLE_RULES });
   deepStrictEqual(reportsOf(lines), EXPECTED_REPORTS);
@@ -159,7 +159,7 @@ const modelsOf = (lines: readonly string[]): readonly string[] =>
     ),
   );
 
-/** @hime5 oxlint-plugin-decision.test.live.mixed-live Checks that each rule is answered by the model its options pick, Jev and Clef in one run, and that reports stay the same. */
+/** @hime5 oxlint-plugin-decision.test.live.mixed-live */
 const mixedLive = Effect.gen(function* test() {
   const lines = yield* lintLive({
     cutoff: toJson({ cutoff: EVERY_ANSWER }),
@@ -194,7 +194,7 @@ const mixedLive = Effect.gen(function* test() {
   deepStrictEqual(reportsOf(reported), EXPECTED_REPORTS);
 });
 
-/** @hime5 oxlint-plugin-decision.test.live.probabilities-live Checks that a zero cutoff logs one answer for every rule match of the example. */
+/** @hime5 oxlint-plugin-decision.test.live.probabilities-live */
 const probabilitiesLive = Effect.gen(function* test() {
   const lines = yield* lintLive({
     cutoff: toJson({ cutoff: EVERY_ANSWER }),

@@ -7,22 +7,22 @@ import type { ResolvedOptions } from "#/decision/index.ts";
 
 import { typesafe } from "./typesafe.ts";
 
-/** @hime5 oxlint-plugin-decision.test.runtime.timeout-ms Request timeout for the resolved options and the direct worker call. */
+/** @hime5 oxlint-plugin-decision.test.runtime.timeout-ms */
 const TIMEOUT_MS = 5;
 
-/** @hime5 oxlint-plugin-decision.test.runtime.network Prefix the provider puts before a reason when the worker cannot be reached. */
+/** @hime5 oxlint-plugin-decision.test.runtime.network */
 const NETWORK = "network: ";
 
-/** @hime5 oxlint-plugin-decision.test.runtime.one-prefix Piece count a failure reason splits into when it carries the network prefix exactly once. */
+/** @hime5 oxlint-plugin-decision.test.runtime.one-prefix */
 const ONE_PREFIX = 2;
 
-/** @hime5 oxlint-plugin-decision.test.runtime.no-failure Value recorded when the worker call unexpectedly succeeds, so the assertion fails. */
+/** @hime5 oxlint-plugin-decision.test.runtime.no-failure */
 const NO_FAILURE = 0;
 
-/** @hime5 oxlint-plugin-decision.test.runtime.uncloneable-snippets Snippet map wrapped in a proxy that cannot be cloned to a worker, forcing the call to fail before it reaches the network. */
+/** @hime5 oxlint-plugin-decision.test.runtime.uncloneable-snippets */
 const UNCLONEABLE_SNIPPETS = new Proxy<Readonly<Record<string, string>>>({ snippet: "ok();" }, {});
 
-/** @hime5 oxlint-plugin-decision.test.runtime.options Resolved plugin options set to fail in CI, varied to check when a failure should stop the run. */
+/** @hime5 oxlint-plugin-decision.test.runtime.options */
 const options: ResolvedOptions = {
   ci: "fail",
   explain: false,
@@ -31,30 +31,30 @@ const options: ResolvedOptions = {
   rules: [],
 };
 
-/** @hime5 oxlint-plugin-decision.test.runtime.describes-errors Checks that the message helper reads an Error's message and passes a plain string through. */
+/** @hime5 oxlint-plugin-decision.test.runtime.describes-errors */
 const describesErrors = Effect.sync(() => {
   strictEqual(messageOf(new Error("boom")), "boom");
   strictEqual(messageOf("plain"), "plain");
 });
 
-/** @hime5 oxlint-plugin-decision.test.runtime.falls-back Checks that running a failing effect hands its error to the fallback. */
+/** @hime5 oxlint-plugin-decision.test.runtime.falls-back */
 const fallsBack = Effect.sync(() => {
   strictEqual(runOrElse(Effect.fail("nope"), messageOf), "nope");
 });
 
-/** @hime5 oxlint-plugin-decision.test.runtime.reads-env Checks that an unset environment variable reads as none and that skip mode does not fail in CI. */
+/** @hime5 oxlint-plugin-decision.test.runtime.reads-env */
 const readsEnv = Effect.sync(() => {
   strictEqual(Option.isNone(envOf("OXLINT_PLUGIN_DECISION_UNSET_VARIABLE")), true);
   strictEqual(failsInCi({ ...options, ci: "skip" }), false);
 });
 
-/** @hime5 oxlint-plugin-decision.test.runtime.warns-once Exercises the warning helper twice with the same key, which must print only once. */
+/** @hime5 oxlint-plugin-decision.test.runtime.warns-once */
 const warnsOnce = Effect.sync(() => {
   warnOnce("runtime-test", "first");
   warnOnce("runtime-test", "second");
 });
 
-/** @hime5 oxlint-plugin-decision.test.runtime.reports-worker-failure Checks that a worker call that cannot reach the worker is reported as a network failure. */
+/** @hime5 oxlint-plugin-decision.test.runtime.reports-worker-failure */
 const reportsWorkerFailure = Effect.sync(() => {
   const result = typesafe.decide({
     request: {

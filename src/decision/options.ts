@@ -31,22 +31,22 @@ import type {
   RuleAnswer,
 } from "./types.ts";
 
-/** @hime5 oxlint-plugin-decision.options.data-first-arity-three Argument count at which a dual option helper taking three arguments is called data-first rather than curried. */
+/** @hime5 oxlint-plugin-decision.options.data-first-arity-three */
 const DATA_FIRST_ARITY_3 = 3;
 
-/** @hime5 oxlint-plugin-decision.options.data-first-arity Argument count at which a dual option helper taking two arguments is called data-first rather than curried. */
+/** @hime5 oxlint-plugin-decision.options.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 oxlint-plugin-decision.options.error-prefix Plugin name put in front of every configuration error so users see which plugin rejected their settings. */
+/** @hime5 oxlint-plugin-decision.options.error-prefix */
 export const PREFIX = "oxlint-plugin-decision";
 
-/** @hime5 oxlint-plugin-decision.options.provider-separator Character between the provider and the model in a model id such as cloudflare/@cf/model. */
+/** @hime5 oxlint-plugin-decision.options.provider-separator */
 const PROVIDER_SEPARATOR = "/";
 
-/** @hime5 oxlint-plugin-decision.options.one-rule Count above which rules sharing an id are reported as duplicates. */
+/** @hime5 oxlint-plugin-decision.options.one-rule */
 const ONE_RULE = 1;
 
-/** @hime5 oxlint-plugin-decision.options.defaults Plugin settings used when neither the code nor the oxlint settings give a value: failing CI, a ten-second timeout, a snippet cap and the default Cloudflare model. */
+/** @hime5 oxlint-plugin-decision.options.defaults */
 const DEFAULTS = {
   ci: "fail",
   timeoutMs: 10_000,
@@ -57,7 +57,7 @@ const DEFAULTS = {
 
 const isSelector = (input: unknown): input is DecisionRule["select"] => Predicate.isFunction(input);
 
-/** @hime5 oxlint-plugin-decision.options.rule-id-pattern Pattern a rule id must match: lowercase words joined by hyphens. */
+/** @hime5 oxlint-plugin-decision.options.rule-id-pattern */
 const RULE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 export const ModelSpecSchema = Schema.Union([
@@ -65,7 +65,7 @@ export const ModelSpecSchema = Schema.Union([
   Schema.NonEmptyArray(DecisionModelSchema),
 ]);
 
-/** @hime5 oxlint-plugin-decision.options.one Smallest allowed value of a timeout or snippet length setting. */
+/** @hime5 oxlint-plugin-decision.options.one */
 const ONE = 1;
 
 const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(ONE));
@@ -95,7 +95,7 @@ const RuleSchema = Schema.Struct({
   answer: Schema.optionalKey(Schema.Unknown),
 });
 
-/** @hime5 oxlint-plugin-decision.options.strict Decoding setting that rejects unknown keys, so misspelled options fail instead of being ignored. */
+/** @hime5 oxlint-plugin-decision.options.strict */
 export const STRICT = { onExcessProperty: "error" } as const;
 
 const decodeOptions = Schema.decodeUnknownResult(OptionsSchema, STRICT);
