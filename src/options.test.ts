@@ -8,22 +8,89 @@ import type { AstNode, DecisionRule } from "#/decision/index.ts";
 import { cloudflare } from "./cloudflare.ts";
 import { typesafe } from "./typesafe.ts";
 
+/**
+ * Line where the fake function declaration starts, on which its report must stay.
+ * @hime5 oxlint-plugin-decision.test.options.signature-line
+ */
 const SIGNATURE_LINE = 10;
+
+/**
+ * Column where the fake function declaration starts.
+ * @hime5 oxlint-plugin-decision.test.options.signature-column
+ */
 const SIGNATURE_COLUMN = 7;
+
+/**
+ * Line where the fake function body ends, which the report must not reach.
+ * @hime5 oxlint-plugin-decision.test.options.end-line
+ */
 const END_LINE = 16;
+
+/**
+ * Line of the fake JSX opening tag that a JSX report must point at.
+ * @hime5 oxlint-plugin-decision.test.options.call-line
+ */
 const CALL_LINE = 3;
+
+/**
+ * Start column of the fake JSX opening tag.
+ * @hime5 oxlint-plugin-decision.test.options.call-start
+ */
 const CALL_START = 2;
+
+/**
+ * End column of the fake JSX opening tag.
+ * @hime5 oxlint-plugin-decision.test.options.call-end
+ */
 const CALL_END = 9;
+
+/**
+ * First source line, where fake nodes sit and file reports start.
+ * @hime5 oxlint-plugin-decision.test.options.first-line
+ */
 const FIRST_LINE = 1;
+
+/**
+ * Zero offset and column used for fake nodes that cover no text.
+ * @hime5 oxlint-plugin-decision.test.options.start
+ */
 const START = 0;
+
+/**
+ * Request timeout given in the plugin's options, expected to survive resolution.
+ * @hime5 oxlint-plugin-decision.test.options.timeout-ms
+ */
 const TIMEOUT_MS = 5;
 
+/**
+ * Minimal valid call rule that option resolution is run with.
+ * @hime5 oxlint-plugin-decision.test.options.rule
+ */
 const rule: DecisionRule = { id: "a", target: "call", question: "Is it bad?", cutoff: 0.8 };
+
+/**
+ * Real decision providers that option resolution picks models from.
+ * @hime5 oxlint-plugin-decision.test.options.providers
+ */
 const providers = { cloudflare, typesafe };
 
+/**
+ * Resolution input with empty options and no oxlint settings, so every default applies.
+ * @hime5 oxlint-plugin-decision.test.options.no-settings
+ */
 const noSettings = { options: {} };
+
+/**
+ * Workers AI chat model that resolution must refuse as not a decision model.
+ * @hime5 oxlint-plugin-decision.test.options.chat-model
+ */
 const CHAT_MODEL: object = { model: "cloudflare/@cf/qwen/qwen3.8-27b" };
 
+/**
+ * Checks that a rule without settings gets the default Workers AI decision model and a boolean
+ * answer.
+ * @hime5 oxlint-plugin-decision.test.options.resolves-defaults
+ */
 const resolvesDefaults = Effect.sync(() => {
   const { rules } = resolveOptions(noSettings, [rule], providers);
   deepStrictEqual(
@@ -48,6 +115,11 @@ const resolvesDefaults = Effect.sync(() => {
   );
 });
 
+/**
+ * Checks that the model in oxlint settings wins over the one the plugin code passes, while other
+ * options stay.
+ * @hime5 oxlint-plugin-decision.test.options.settings-override-code
+ */
 const settingsOverrideCode = Effect.sync(() => {
   const resolved = resolveOptions(
     {
@@ -74,18 +146,30 @@ const settingsOverrideCode = Effect.sync(() => {
   );
 });
 
+/**
+ * Checks that resolving a plugin with no rules throws.
+ * @hime5 oxlint-plugin-decision.test.options.refuses-empty
+ */
 const refusesEmpty = Effect.sync(() => {
   throws(() => {
     resolveOptions(noSettings, [], providers);
   });
 });
 
+/**
+ * Checks that resolving with a chat model instead of a decision model throws.
+ * @hime5 oxlint-plugin-decision.test.options.refuses-chat-models
+ */
 const refusesChatModels = Effect.sync(() => {
   throws(() => {
     resolveOptions({ options: { ...CHAT_MODEL } }, [rule], providers);
   });
 });
 
+/**
+ * Checks that a model listed twice is asked only once.
+ * @hime5 oxlint-plugin-decision.test.options.dedupes-models
+ */
 const dedupesModels = Effect.sync(() => {
   const resolved = resolveOptions(
     { options: { model: ["typesafe/jev-latest", "typesafe/jev-latest", "typesafe/jev-1.3"] } },
@@ -106,12 +190,18 @@ const dedupesModels = Effect.sync(() => {
   );
 });
 
+/** Builds a fake AST node of a given type covering no text on the first line. */
 const node = (type: string): AstNode => ({
   type,
   range: [START, START],
   loc: { start: { line: FIRST_LINE, column: START }, end: { line: FIRST_LINE, column: START } },
 });
 
+/**
+ * Checks that an anonymous function stored under a name sends the naming parent as its snippet, and
+ * a lone one sends itself.
+ * @hime5 oxlint-plugin-decision.test.options.names-anonymous-functions
+ */
 const namesAnonymousFunctions = Effect.sync(() => {
   const namedParents = [
     ["VariableDeclarator", "init"],
@@ -133,6 +223,11 @@ const namesAnonymousFunctions = Effect.sync(() => {
   strictEqual(snippetNodeFor(lone), lone);
 });
 
+/**
+ * Checks that functions are reported on their signature, files on their first line and JSX on its
+ * opening tag.
+ * @hime5 oxlint-plugin-decision.test.options.report-locations
+ */
 const reportLocations = Effect.sync(() => {
   const fn: AstNode = {
     ...node("FunctionDeclaration"),

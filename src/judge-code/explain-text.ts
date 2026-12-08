@@ -4,13 +4,26 @@ import { Array as Arr, Boolean as Bool, Option, Predicate, Record as Rec, pipe }
 import { PREFIX } from "#/decision/index.ts";
 import type { Verdict } from "#/decision/index.ts";
 
+/**
+ * Decimal places shown for probabilities and cutoffs in an explanation.
+ * @hime5 oxlint-plugin-decision.explain-text.decimals
+ */
 const DECIMALS = 2;
+
+/**
+ * One question asked of the decision model about a piece of code, with the probability of each
+ * answer.
+ */
 export interface ExplainQuestion {
   readonly id: string;
   readonly question: string;
   readonly probabilities: Readonly<Record<string, number>>;
 }
 
+/**
+ * Everything recorded about one model judgment of code: location, rule, model, timing, questions
+ * and the verdict.
+ */
 export interface Explanation {
   readonly file: string;
   readonly line: number;
@@ -27,14 +40,18 @@ export interface Explanation {
   readonly reported: boolean;
   readonly error?: string;
 }
+
+/** Formats a probability with the fixed number of decimals. */
 const fixed = (value: number): string => value.toFixed(DECIMALS);
 
+/** Says whether the judgment came from the cache: yes, no or unknown. */
 const cachedText = (cached: boolean | undefined): string =>
   Option.match(Option.fromUndefinedOr(cached), {
     onNone: () => "unknown",
     onSome: (hit) => Bool.match(hit, { onTrue: () => "yes", onFalse: () => "no" }),
   });
 
+/** Lists the answer probabilities of a question, or notes that the model gave none. */
 const probabilitiesText = (probabilities: Readonly<Record<string, number>>): string =>
   Option.match(
     Arr.match(Rec.toEntries(probabilities), {
@@ -51,6 +68,10 @@ const probabilitiesText = (probabilities: Readonly<Record<string, number>>): str
     { onNone: () => "(no answer)", onSome: (text) => text },
   );
 
+/**
+ * Summarizes the outcome of a judgment: the error, or the answer, its probability, the cutoff and
+ * whether it was reported.
+ */
 const verdictText = (explanation: Explanation): string => {
   if (Predicate.isNotUndefined(explanation.error)) {
     return `error: ${explanation.error}`;
@@ -66,12 +87,14 @@ const verdictText = (explanation: Explanation): string => {
   });
 };
 
+/** Notes which concrete model served the request when it differs from the one asked for. */
 const servedText = (served: string | undefined): string =>
   Option.match(Option.fromUndefinedOr(served), {
     onNone: () => "",
     onSome: (id) => ` (served ${id})`,
   });
 
+/** Renders a judgment explanation as readable lines for the explain output. */
 export const asText = (explanation: Explanation): string =>
   pipe(
     [

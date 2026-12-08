@@ -17,8 +17,13 @@ import { RULE_OPTIONS_SCHEMA, overrideRule, sharedFile, visitorFor } from "#/jud
 
 import { decisionProviders } from "./providers.ts";
 
+/**
+ * Plugin name used in rule ids and settings when the setup gives none.
+ * @hime5 oxlint-plugin-decision.plugin.default-name
+ */
 const DEFAULT_NAME = "decision";
 
+/** Rule metadata oxlint shows for a decision rule, with its question and messages. */
 const metaOf = (rule: DecisionRule): RuleMeta => ({
   type: "problem",
   docs: { description: rule.question },
@@ -29,11 +34,14 @@ const metaOf = (rule: DecisionRule): RuleMeta => ({
   },
 });
 
+/** Plugin-wide options of a setup, without its name and rules. */
 const optionsOf = (setup: DecisionPluginSetup): DecisionOptions =>
   Struct.omit(setup, ["name", "rules"]);
 
+/** Turns the settings read from a lint config into resolved options. */
 type Resolve = (settings: unknown) => ResolvedOptions;
 
+/** Caches resolved options per settings value so each config is resolved once. */
 const memoized = (resolve: Resolve): Resolve => {
   const resolved = new Map<string, ResolvedOptions>();
   return (settings) => {
@@ -42,6 +50,7 @@ const memoized = (resolve: Resolve): Resolve => {
   };
 };
 
+/** Caches a rule with its per-rule overrides applied, per rule and options value. */
 const memoizedRules = (
   providers: Readonly<Record<string, DecisionProvider>>,
 ): ((rule: ResolvedRule, options: unknown) => ResolvedRule) => {
@@ -53,6 +62,7 @@ const memoizedRules = (
   };
 };
 
+/** Builds an oxlint plugin whose rules ask a model the questions of the given decision rules. */
 export const createDecisionPlugin = (setup: DecisionPluginSetup): DecisionPlugin => {
   const name = setup.name ?? DEFAULT_NAME;
   const rules = checkRules(setup.rules);
