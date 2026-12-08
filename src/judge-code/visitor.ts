@@ -14,6 +14,8 @@ import {
   missingEnvOf,
   failsInCi,
   nowMs,
+  OFF_IN_CI,
+  offInCi,
   warnOnce,
 } from "#/decision/index.ts";
 import type {
@@ -86,6 +88,10 @@ const isAvailable = (options: ResolvedOptions, { provider }: ModelRef): boolean 
 };
 
 const availableModels = (batch: Collected): readonly ModelRef[] => {
+  if (offInCi(batch.options)) {
+    warnOnce("ci-off", OFF_IN_CI);
+    return [];
+  }
   const models = pipe(
     Rec.values(batch.rules),
     Arr.flatMap((rule) => rule.models),

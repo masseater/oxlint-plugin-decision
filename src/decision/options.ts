@@ -48,7 +48,7 @@ const ONE_RULE = 1;
 
 /** @hime5 oxlint-plugin-decision.options.defaults */
 const DEFAULTS = {
-  ci: "fail",
+  ci: "off",
   timeoutMs: 10_000,
   maxSnippetChars: 4000,
   model: "cloudflare/@cf/cloudflare/clef-flash",

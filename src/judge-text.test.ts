@@ -4,6 +4,7 @@ import { deepStrictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, Layer, Path, Record as Rec, Schema, Stream, pipe } from "effect";
 import { ChildProcess } from "effect/process";
 
+import { OFF_IN_CI } from "#/decision/index.ts";
 import type { JudgedText } from "#/judge-code/index.ts";
 
 import { MockCloudflareLayer, cloudflareEnv, loggedRuns } from "./mock-cloudflare.test.support.ts";
@@ -123,6 +124,15 @@ const missingEnv = Effect.scoped(
   }),
 );
 
+/** @hime5 oxlint-plugin-decision.test.judge-text.off-in-ci */
+const offInCi = Effect.scoped(
+  Effect.gen(function* test() {
+    const dir = yield* writeProject({});
+    const judged = yield* judgeIn(dir, { text: "A note.\n", env: { CI: "1" } });
+    deepStrictEqual(judged, { status: "unknown", reason: OFF_IN_CI });
+  }),
+);
+
 layer(nodeServices, { excludeTestServices: true })("judgeText", (it) => {
   it.effect(
     "reports a yes answer as a violation with a line",
@@ -145,4 +155,6 @@ layer(nodeServices, { excludeTestServices: true })("judgeText", (it) => {
   );
 
   it.effect("returns unknown when the credentials are not set", () => missingEnv);
+
+  it.effect("asks no model by default under CI", () => offInCi);
 });

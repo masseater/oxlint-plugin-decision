@@ -57,8 +57,17 @@ export const missingEnvOf = (provider: DecisionProvider): readonly string[] =>
     Arr.filter((name) => Option.isNone(envOf(name))),
   );
 
-export const failsInCi = (options: ResolvedOptions): boolean =>
-  options.ci === "fail" && Option.isSome(envOf("CI"));
+const inCi = (): boolean => Option.isSome(envOf("CI"));
+
+export const failsInCi = (options: Pick<ResolvedOptions, "ci">): boolean =>
+  options.ci === "fail" && inCi();
+
+export const offInCi = (options: Pick<ResolvedOptions, "ci">): boolean =>
+  options.ci === "off" && inCi();
+
+/** @hime5 oxlint-plugin-decision.runtime.off-in-ci */
+export const OFF_IN_CI =
+  'CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.';
 
 /** @hime5 oxlint-plugin-decision.runtime.warned */
 const warned = new Set<string>();

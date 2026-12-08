@@ -25,7 +25,7 @@ The package ships no rules. You write each rule as a yes/no (or pick-one) questi
    export CLOUDFLARE_API_TOKEN="..."   # account API token with Workers AI Read
    ```
 
-   Result: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` are set in the shell that runs oxlint. The default model, `cloudflare/@cf/cloudflare/clef-flash`, runs on Workers AI. `typesafe/jev-...` models read `TYPESAFE_API_KEY` instead. Without it the plugin warns once and reports nothing outside CI, and fails the run in CI.
+   Result: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` are set in the shell that runs oxlint. The default model, `cloudflare/@cf/cloudflare/clef-flash`, runs on Workers AI. `typesafe/jev-...` models read `TYPESAFE_API_KEY` instead. Without it the plugin warns once and reports nothing. When `CI` is set, the plugin asks no model at all unless the `ci` setting opts in.
 
 2. Write a plugin file that default-exports `createDecisionPlugin`.
 
@@ -152,13 +152,13 @@ A `"file"` rule can add `location: { question, cutoff }`. It moves the diagnosti
 
 Settings apply to the whole plugin. Pass them to `createDecisionPlugin` or put them under `settings.<plugin name>` in `oxlint.config.ts`. The config file wins.
 
-| Setting           | Default                                  | Meaning                                                                                                         |
-| ----------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `model`           | `"cloudflare/@cf/cloudflare/clef-flash"` | A decision model id (Clef or Jev), or a list; every listed model answers every match.                           |
-| `ci`              | `"fail"`                                 | When `CI` is set and a model can't be asked: `"fail"` fails the run, `"skip"` warns. A spent budget only warns. |
-| `timeoutMs`       | `10000`                                  | Per-file budget shared by every request, retry, and location refinement.                                        |
-| `maxSnippetChars` | `4000`                                   | Longer snippets are cut and end with `/* ...truncated */`.                                                      |
-| `explain`         | `false`                                  | `true`/`"text"` or `"json"` prints why each match was or wasn't reported, to stderr.                            |
+| Setting           | Default                                  | Meaning                                                                                                                                                                                                    |
+| ----------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model`           | `"cloudflare/@cf/cloudflare/clef-flash"` | A decision model id (Clef or Jev), or a list; every listed model answers every match.                                                                                                                      |
+| `ci`              | `"off"`                                  | When `CI` is set: `"off"` asks no model and reports nothing. `"fail"` and `"skip"` run the rules in CI; when a model can't be asked, `"fail"` fails the run and `"skip"` warns. A spent budget only warns. |
+| `timeoutMs`       | `10000`                                  | Per-file budget shared by every request, retry, and location refinement.                                                                                                                                   |
+| `maxSnippetChars` | `4000`                                   | Longer snippets are cut and end with `/* ...truncated */`.                                                                                                                                                 |
+| `explain`         | `false`                                  | `true`/`"text"` or `"json"` prints why each match was or wasn't reported, to stderr.                                                                                                                       |
 
 A rule's model comes from the first source that sets one. The rule's options in `oxlint.config.ts` come first, such as `["warn", { model: "typesafe/jev-latest" }]`. Next comes the rule's own `model`, and then `settings.<plugin name>.model`. After that comes the `model` passed to `createDecisionPlugin`. The default comes last.
 
@@ -187,7 +187,7 @@ Every match is a paid request unless cached. The plugin has no per-file cap, bud
 
 ### HIGH: decision rules on in the editor config
 
-The oxlint editor extension lints on every keystroke. Each edit inside a match is a request that blocks the language server. Keep decision rules off in the config the editor reads. Enable them in an overlay used for CI and pre-push, as below.
+The oxlint editor extension lints on every keystroke. Each edit inside a match is a request that blocks the language server. Keep decision rules off in the config the editor reads. Enable them in an overlay used for pre-push, as below. In CI the rules ask nothing unless `ci` is `"fail"` or `"skip"`.
 
 ```ts
 // oxlint.ci.config.ts
@@ -201,7 +201,7 @@ export default defineConfig({
 });
 ```
 
-Run it with `oxlint -c oxlint.ci.config.ts`. Keep `jsPlugins` in the base config so the overlay inherits it.
+Run it with `oxlint -c oxlint.ci.config.ts`; outside CI, or with `ci` opted in, it asks the models. Keep `jsPlugins` in the base config so the overlay inherits it.
 
 ### MEDIUM: a question where "yes" means "fine"
 

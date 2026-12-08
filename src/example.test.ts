@@ -3,6 +3,8 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, FileSystem, Option, Path, String as Str, pipe } from "effect";
 
+import { OFF_IN_CI } from "#/decision/index.ts";
+
 import {
   FAILED,
   PASSED,
@@ -148,11 +150,12 @@ const underlines = Effect.gen(function* test() {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.example.fails-in-ci */
-const failsInCi = Effect.gen(function* test() {
-  const run = yield* lintExample({ CI: "1" }, "default");
-  strictEqual(run.status === PASSED, false);
-  assertInclude(outputOf(run), "TYPESAFE_API_KEY is not set");
+/** @hime5 oxlint-plugin-decision.test.example.off-in-ci */
+const offInCi = Effect.gen(function* test() {
+  const run = yield* lintExample({ CI: "1" }, "unix");
+  strictEqual(run.status, PASSED, outputOf(run));
+  assertInclude(run.stderr, OFF_IN_CI);
+  deepStrictEqual(decisionLines(run), []);
 });
 
 /** @hime5 oxlint-plugin-decision.test.example.skips-outside-ci */
@@ -184,7 +187,7 @@ layer(nodeServices, { excludeTestServices: true })("the example project", (it) =
     TIMEOUT,
   );
 
-  it.effect("fails the run by default when the key is missing under CI", () => failsInCi, TIMEOUT);
+  it.effect("asks no model by default under CI", () => offInCi, TIMEOUT);
 
   it.effect("warns and skips when the key is missing outside CI", () => skipsOutsideCi, TIMEOUT);
 });

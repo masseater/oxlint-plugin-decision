@@ -22,7 +22,7 @@ export const Cutoff = Schema.Finite.check(
 
 export const TargetSchema = Schema.Literals(["function", "call", "jsx", "file"]);
 
-export const CiBehaviorSchema = Schema.Literals(["skip", "fail"]);
+export const CiBehaviorSchema = Schema.Literals(["off", "skip", "fail"]);
 
 export const ExplainSettingSchema = Schema.Union([
   Schema.Boolean,

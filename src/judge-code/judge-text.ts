@@ -7,10 +7,18 @@ import {
   isReported,
   missingEnvOf,
   nowMs,
+  OFF_IN_CI,
+  offInCi,
   refAt,
   resolveModel,
 } from "#/decision/index.ts";
-import type { DecisionProvider, Match, ModelRef, RuleLocation } from "#/decision/index.ts";
+import type {
+  CiBehavior,
+  DecisionProvider,
+  Match,
+  ModelRef,
+  RuleLocation,
+} from "#/decision/index.ts";
 
 import { inputOf, locateMatch, verdictsOf } from "./locate.ts";
 import type { Asking } from "./locate.ts";
@@ -41,6 +49,7 @@ export interface JudgeTextInput {
   readonly text: string;
   readonly model: string;
   readonly timeoutMs: number;
+  readonly ci?: CiBehavior;
 }
 
 /** @hime5 oxlint-plugin-decision.judge-text.judged-text @internal */
@@ -91,6 +100,10 @@ const judgeWith = (input: JudgeTextInput, model: ModelRef): JudgedText => {
 export const judgeTextWith =
   (providers: Readonly<Record<string, DecisionProvider>>) =>
   (input: JudgeTextInput): JudgedText => {
+    const ci = Option.getOrElse(Option.fromUndefinedOr(input.ci), (): CiBehavior => "off");
+    if (offInCi({ ci })) {
+      return unknownBecause(OFF_IN_CI);
+    }
     const model = resolveModel(input.model, providers);
     const missing = missingEnvOf(model.provider);
     if (Arr.isReadonlyArrayNonEmpty(missing)) {

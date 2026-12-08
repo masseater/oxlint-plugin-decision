@@ -38,6 +38,8 @@ export {
   messageOf,
   missingEnvOf,
   nowMs,
+  OFF_IN_CI,
+  offInCi,
   runOrElse,
   warnOnce,
 } from "./runtime.ts";
