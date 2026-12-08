@@ -14,114 +14,68 @@ import {
 import { choiceOf, probabilityOfChoice } from "./answer.ts";
 import type { Answer, ChoiceQuestion, LineRange, RequestMatch, RuleLocation } from "./types.ts";
 
-/**
- * Argument count at which a dual location helper taking two arguments is called data-first rather
- * than curried.
- * @hime5 oxlint-plugin-decision.location.data-first-arity
- */
+/** @hime5 oxlint-plugin-decision.location.data-first-arity Argument count at which a dual location helper taking two arguments is called data-first rather than curried. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Argument count at which a dual location helper taking three arguments is called data-first rather
- * than curried.
- * @hime5 oxlint-plugin-decision.location.data-first-arity-three
- */
+/** @hime5 oxlint-plugin-decision.location.data-first-arity-three Argument count at which a dual location helper taking three arguments is called data-first rather than curried. */
 const DATA_FIRST_ARITY_3 = 3;
 
-/**
- * Most line options a location question offers the model, so long snippets are grouped into ranges
- * to stay under it.
- * @hime5 oxlint-plugin-decision.location.choice-option-limit
- */
+/** @hime5 oxlint-plugin-decision.location.choice-option-limit Most line options a location question offers the model, so long snippets are grouped into ranges to stay under it. */
 const CHOICE_OPTION_LIMIT = 254;
 
-/**
- * Number of the first source line, since locations are counted from one.
- * @hime5 oxlint-plugin-decision.location.first-line
- */
+/** @hime5 oxlint-plugin-decision.location.first-line Number of the first source line, since locations are counted from one. */
 const FIRST_LINE = 1;
 
-/**
- * Fewest lines grouped into one candidate range when a snippet is split into choices.
- * @hime5 oxlint-plugin-decision.location.minimum-width
- */
+/** @hime5 oxlint-plugin-decision.location.minimum-width Fewest lines grouped into one candidate range when a snippet is split into choices. */
 const MINIMUM_WIDTH = 1;
 
-/**
- * Choice the model selects when no violation exists or its place in the snippet is unclear.
- * @hime5 oxlint-plugin-decision.location.unknown-choice
- */
+/** @hime5 oxlint-plugin-decision.location.unknown-choice Choice the model selects when no violation exists or its place in the snippet is unclear. */
 const UNKNOWN_CHOICE = "unknown";
 
-/**
- * Splits source text at every line terminator JavaScript recognizes, so line numbers match the
- * linter's.
- */
 export const sourceLines = (text: string): readonly string[] =>
   Str.split(text, /\r\n|[\n\r\u2028\u2029]/u);
 
-/**
- * A rule match whose rule asks where the violation is and whose snippet was sent whole, so a line
- * can be chosen.
- */
 export type LocatedMatch = RequestMatch & {
   readonly rule: { readonly question: string; readonly location: RuleLocation };
 };
 
-/**
- * Tells whether a match can be placed on a line: its rule has a location question and its snippet
- * was not cut.
- */
 export const locates = (match: RequestMatch): match is LocatedMatch =>
   Predicate.isNotUndefined(match.rule.location) && !match.truncated;
 
-/** One line of a snippet together with its one-based position. */
 export interface NumberedLine {
   readonly text: string;
   readonly line: number;
 }
 
-/**
- * Range covering a whole snippet, used when a question may point anywhere in the file.
- * @hime5 oxlint-plugin-decision.location.every-line
- */
+/** @hime5 oxlint-plugin-decision.location.every-line Range covering a whole snippet, used when a question may point anywhere in the file. */
 export const EVERY_LINE: LineRange = { start: FIRST_LINE, end: Number.POSITIVE_INFINITY };
 
-/** Tells whether a line number falls inside an inclusive range. */
 const isWithin = (line: number, within: LineRange): boolean =>
   Num.between(line, { minimum: within.start, maximum: within.end });
 
-/** Short choice key such as L3 or L3-L7 that the model answers with. */
 const rangeKey = ({ start, end }: LineRange): string =>
   Bool.match(start === end, {
     onTrue: () => `L${String(start)}`,
     onFalse: () => `L${String(start)}-L${String(end)}`,
   });
 
-/** Human-readable wording of a range shown to the model as the meaning of its choice key. */
 const rangeLabel = ({ start, end }: LineRange): string =>
   Bool.match(start === end, {
     onTrue: () => `Line ${String(start)}`,
     onFalse: () => `Lines ${String(start)} to ${String(end)}`,
   });
 
-/** Range spanning the first to the last line of a group. */
 const rangeOf = (group: Arr.NonEmptyReadonlyArray<NumberedLine>): LineRange => ({
   start: Arr.headNonEmpty(group).line,
   end: Arr.lastNonEmpty(group).line,
 });
 
-/** Pairs every line of a snippet with its one-based line number. */
 export const numberedLines = (snippet: string): readonly NumberedLine[] =>
   pipe(
     sourceLines(snippet),
     Arr.map((text, index) => ({ text, line: Num.sum(index, FIRST_LINE) })),
   );
 
-/**
- * Groups the non-blank lines inside a range into at most the allowed number of choices, keyed by
- * their range.
- */
 export const locationCandidates: {
   (within: LineRange): (snippet: string) => Readonly<Record<string, LineRange>>;
   (snippet: string, within: LineRange): Readonly<Record<string, LineRange>>;
@@ -145,10 +99,6 @@ export const locationCandidates: {
   },
 );
 
-/**
- * Builds the choice question that asks the model which line or range of a file violates a rule,
- * with an unknown option.
- */
 export const locationQuestion: {
   (
     ref: string,
@@ -180,10 +130,8 @@ export const locationQuestion: {
   }),
 );
 
-/** Map from each choice key of a question to the meaning shown to the model. */
 export type ChoiceCriteria = ChoiceQuestion["criteria"];
 
-/** Tells whether an answer picks one of the offered choices and carries a usable probability. */
 export const validChoice: {
   (criteria: ChoiceCriteria): (answer: Answer | undefined) => boolean;
   (answer: Answer | undefined, criteria: ChoiceCriteria): boolean;
@@ -194,7 +142,6 @@ export const validChoice: {
   ),
 );
 
-/** Range the model chose, kept only when its probability reaches the location cutoff. */
 export const selectedLocation: {
   (
     candidates: Readonly<Record<string, LineRange>>,
@@ -222,10 +169,6 @@ export const selectedLocation: {
     ),
 );
 
-/**
- * Report location spanning the text of one snippet line, from its first non-space character to its
- * trimmed end.
- */
 export const locationOfLine: {
   (line: number): (snippet: string) => Location;
   (snippet: string, line: number): Location;

@@ -29,16 +29,9 @@ import type {
 import { reportModels } from "./report.ts";
 import type { ModelPass } from "./report.ts";
 
-/**
- * Argument count at which the dual functions here are called data-first.
- * @hime5 oxlint-plugin-decision.visitor.data-first-arity
- */
+/** @hime5 oxlint-plugin-decision.visitor.data-first-arity Argument count at which the dual functions here are called data-first. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * What the decision rules gathered from one file: options, each rule's lint context and resolved
- * rule, and the matches to ask about.
- */
 export interface Collected {
   readonly options: ResolvedOptions;
   readonly contexts: Readonly<Record<string, Context>>;
@@ -46,10 +39,6 @@ export interface Collected {
   readonly matches: readonly Match[];
 }
 
-/**
- * Mutable state of the file being linted that all decision rules share, tracking how many rules
- * have exited it.
- */
 export interface FileBatch extends Collected {
   readonly contexts: Record<string, Context>;
   readonly rules: Record<string, ResolvedRule>;
@@ -58,38 +47,23 @@ export interface FileBatch extends Collected {
   exits: number;
 }
 
-/** A rule's view of the shared file batch together with its rule as overridden by its options. */
 export interface RuleFile {
   readonly batch: FileBatch;
   readonly rule: ResolvedRule;
 }
 
-/**
- * Lets every decision rule join the batch of the current file and signal when it leaves, so the
- * models are asked once per file.
- */
 export interface SharedFile {
   readonly join: (context: Context, id: string) => RuleFile;
   readonly leave: () => void;
 }
 
-/** Resolves the plugin options from the linter's shared settings. */
 export type OptionsFor = (settings: Readonly<Record<string, unknown>>) => ResolvedOptions;
 
-/** Applies a rule's own config options to its resolved definition. */
 export type RuleFor = (rule: ResolvedRule, options: unknown) => ResolvedRule;
 
-/**
- * Providers whose missing environment variables already failed a CI run, so the error is thrown
- * only once per provider.
- * @hime5 oxlint-plugin-decision.visitor.raised-missing
- */
+/** @hime5 oxlint-plugin-decision.visitor.raised-missing Providers whose missing environment variables already failed a CI run, so the error is thrown only once per provider. */
 const raisedMissing = new Set<string>();
 
-/**
- * Tells whether a model's provider has its environment variables, warning locally or failing in CI
- * when it does not.
- */
 const isAvailable = (options: ResolvedOptions, { provider }: ModelRef): boolean => {
   const missingNames = missingEnvOf(provider);
   if (Arr.isReadonlyArrayEmpty(missingNames)) {
@@ -105,7 +79,6 @@ const isAvailable = (options: ResolvedOptions, { provider }: ModelRef): boolean 
   return false;
 };
 
-/** The distinct models the batch's rules use whose providers can be reached. */
 const availableModels = (batch: Collected): readonly ModelRef[] => {
   const models = pipe(
     Rec.values(batch.rules),
@@ -118,7 +91,6 @@ const availableModels = (batch: Collected): readonly ModelRef[] => {
   );
 };
 
-/** Source text of a node, or the whole file for the program node. */
 const snippetOf = (context: Context, node: AstNode): string => {
   if (node.type === "Program") {
     return context.sourceCode.text;
@@ -126,7 +98,6 @@ const snippetOf = (context: Context, node: AstNode): string => {
   return context.sourceCode.getText(node);
 };
 
-/** Source text of the node that names a target, such as a whole declaration for its identifier. */
 const namedSnippetOf = (context: Context, node: AstNode): string => {
   const named = snippetNodeFor(node);
   if (named === node) {
@@ -135,10 +106,6 @@ const namedSnippetOf = (context: Context, node: AstNode): string => {
   return context.sourceCode.getText(named);
 };
 
-/**
- * Builds the match sent to the models for a selected node, with its snippet, surrounding context
- * and report location.
- */
 const matchOf = (
   context: Context,
   node: AstNode,
@@ -157,11 +124,9 @@ const matchOf = (
   };
 };
 
-/** Lint context a rule registered for the current file, used to report its findings. */
 const contextOfRule = (batch: Collected, id: string): Context =>
   Option.getOrThrow(Option.fromUndefinedOr(batch.contexts[id]));
 
-/** Groups the file's matches by available model and sends each model one pass of questions. */
 const finish = (batch: Collected): void => {
   const [first] = Rec.values(batch.contexts);
   if (Predicate.isUndefined(first)) {
@@ -198,14 +163,9 @@ const finish = (batch: Collected): void => {
   reportModels(passes);
 };
 
-/** Finds a rule's resolved definition among the configured options by id. */
 const ruleIn = (batch: Collected, id: string): ResolvedRule =>
   Option.getOrThrow(Arr.findFirst(batch.options.rules, (rule) => rule.id === id));
 
-/**
- * Creates the per-file batch that decision rules join on entering a file and that asks the models
- * after the first rule leaves it.
- */
 export const sharedFile: {
   (ruleFor: RuleFor): (optionsFor: OptionsFor) => SharedFile;
   (optionsFor: OptionsFor, ruleFor: RuleFor): SharedFile;
@@ -257,23 +217,16 @@ export const sharedFile: {
   };
 });
 
-/** An AST node a decision rule visits, carrying the fields selection checks read. */
 type Visited = SelectedNode & AstNode;
 
-/** Tells whether a node falls outside a rule's selector or lacks the comment the rule requires. */
 const isSkipped = (context: Context, node: Visited, rule: ResolvedRule): boolean =>
   !isSelected(context, node, rule) || lacksComment(context, node, rule);
 
-/** A rule's id and the kind of syntax it inspects. */
 export interface RuleTarget {
   readonly id: string;
   readonly target: Target;
 }
 
-/**
- * Builds the oxlint visitor of a decision rule, collecting matches on its target nodes and joining
- * and leaving the shared file batch.
- */
 export const visitorFor: {
   (rule: RuleTarget): (shared: SharedFile) => (context: Context) => VisitorWithHooks;
   (shared: SharedFile, rule: RuleTarget): (context: Context) => VisitorWithHooks;

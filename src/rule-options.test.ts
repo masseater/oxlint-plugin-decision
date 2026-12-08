@@ -17,24 +17,13 @@ import {
 import { loggedRequests } from "./mock-typesafe.test.support.ts";
 import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
 
-/**
- * Source of the linted file: one call that logs personal fields, which every call rule in these
- * cases decides on.
- * @hime5 oxlint-plugin-decision.test.rule-options.log-line
- */
+/** @hime5 oxlint-plugin-decision.test.rule-options.log-line Source of the linted file: one call that logs personal fields, which every call rule in these cases decides on. */
 const LOG_LINE = "console.log(user.email, user.phone);\n";
 
-/**
- * Second call rule with its own id, so its model can be set apart from the plugin's model.
- * @hime5 oxlint-plugin-decision.test.rule-options.other-rule
- */
+/** @hime5 oxlint-plugin-decision.test.rule-options.other-rule Second call rule with its own id, so its model can be set apart from the plugin's model. */
 const otherRule: DecisionRule = { ...callRule, id: "other-call" };
 
-/**
- * Checks that a model set in the oxlint rule options overrides the model of that one rule while the
- * other rules keep the plugin's model.
- * @hime5 oxlint-plugin-decision.test.rule-options.per-rule-model
- */
+/** @hime5 oxlint-plugin-decision.test.rule-options.per-rule-model Checks that a model set in the oxlint rule options overrides the model of that one rule while the other rules keep the plugin's model. */
 const perRuleModel = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
@@ -68,11 +57,7 @@ const perRuleModel = Effect.gen(function* test() {
   );
 });
 
-/**
- * Checks that linting fails with a message when the rule options name a model that is not a
- * decision model.
- * @hime5 oxlint-plugin-decision.test.rule-options.bad-rule-options
- */
+/** @hime5 oxlint-plugin-decision.test.rule-options.bad-rule-options Checks that linting fails with a message when the rule options name a model that is not a decision model. */
 const badRuleOptions = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({

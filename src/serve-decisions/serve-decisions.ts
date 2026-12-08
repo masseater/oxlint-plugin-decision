@@ -17,20 +17,12 @@ import { cachedAnswers, isComplete, missingRequest, readCache, writeCache } from
 import type { CacheServices, QuestionCache } from "./cache.ts";
 import { workerServices } from "./services.ts";
 
-/**
- * Everything a worker needs to read the cache and call the decision endpoint.
- * @internal
- */
+/** @internal */
 export type Services = AppServices | CacheServices | HttpClient.HttpClient;
 
-/** Batch of decision requests one worker call receives. */
 type Inputs = Arr.NonEmptyReadonlyArray<DecideInput>;
 
-/**
- * How decision requests reach the model server: its endpoint, how a request splits into wire calls,
- * and how each is sent.
- * @internal
- */
+/** @internal */
 export interface Transport {
   readonly endpoint: Config.Config<string>;
   readonly wires: (request: DecisionRequest) => Arr.NonEmptyReadonlyArray<WireRequest>;
@@ -40,14 +32,9 @@ export interface Transport {
   ) => Effect.Effect<DecisionResponse, Config.ConfigError | string, Services>;
 }
 
-/**
- * Reason the budget ran out, kept so later requests in the process fail at once instead of calling
- * again.
- * @hime5 oxlint-plugin-decision.serve-decisions.spent-budget
- */
+/** @hime5 oxlint-plugin-decision.serve-decisions.spent-budget Reason the budget ran out, kept so later requests in the process fail at once instead of calling again. */
 const spent = MutableRef.make(Option.none<string>());
 
-/** Records an out-of-budget failure so no further requests are sent. */
 const remember = (error: unknown): Effect.Effect<void> =>
   Effect.sync(() => {
     if (typeof error === "string" && OUT_OF_BUDGET.test(error)) {
@@ -55,7 +42,6 @@ const remember = (error: unknown): Effect.Effect<void> =>
     }
   });
 
-/** Sends every wire call of a request within its timeout and merges the answers. */
 const ask = Effect.fn("ask")(function* ask(
   transport: Transport,
   endpoint: string,
@@ -74,7 +60,6 @@ const ask = Effect.fn("ask")(function* ask(
   return mergeResponses(responses);
 });
 
-/** Asks the model unless the budget already ran out. */
 const askUnlessSpent = (
   transport: Transport,
   endpoint: string,
@@ -88,7 +73,6 @@ const askUnlessSpent = (
     }),
   );
 
-/** Writes each new answer to the cache entry of its question. */
 const store = Effect.fn("store")(function* store(
   entries: readonly QuestionCache[],
   response: DecisionResponse,
@@ -104,7 +88,6 @@ const store = Effect.fn("store")(function* store(
   );
 });
 
-/** Model that answered the cached questions, if any were cached. */
 const servedModel = (entries: readonly QuestionCache[]): Option.Option<string> =>
   pipe(
     entries,
@@ -112,14 +95,12 @@ const servedModel = (entries: readonly QuestionCache[]): Option.Option<string> =
     Option.map(({ model }) => model),
   );
 
-/** Question ids of cache entries. */
 const idsOf = (entries: readonly QuestionCache[]): readonly string[] =>
   pipe(
     entries,
     Arr.map(({ id }) => id),
   );
 
-/** Asks only the uncached questions and caches them once the response is complete. */
 const askMissing = Effect.fn("askMissing")(function* askMissing(
   transport: Transport,
   { endpoint, entries }: Readonly<{ endpoint: string; entries: readonly QuestionCache[] }>,
@@ -139,7 +120,6 @@ const askMissing = Effect.fn("askMissing")(function* askMissing(
   return response;
 });
 
-/** Answers a request from the cache when every question is cached, otherwise asks the model. */
 const decide = Effect.fn("decide")(function* decide(transport: Transport, input: DecideInput) {
   yield* Effect.annotateCurrentSpan({ model: input.request.model });
   const endpoint = yield* transport.endpoint;
@@ -156,7 +136,6 @@ const decide = Effect.fn("decide")(function* decide(transport: Transport, input:
   return { response: yield* askMissing(transport, { endpoint, entries }, input), cached: false };
 });
 
-/** Readable failure reason of an error. */
 const reasonOf = (error: unknown): string => {
   if (typeof error === "string") {
     return error;
@@ -164,7 +143,6 @@ const reasonOf = (error: unknown): string => {
   return messageOf(error);
 };
 
-/** Answers one request, turning failure into a result instead of an error. */
 const decideOne = (
   transport: Transport,
   input: DecideInput,
@@ -176,7 +154,6 @@ const decideOne = (
     }),
   );
 
-/** Answers all requests of a batch concurrently. */
 const decideEach = (
   transport: Transport,
   inputs: Inputs,
@@ -189,10 +166,7 @@ const decideEach = (
     { concurrency: "unbounded" },
   ).pipe(Effect.provide(workerServices));
 
-/**
- * Runs the synchronous lint worker that answers decision requests over the given transport.
- * @internal
- */
+/** @internal */
 export const serveDecisions = (transport: Transport): void => {
   runAsWorker((inputs: Inputs): Promise<Arr.NonEmptyReadonlyArray<DecideResult>> =>
     Effect.runPromise(decideEach(transport, inputs)),

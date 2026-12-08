@@ -8,49 +8,23 @@ import type { LoggedRequest, MockTypesafe } from "./mock-typesafe.test.support.t
 import { packageRoot, projectFilesFor, runOxlint, writeProject } from "./oxlint.test.support.ts";
 import type { OxlintRun, Services, TestError } from "./oxlint.test.support.ts";
 
-/**
- * Argument count at which the example lint helper treats its call as data-first.
- * @hime5 oxlint-plugin-decision.test.fixtures.data-first-arity
- */
+/** @hime5 oxlint-plugin-decision.test.fixtures.data-first-arity Argument count at which the example lint helper treats its call as data-first. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Environment variables or file contents keyed by name, passed to a test oxlint run.
- * @internal
- */
+/** @internal */
 export type Env = Readonly<Record<string, string>>;
 
-/**
- * Test program that runs oxlint against the mock Typesafe server.
- * @internal
- */
+/** @internal */
 export type MockTest<Value = void> = Effect.Effect<Value, TestError, Services | MockTypesafe>;
 
-/**
- * Time limit for tests that spawn oxlint and wait for model decisions.
- * @internal
- * @hime5 oxlint-plugin-decision.test.fixtures.timeout
- */
+/** @hime5 oxlint-plugin-decision.test.fixtures.timeout Time limit for tests that spawn oxlint and wait for model decisions. @internal */
 export const TIMEOUT = 120_000;
-/**
- * Exit status of an oxlint run that reported no errors.
- * @internal
- * @hime5 oxlint-plugin-decision.test.fixtures.passed
- */
+/** @hime5 oxlint-plugin-decision.test.fixtures.passed Exit status of an oxlint run that reported no errors. @internal */
 export const PASSED = 0;
-/**
- * Exit status of an oxlint run that reported errors.
- * @internal
- * @hime5 oxlint-plugin-decision.test.fixtures.failed
- */
+/** @hime5 oxlint-plugin-decision.test.fixtures.failed Exit status of an oxlint run that reported errors. @internal */
 export const FAILED = 1;
 
-/**
- * Decision rule asking of every call whether it writes personal data to a log, used as the default
- * rule in tests.
- * @internal
- * @hime5 oxlint-plugin-decision.test.fixtures.call-rule
- */
+/** @hime5 oxlint-plugin-decision.test.fixtures.call-rule Decision rule asking of every call whether it writes personal data to a log, used as the default rule in tests. @internal */
 export const callRule: DecisionRule = {
   id: "any-call",
   target: "call",
@@ -58,11 +32,7 @@ export const callRule: DecisionRule = {
   cutoff: 0.8,
 };
 
-/**
- * Runs oxlint over the bundled example fixture in a chosen output format with given environment
- * variables.
- * @internal
- */
+/** @internal */
 export const lintExample: {
   (format: string): (env: Env) => Effect.Effect<OxlintRun, PlatformError, Services>;
   (env: Env, format: string): Effect.Effect<OxlintRun, PlatformError, Services>;
@@ -79,11 +49,7 @@ export const lintExample: {
     }),
 );
 
-/**
- * Inputs for linting a throwaway project: source files, plugin setup, environment, output format
- * and per-rule options.
- * @internal
- */
+/** @internal */
 export interface ProjectRun {
   readonly files: Env;
   readonly options: DecisionPluginSetup;
@@ -92,11 +58,7 @@ export interface ProjectRun {
   readonly ruleOptions?: Readonly<Record<string, object>>;
 }
 
-/**
- * Writes a temporary project with the decision plugin configured and runs oxlint on its source
- * files.
- * @internal
- */
+/** @internal */
 export const lintProject = ({
   files,
   options,
@@ -116,23 +78,14 @@ export const lintProject = ({
     }),
   );
 
-/**
- * Counts the questions batched into one logged request to the model server.
- * @internal
- */
+/** @internal */
 export const questionCount = (request: LoggedRequest): number =>
   Rec.keys(request.body.questions).length;
 
-/**
- * Reads which model a logged request asked for.
- * @internal
- */
+/** @internal */
 export const modelOf = (request: LoggedRequest): string => request.body.model;
 
-/**
- * Runs a test program with the mock Typesafe server started and provided.
- * @internal
- */
+/** @internal */
 export const withMock = <Value>(
   effect: Effect.Effect<Value, TestError, MockTypesafe | Services>,
 ): Effect.Effect<Value, TestError, Services> =>
@@ -142,8 +95,5 @@ export const withMock = <Value>(
     Effect.scoped,
   );
 
-/**
- * Joins the standard output and error of an oxlint run for assertions on everything it printed.
- * @internal
- */
+/** @internal */
 export const outputOf = (run: OxlintRun): string => `${run.stdout}${run.stderr}`;

@@ -19,82 +19,47 @@ import {
 import { loggedRequests } from "./mock-typesafe.test.support.ts";
 import type { OxlintDiagnostic } from "./oxlint.test.support.ts";
 
-/**
- * Line a file rule's violation falls back to when it cannot be located.
- * @hime5 oxlint-plugin-decision.test.locations.first-line
- */
+/** @hime5 oxlint-plugin-decision.test.locations.first-line Line a file rule's violation falls back to when it cannot be located. */
 const FIRST_LINE = 1;
 
-/**
- * Source line of the logging call the violation should point at.
- * @hime5 oxlint-plugin-decision.test.locations.call-line
- */
+/** @hime5 oxlint-plugin-decision.test.locations.call-line Source line of the logging call the violation should point at. */
 const CALL_LINE = 4;
 
-/**
- * Source column of the logging call the violation should point at.
- * @hime5 oxlint-plugin-decision.test.locations.call-column
- */
+/** @hime5 oxlint-plugin-decision.test.locations.call-column Source column of the logging call the violation should point at. */
 const CALL_COLUMN = 2;
 
-/**
- * Characters past the start of the call kept in a snippet that still includes it.
- * @hime5 oxlint-plugin-decision.test.locations.truncate-after-call
- */
+/** @hime5 oxlint-plugin-decision.test.locations.truncate-after-call Characters past the start of the call kept in a snippet that still includes it. */
 const TRUNCATE_AFTER_CALL = 10;
 
-/**
- * Count of judge requests and diagnostics expected in a run.
- * @hime5 oxlint-plugin-decision.test.locations.one
- */
+/** @hime5 oxlint-plugin-decision.test.locations.one Count of judge requests and diagnostics expected in a run. */
 const ONE = 1;
 
-/**
- * Offset of the start of the source text.
- * @hime5 oxlint-plugin-decision.test.locations.start
- */
+/** @hime5 oxlint-plugin-decision.test.locations.start Offset of the start of the source text. */
 const START = 0;
 
-/**
- * Code point of the Unicode line separator, which JavaScript treats as a line break.
- * @hime5 oxlint-plugin-decision.test.locations.line-separator-code
- */
+/** @hime5 oxlint-plugin-decision.test.locations.line-separator-code Code point of the Unicode line separator, which JavaScript treats as a line break. */
 const LINE_SEPARATOR_CODE = 0x20_28;
 
-/**
- * Code point of the Unicode paragraph separator, which JavaScript treats as a line break.
- * @hime5 oxlint-plugin-decision.test.locations.paragraph-separator-code
- */
+/** @hime5 oxlint-plugin-decision.test.locations.paragraph-separator-code Code point of the Unicode paragraph separator, which JavaScript treats as a line break. */
 const PARAGRAPH_SEPARATOR_CODE = 0x20_29;
 
-/**
- * Unicode line separator used as a newline to check the reported span stays correct.
- * @hime5 oxlint-plugin-decision.test.locations.line-separator
- */
+/** @hime5 oxlint-plugin-decision.test.locations.line-separator Unicode line separator used as a newline to check the reported span stays correct. */
 const LINE_SEPARATOR = String.fromCodePoint(LINE_SEPARATOR_CODE);
 
-/**
- * Unicode paragraph separator used as a newline to check the reported span stays correct.
- * @hime5 oxlint-plugin-decision.test.locations.paragraph-separator
- */
+/** @hime5 oxlint-plugin-decision.test.locations.paragraph-separator Unicode paragraph separator used as a newline to check the reported span stays correct. */
 const PARAGRAPH_SEPARATOR = String.fromCodePoint(PARAGRAPH_SEPARATOR_CODE);
 
-/** Snippet length and CI behavior of one case where the source sent to the judge is cut short. */
 interface Truncation {
   readonly ci: CiBehavior;
   readonly maxSnippetChars: number;
 }
 
-/** UTF-8 byte position of the logging call in a source, the offset oxlint expects in a span. */
 const byteOffset = (text: string): number => {
   const end = Option.getOrElse(Str.indexOf("console")(text), () => START);
   return new TextEncoder().encode(Str.slice(START, end)(text)).length;
 };
 
-/**
- * Source snippet sent in the first judge request, to check what the judge saw.
- * @hime5 oxlint-plugin-decision.test.locations.first-snippet
- */
+/** @hime5 oxlint-plugin-decision.test.locations.first-snippet Source snippet sent in the first judge request, to check what the judge saw. */
 const firstSnippet = loggedRequests.pipe(
   Effect.map((requests) =>
     Arr.head(requests).pipe(
@@ -103,20 +68,13 @@ const firstSnippet = loggedRequests.pipe(
   ),
 );
 
-/**
- * Question ids asked in the first judge request, to check which snippets were judged.
- * @hime5 oxlint-plugin-decision.test.locations.question-ids
- */
+/** @hime5 oxlint-plugin-decision.test.locations.question-ids Question ids asked in the first judge request, to check which snippets were judged. */
 const questionIds = loggedRequests.pipe(
   Effect.map((requests) =>
     Arr.head(requests).pipe(Option.map(({ body }) => Rec.keys(body.questions))),
   ),
 );
 
-/**
- * Lints a source whose lines end with the given newline and returns diagnostics after checking the
- * span offset.
- */
 const spanAcross = (newline: string): MockTest<readonly OxlintDiagnostic[]> =>
   Effect.scoped(
     Effect.gen(function* test() {
@@ -137,10 +95,6 @@ const spanAcross = (newline: string): MockTest<readonly OxlintDiagnostic[]> =>
     }),
   );
 
-/**
- * Checks that the violation is reported at the logging call's line and column with the given
- * newline.
- */
 const lineAndColumn = (newline: string): MockTest =>
   Effect.gen(function* test() {
     const diagnostics = yield* spanAcross(newline);
@@ -150,11 +104,7 @@ const lineAndColumn = (newline: string): MockTest =>
     );
   });
 
-/**
- * Checks that a file rule without a location question reports the first line and sends the whole
- * source.
- * @hime5 oxlint-plugin-decision.test.locations.without-location
- */
+/** @hime5 oxlint-plugin-decision.test.locations.without-location Checks that a file rule without a location question reports the first line and sends the whole source. */
 const withoutLocation = Effect.scoped(
   Effect.gen(function* test() {
     const { location: _location, ...rule } = fileRule;
@@ -167,10 +117,7 @@ const withoutLocation = Effect.scoped(
   }),
 );
 
-/**
- * Snippet limits in both CI behaviors that cut the source before or inside the call.
- * @hime5 oxlint-plugin-decision.test.locations.truncations
- */
+/** @hime5 oxlint-plugin-decision.test.locations.truncations Snippet limits in both CI behaviors that cut the source before or inside the call. */
 const truncations: readonly Truncation[] = pipe(
   ["fail", "skip"] as const,
   Arr.flatMap((ci) =>
@@ -185,7 +132,6 @@ const truncations: readonly Truncation[] = pipe(
   ),
 );
 
-/** Checks that a cut-short source is reported at the first line instead of a guessed location. */
 const neverLocatesTruncated = ({ ci, maxSnippetChars }: Truncation): MockTest =>
   Effect.scoped(
     Effect.gen(function* test() {
@@ -202,7 +148,6 @@ const neverLocatesTruncated = ({ ci, maxSnippetChars }: Truncation): MockTest =>
     }),
   );
 
-/** Checks that an uncertain verdict is cached so a second lint sends no new request. */
 const cachesUncertain = (token: string): MockTest =>
   Effect.scoped(
     Effect.gen(function* test() {
@@ -214,10 +159,7 @@ const cachesUncertain = (token: string): MockTest =>
     }),
   );
 
-/**
- * Checks that a large source the judge finds clean passes with no diagnostics.
- * @hime5 oxlint-plugin-decision.test.locations.no-violation
- */
+/** @hime5 oxlint-plugin-decision.test.locations.no-violation Checks that a large source the judge finds clean passes with no diagnostics. */
 const noViolation = Effect.scoped(
   Effect.gen(function* test() {
     const project = yield* locationProject({ text: LARGE_SOURCE, token: "location-no-violation" });

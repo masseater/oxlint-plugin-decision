@@ -17,48 +17,24 @@ import {
 } from "./oxlint.test.support.ts";
 import type { Services, TestError } from "./oxlint.test.support.ts";
 
-/**
- * Plugin-level field the setup schema does not know, which must be refused as an excess property.
- * @hime5 oxlint-plugin-decision.test.config.unknown-option
- */
+/** @hime5 oxlint-plugin-decision.test.config.unknown-option Plugin-level field the setup schema does not know, which must be refused as an excess property. */
 const UNKNOWN_OPTION: object = { foo: 1 };
 
-/**
- * Rule context with a scope that does not exist, which configuration must refuse.
- * @hime5 oxlint-plugin-decision.test.config.repo-context
- */
+/** @hime5 oxlint-plugin-decision.test.config.repo-context Rule context with a scope that does not exist, which configuration must refuse. */
 const REPO_CONTEXT: object = { context: { scope: "repo" } };
 
-/**
- * Model setting whose provider prefix matches no known provider, so it is refused as not a decision
- * model.
- * @hime5 oxlint-plugin-decision.test.config.unknown-provider
- */
+/** @hime5 oxlint-plugin-decision.test.config.unknown-provider Model setting whose provider prefix matches no known provider, so it is refused as not a decision model. */
 const UNKNOWN_PROVIDER: object = { model: "acme/model-1" };
 
-/**
- * Workers AI chat model, which configuration must refuse because only decision models may answer
- * rules.
- * @hime5 oxlint-plugin-decision.test.config.chat-model
- */
+/** @hime5 oxlint-plugin-decision.test.config.chat-model Workers AI chat model, which configuration must refuse because only decision models may answer rules. */
 const CHAT_MODEL: object = { model: "cloudflare/@cf/qwen/qwen3.8-27b" };
 
-/**
- * Model setting without a provider prefix, which configuration must refuse.
- * @hime5 oxlint-plugin-decision.test.config.bare-model
- */
+/** @hime5 oxlint-plugin-decision.test.config.bare-model Model setting without a provider prefix, which configuration must refuse. */
 const BARE_MODEL: object = { model: "jev-latest" };
 
-/**
- * Error text expected whenever a configured model is not a decision model of a known provider.
- * @hime5 oxlint-plugin-decision.test.config.decision-models-only
- */
+/** @hime5 oxlint-plugin-decision.test.config.decision-models-only Error text expected whenever a configured model is not a decision model of a known provider. */
 const DECISION_MODELS_ONLY = "model must be a decision model";
 
-/**
- * Source of a third-party plugin module that builds its own decision plugin from the built package,
- * with one enabled and one unused rule.
- */
 const customPlugin = (
   dist: string,
 ): string => `import { createDecisionPlugin, defineDecisionRule } from ${toJson(dist)};
@@ -72,19 +48,11 @@ export default createDecisionPlugin({
 });
 `;
 
-/**
- * Diagnostic expected from the custom plugin's enabled rule on the logging file, under the plugin's
- * own name.
- * @hime5 oxlint-plugin-decision.test.config.custom-line
- */
+/** @hime5 oxlint-plugin-decision.test.config.custom-line Diagnostic expected from the custom plugin's enabled rule on the logging file, under the plugin's own name. */
 const CUSTOM_LINE =
   "log.js:1:1: [code-rule] typesafe/mock-decider answered yes (0.95 >= 0.80): Does this call write personal data to a log? [Error/custom(code-rule)]";
 
-/**
- * Checks that a custom plugin registers each rule under its own id, skips without a key, and asks
- * the model only about the enabled rule.
- * @hime5 oxlint-plugin-decision.test.config.registers-rules
- */
+/** @hime5 oxlint-plugin-decision.test.config.registers-rules Checks that a custom plugin registers each rule under its own id, skips without a key, and asks the model only about the enabled rule. */
 const registersRules = Effect.scoped(
   Effect.gen(function* test() {
     const plugin = yield* pluginPath;
@@ -123,39 +91,22 @@ const registersRules = Effect.scoped(
   }),
 );
 
-/**
- * Cutoff just under the 0.8 floor, which configuration must refuse for both rules and locations.
- * @hime5 oxlint-plugin-decision.test.config.below-confident
- */
+/** @hime5 oxlint-plugin-decision.test.config.below-confident Cutoff just under the 0.8 floor, which configuration must refuse for both rules and locations. */
 const BELOW_CONFIDENT = 0.79;
 
-/**
- * Cutoff above a probability of one, which configuration must refuse.
- * @hime5 oxlint-plugin-decision.test.config.above-certain
- */
+/** @hime5 oxlint-plugin-decision.test.config.above-certain Cutoff above a probability of one, which configuration must refuse. */
 const ABOVE_CERTAIN = 1.01;
 
-/**
- * Valid call rule that each refused configuration varies in a single way.
- * @hime5 oxlint-plugin-decision.test.config.good-rule
- */
+/** @hime5 oxlint-plugin-decision.test.config.good-rule Valid call rule that each refused configuration varies in a single way. */
 const goodRule: DecisionRule = { id: "a", target: "call", question: "Is it bad?", cutoff: 0.8 };
 
-/**
- * Builds a file rule whose location question uses the given cutoff, for checking location cutoff
- * bounds.
- */
 const fileRuleAt = (cutoff: number): DecisionRule => ({
   ...goodRule,
   target: "file",
   location: { question: "Where?", cutoff },
 });
 
-/**
- * Table of invalid plugin setups, each with the case it covers and the error text the run must
- * print.
- * @hime5 oxlint-plugin-decision.test.config.bad-configs
- */
+/** @hime5 oxlint-plugin-decision.test.config.bad-configs Table of invalid plugin setups, each with the case it covers and the error text the run must print. */
 const badConfigs: readonly (readonly [string, DecisionPluginSetup, string])[] = [
   [
     "location is configured for a non-file rule",
@@ -201,10 +152,6 @@ const badConfigs: readonly (readonly [string, DecisionPluginSetup, string])[] = 
   ["a context scope is unknown", { rules: [{ ...goodRule, ...REPO_CONTEXT }] }, "context"],
 ];
 
-/**
- * Lints a passing file with one invalid setup and checks that the run fails with the expected error
- * text.
- */
 const refuses = ([, options, expected]: readonly [
   string,
   DecisionPluginSetup,

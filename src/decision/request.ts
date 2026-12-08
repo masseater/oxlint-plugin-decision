@@ -30,45 +30,28 @@ import type {
   Verdicts,
 } from "./types.ts";
 
-/**
- * Argument count at which the dual functions here take their data first instead of returning a
- * curried form.
- * @hime5 oxlint-plugin-decision.request.data-first-arity
- */
+/** @hime5 oxlint-plugin-decision.request.data-first-arity Argument count at which the dual functions here take their data first instead of returning a curried form. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * First line number, decremented to the zero index used when slicing text.
- * @hime5 oxlint-plugin-decision.request.first-line
- */
+/** @hime5 oxlint-plugin-decision.request.first-line First line number, decremented to the zero index used when slicing text. */
 const FIRST_LINE = 1;
 
-/**
- * Suffix that marks a question asking where in a snippet a finding is.
- * @hime5 oxlint-plugin-decision.request.location-suffix
- */
+/** @hime5 oxlint-plugin-decision.request.location-suffix Suffix that marks a question asking where in a snippet a finding is. */
 const LOCATION_SUFFIX = "_location";
 
-/**
- * Comment appended to a snippet cut short so the model knows text is missing.
- * @hime5 oxlint-plugin-decision.request.truncation-marker
- */
+/** @hime5 oxlint-plugin-decision.request.truncation-marker Comment appended to a snippet cut short so the model knows text is missing. */
 const TRUNCATION_MARKER = "/* ...truncated */";
 
-/** Id under which the snippet of the match at a position is sent. */
 export const refAt = (index: number): string => `s${String(index)}`;
 
-/** Id of the location question that belongs to a snippet. */
 export const locationRefOf = (ref: string): string => `${ref}${LOCATION_SUFFIX}`;
 
-/** Recovers the snippet id from a question id, stripping a location suffix when present. */
 export const snippetRefOf = (questionId: string): string =>
   Bool.match(Str.endsWith(LOCATION_SUFFIX)(questionId), {
     onTrue: () => Str.slice(Num.decrement(FIRST_LINE), -LOCATION_SUFFIX.length)(questionId),
     onFalse: () => questionId,
   });
 
-/** Cuts text to a maximum length and marks the cut so requests stay within size. */
 export const truncateSnippet: {
   (maxChars: number): (text: string) => string;
   (text: string, maxChars: number): string;
@@ -79,7 +62,6 @@ export const truncateSnippet: {
   }),
 );
 
-/** Prefixes every line of a snippet with its line number so the model can point at lines. */
 const numbered = (snippet: string): string =>
   pipe(
     numberedLines(snippet),
@@ -87,10 +69,6 @@ const numbered = (snippet: string): string =>
     Arr.join("\n"),
   );
 
-/**
- * Sentence telling the model that surrounding source exists for a snippet and is only for
- * understanding it.
- */
 const contextNote = (match: RequestMatch, ref: string): string => {
   if (Predicate.isUndefined(match.context)) {
     return "";
@@ -98,7 +76,6 @@ const contextNote = (match: RequestMatch, ref: string): string => {
   return ` state.contexts.${ref} shows the source around it; use it only to understand the snippet.`;
 };
 
-/** Builds the rule's own question about one snippet, keyed by the snippet id. */
 const mainQuestionFor = (match: RequestMatch, ref: string): readonly [string, Question] => [
   ref,
   questionFor(
@@ -107,9 +84,6 @@ const mainQuestionFor = (match: RequestMatch, ref: string): readonly [string, Qu
   ),
 ];
 
-/**
- * Questions asked about one match, adding a location question when the rule must point at a line.
- */
 const questionsFor = (
   match: RequestMatch,
   ref: string,
@@ -126,7 +100,6 @@ const questionsFor = (
   ];
 };
 
-/** Text sent for a match, line-numbered when the model must locate the finding. */
 const snippetFor = (match: RequestMatch): string => {
   if (locates(match)) {
     return numbered(match.snippet);
@@ -134,7 +107,6 @@ const snippetFor = (match: RequestMatch): string => {
   return match.snippet;
 };
 
-/** Collects the surrounding source of matches that have it, keyed by snippet id. */
 const contextsOf = (
   matches: readonly RequestMatch[],
 ): Readonly<{ contexts?: Readonly<Record<string, string>> }> => {
@@ -153,10 +125,6 @@ const contextsOf = (
   return { contexts: Rec.fromEntries(contexts) };
 };
 
-/**
- * Turns the matches of a lint run into one decision request with snippets, contexts and questions
- * for a model.
- */
 export const buildRequest: {
   (matches: readonly RequestMatch[]): (model: string) => DecisionRequest;
   (model: string, matches: readonly RequestMatch[]): DecisionRequest;
@@ -182,7 +150,6 @@ export const buildRequest: {
   }),
 );
 
-/** Lists the choice questions of a request with the criteria an answer must meet. */
 const choiceQuestionsOf = (
   request: DecisionRequest,
 ): readonly (readonly [string, ChoiceCriteria])[] =>
@@ -196,14 +163,12 @@ const choiceQuestionsOf = (
     }),
   );
 
-/** Lists a request's questions other than location questions. */
 const mainQuestionsOf = (request: DecisionRequest): readonly (readonly [string, Question])[] =>
   pipe(
     Rec.toEntries(request.questions),
     Arr.filter(([id]) => !Str.endsWith(LOCATION_SUFFIX)(id)),
   );
 
-/** Reads the verdict for one question from the answers, throwing when it is missing or invalid. */
 const resultOf = (
   answers: Answers,
   [ref, question]: readonly [string, Question],
@@ -215,10 +180,6 @@ const resultOf = (
   ),
 ];
 
-/**
- * Reads a decision response into verdicts per snippet and tells whether every choice answer is
- * valid.
- */
 export const parseVerdicts: {
   (request: DecisionRequest): (response: DecisionResponse) => Verdicts;
   (response: DecisionResponse, request: DecisionRequest): Verdicts;

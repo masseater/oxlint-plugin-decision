@@ -11,17 +11,9 @@ import type { MockTypesafe } from "./mock-typesafe.test.support.ts";
 import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
 import type { Services, TestError } from "./oxlint.test.support.ts";
 
-/**
- * Two-line file with a harmless call and a log call that prints an email and phone, so only the
- * second line can be reported.
- * @hime5 oxlint-plugin-decision.test.answer.source
- */
+/** @hime5 oxlint-plugin-decision.test.answer.source Two-line file with a harmless call and a log call that prints an email and phone, so only the second line can be reported. */
 const SOURCE = "ok();\nconsole.log(user.email, user.phone);\n";
 
-/**
- * Lints the sample file with the call rule switched to a given answer kind and checks the decision
- * lines it prints.
- */
 const answered = (
   answer: RuleAnswer,
   expected: readonly string[],
@@ -36,11 +28,7 @@ const answered = (
     deepStrictEqual(decisionLines(run), expected);
   });
 
-/**
- * Checks that a classify rule reports only matches whose answer is one of the labels listed in
- * report.
- * @hime5 oxlint-plugin-decision.test.answer.classify
- */
+/** @hime5 oxlint-plugin-decision.test.answer.classify Checks that a classify rule reports only matches whose answer is one of the labels listed in report. */
 const classify = answered(
   {
     kind: "classify",
@@ -52,28 +40,17 @@ const classify = answered(
   ],
 );
 
-/**
- * Checks that a severity rule reports a match at warn or above by default, printing the level the
- * model chose.
- * @hime5 oxlint-plugin-decision.test.answer.severity
- */
+/** @hime5 oxlint-plugin-decision.test.answer.severity Checks that a severity rule reports a match at warn or above by default, printing the level the model chose. */
 const severity = answered({ kind: "severity" }, [
   "log.js:2:1: [any-call] typesafe/mock-decider answered error (0.99 >= 0.80): Does this call write personal data to a log? [Error/decision(any-call)]",
 ]);
 
-/**
- * Checks that a severity rule with an error minimum still reports a match the model rated as error.
- * @hime5 oxlint-plugin-decision.test.answer.severity-above-error
- */
+/** @hime5 oxlint-plugin-decision.test.answer.severity-above-error Checks that a severity rule with an error minimum still reports a match the model rated as error. */
 const severityAboveError = answered({ kind: "severity", minimum: "error" }, [
   "log.js:2:1: [any-call] typesafe/mock-decider answered error (0.99 >= 0.80): Does this call write personal data to a log? [Error/decision(any-call)]",
 ]);
 
-/**
- * Checks that a severity rule is sent to the model as a choice question with the none, info, warn
- * and error criteria.
- * @hime5 oxlint-plugin-decision.test.answer.asks-choice
- */
+/** @hime5 oxlint-plugin-decision.test.answer.asks-choice Checks that a severity rule is sent to the model as a choice question with the none, info, warn and error criteria. */
 const asksChoice = Effect.gen(function* test() {
   yield* severity;
   const requests = yield* loggedRequests;

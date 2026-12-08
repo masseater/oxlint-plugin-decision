@@ -2,19 +2,12 @@ import { Array as Arr, Console, Effect, Option, Schema } from "effect";
 
 import { judgeText } from "./judge-text.ts";
 
-/** Encodes the judgment as JSON for the parent test to read from standard output. */
 const encodeJson = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
 
-/**
- * Text to judge, taken from the last command-line argument.
- * @hime5 oxlint-plugin-decision.test.judge-text-run.text
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text-run.text Text to judge, taken from the last command-line argument. */
 const text = Option.getOrElse(Arr.last(process.argv), () => "");
 
-/**
- * Judges the text against a sample rule in a child process and prints the result.
- * @hime5 oxlint-plugin-decision.test.judge-text-run.program
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text-run.program Judges the text against a sample rule in a child process and prints the result. */
 const program = Effect.gen(function* run() {
   const judged = judgeText({
     rule: {

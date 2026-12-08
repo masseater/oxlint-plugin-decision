@@ -15,36 +15,20 @@ import { Digest } from "effect/crypto";
 import { AnswerSchema, PREFIX, parseVerdicts, snippetRefOf } from "#/decision/index.ts";
 import type { Answer, DecisionRequest, DecisionResponse } from "#/decision/index.ts";
 
-/**
- * Argument count at which the dual helpers treat a call as data-first.
- * @hime5 oxlint-plugin-decision.cache.data-first-arity
- */
+/** @hime5 oxlint-plugin-decision.cache.data-first-arity Argument count at which the dual helpers treat a call as data-first. */
 const DATA_FIRST_ARITY = 2;
 
-/**
- * Number mixed into every cache key, raised to invalidate answers stored in an older format.
- * @hime5 oxlint-plugin-decision.cache.version
- */
+/** @hime5 oxlint-plugin-decision.cache.version Number mixed into every cache key, raised to invalidate answers stored in an older format. */
 const CACHE_VERSION = 8;
-/**
- * Directory under node_modules where decision answers are kept between lint runs.
- * @internal
- * @hime5 oxlint-plugin-decision.cache.dir
- */
+/** @hime5 oxlint-plugin-decision.cache.dir Directory under node_modules where decision answers are kept between lint runs. @internal */
 export const CACHE_DIR = `node_modules/.cache/${PREFIX}`;
 
-/** Serializes any value to JSON text, dying on values that cannot be encoded. */
 const encodeJson = (value: unknown): Effect.Effect<string> =>
   Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(value).pipe(Effect.orDie);
 
-/** Looks up the context a request sends for one snippet, if any. */
 const contextOf = (request: DecisionRequest, ref: string): Option.Option<string> =>
   pipe(Option.fromUndefinedOr(request.state.contexts), Option.flatMap(Rec.get(ref)));
 
-/**
- * Gathers everything that determines one question's answer, so a change to any of it misses the
- * cache.
- */
 const keyOf = (endpoint: string, request: DecisionRequest, id: string): unknown => {
   const ref = snippetRefOf(id);
   return {
@@ -57,7 +41,6 @@ const keyOf = (endpoint: string, request: DecisionRequest, id: string): unknown 
   };
 };
 
-/** Path of the file holding one question's answer, named by a SHA-256 of its key. */
 const cacheFile = Effect.fn("cacheFile")(function* cacheFile(key: unknown) {
   const digest = yield* Digest.Digest;
   const path = yield* Path.Path;
@@ -66,36 +49,24 @@ const cacheFile = Effect.fn("cacheFile")(function* cacheFile(key: unknown) {
   return path.resolve(CACHE_DIR, `${hash}.json`);
 });
 
-/** Shape of a stored answer file, used to decode it. */
 const CachedAnswerSchema = Schema.Struct({ model: Schema.NonEmptyString, answer: AnswerSchema });
 
-/**
- * An answer stored on disk together with the model that gave it.
- * @internal
- */
+/** @internal */
 export interface CachedAnswer {
   readonly model: string;
   readonly answer: Answer;
 }
 
-/** Parses a stored answer file, yielding nothing when it is malformed. */
 const decodeCached = Schema.decodeOption(Schema.fromJsonString(CachedAnswerSchema));
 
-/**
- * One question's cache lookup: its file and the answer found there, if valid.
- * @internal
- */
+/** @internal */
 export interface QuestionCache {
   readonly id: string;
   readonly file: string;
   readonly cached: Option.Option<CachedAnswer>;
 }
 
-/**
- * Tells whether a response answers every question of a request, treating unparseable responses as
- * incomplete.
- * @internal
- */
+/** @internal */
 export const isComplete: {
   (request: DecisionRequest): (response: DecisionResponse) => boolean;
   (response: DecisionResponse, request: DecisionRequest): boolean;
@@ -105,7 +76,6 @@ export const isComplete: {
   ),
 );
 
-/** Restricts a record keyed by snippet ref to the given refs. */
 const keptFor =
   (refs: readonly string[]) =>
   <Value>(record: Readonly<Record<string, Value>>): Record<string, Value> =>
@@ -114,10 +84,7 @@ const keptFor =
       Rec.filter((_value, ref) => refs.includes(ref)),
     );
 
-/**
- * Narrows a request to the questions not yet answered and the snippets and contexts they need.
- * @internal
- */
+/** @internal */
 export const missingRequest: {
   (missing: readonly string[]): (request: DecisionRequest) => DecisionRequest;
   (request: DecisionRequest, missing: readonly string[]): DecisionRequest;
@@ -147,13 +114,11 @@ export const missingRequest: {
   },
 );
 
-/** Accepts a stored answer only when it still completes its question on its own. */
 const validFor =
   (request: DecisionRequest, id: string) =>
   ({ model, answer }: CachedAnswer): boolean =>
     isComplete({ model, answers: { [id]: answer } }, pipe(request, missingRequest([id])));
 
-/** Reads and validates the stored answer of one question. */
 const readOne = Effect.fn("readOne")(function* readOne(
   endpoint: string,
   request: DecisionRequest,
@@ -170,10 +135,7 @@ const readOne = Effect.fn("readOne")(function* readOne(
   return { id, file, cached } satisfies QuestionCache;
 });
 
-/**
- * Looks up stored answers for every question of a request concurrently.
- * @internal
- */
+/** @internal */
 export const readCache = Effect.fn("readCache")(function* readCache(
   endpoint: string,
   request: DecisionRequest,
@@ -187,10 +149,7 @@ export const readCache = Effect.fn("readCache")(function* readCache(
   );
 });
 
-/**
- * Collects the found answers by question id, skipping cache misses.
- * @internal
- */
+/** @internal */
 export const cachedAnswers = (
   entries: readonly QuestionCache[],
 ): Readonly<Record<string, Answer>> =>
@@ -207,10 +166,7 @@ export const cachedAnswers = (
     ),
   );
 
-/**
- * Stores an answer atomically by writing a temporary file and renaming it into place.
- * @internal
- */
+/** @internal */
 export const writeCache = Effect.fn("writeCache")(function* writeCache(
   file: string,
   cached: CachedAnswer,
@@ -225,8 +181,5 @@ export const writeCache = Effect.fn("writeCache")(function* writeCache(
   yield* fs.rename(temp, file);
 });
 
-/**
- * Services the cache needs to hash keys and read and write files.
- * @internal
- */
+/** @internal */
 export type CacheServices = Digest.Digest | FileSystem.FileSystem | Path.Path;

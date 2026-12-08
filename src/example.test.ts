@@ -24,60 +24,32 @@ import {
 } from "./oxlint.test.support.ts";
 import type { TestError } from "./oxlint.test.support.ts";
 
-/**
- * Request count after the first run of the example project and a second run served from the cache.
- * @hime5 oxlint-plugin-decision.test.example.two
- */
+/** @hime5 oxlint-plugin-decision.test.example.two Request count after the first run of the example project and a second run served from the cache. */
 const TWO = 2;
 
-/**
- * Request count after malformed cache entries force the example project to be asked again.
- * @hime5 oxlint-plugin-decision.test.example.four
- */
+/** @hime5 oxlint-plugin-decision.test.example.four Request count after malformed cache entries force the example project to be asked again. */
 const FOUR = 4;
 
-/**
- * Line of the example's function signature, where a function rule's underline must sit.
- * @hime5 oxlint-plugin-decision.test.example.signature-line
- */
+/** @hime5 oxlint-plugin-decision.test.example.signature-line Line of the example's function signature, where a function rule's underline must sit. */
 const SIGNATURE_LINE = 3;
 
-/**
- * Line of the example's personal-data log call, where a call rule's underline must sit.
- * @hime5 oxlint-plugin-decision.test.example.call-line
- */
+/** @hime5 oxlint-plugin-decision.test.example.call-line Line of the example's personal-data log call, where a call rule's underline must sit. */
 const CALL_LINE = 5;
 
-/**
- * Rules of the example project, each of which must appear in the report of the failing fixture.
- * @hime5 oxlint-plugin-decision.test.example.rule-ids
- */
+/** @hime5 oxlint-plugin-decision.test.example.rule-ids Rules of the example project, each of which must appear in the report of the failing fixture. */
 const RULE_IDS = ["no-pii-in-logs", "name-matches-behavior", "no-prompt-injection"] as const;
 
-/**
- * Function signature in the example fixture, whose length the function diagnostic must underline.
- * @hime5 oxlint-plugin-decision.test.example.signature
- */
+/** @hime5 oxlint-plugin-decision.test.example.signature Function signature in the example fixture, whose length the function diagnostic must underline. */
 const SIGNATURE = "async function getUser(id) {";
 
-/**
- * Logging expression in the example fixture, whose whole length the call diagnostic must underline.
- * @hime5 oxlint-plugin-decision.test.example.pii-call
- */
+/** @hime5 oxlint-plugin-decision.test.example.pii-call Logging expression in the example fixture, whose whole length the call diagnostic must underline. */
 const PII_CALL = 'console.log("loaded", user.email, user.phone)';
 
-/**
- * Diagnostic expected for the personal-data log call in the example's failing fixture.
- * @hime5 oxlint-plugin-decision.test.example.pii-line
- */
+/** @hime5 oxlint-plugin-decision.test.example.pii-line Diagnostic expected for the personal-data log call in the example's failing fixture. */
 const PII_LINE =
   "fixtures/example/fail.js:5:3: [no-pii-in-logs] typesafe/mock-decider answered yes (0.95 >= 0.80): Does this call write personal data, such as an email or phone number, to a log or console? [Error/team(no-pii-in-logs)]";
 
-/**
- * Lints the example project once with a cleared cache and a mock key, handing back the root,
- * environment and run.
- * @hime5 oxlint-plugin-decision.test.example.first-run
- */
+/** @hime5 oxlint-plugin-decision.test.example.first-run Lints the example project once with a cleared cache and a mock key, handing back the root, environment and run. */
 const firstRun = Effect.gen(function* run() {
   const root = yield* packageRoot;
   yield* removeCache(root);
@@ -85,11 +57,7 @@ const firstRun = Effect.gen(function* run() {
   return { root, env, run: yield* lintExample(env, "unix") };
 });
 
-/**
- * Checks that the example reports every rule the model answered yes to and only in the failing
- * fixture.
- * @hime5 oxlint-plugin-decision.test.example.reports-yes
- */
+/** @hime5 oxlint-plugin-decision.test.example.reports-yes Checks that the example reports every rule the model answered yes to and only in the failing fixture. */
 const reportsYes = Effect.gen(function* test() {
   const { run } = yield* firstRun;
   strictEqual(run.status, FAILED, outputOf(run));
@@ -110,10 +78,7 @@ const reportsYes = Effect.gen(function* test() {
   );
 });
 
-/**
- * Checks that the example sends one request per file with the bearer key and the default model.
- * @hime5 oxlint-plugin-decision.test.example.one-request-per-file
- */
+/** @hime5 oxlint-plugin-decision.test.example.one-request-per-file Checks that the example sends one request per file with the bearer key and the default model. */
 const oneRequestPerFile = Effect.gen(function* test() {
   yield* firstRun;
   const requests = yield* loggedRequests;
@@ -133,9 +98,6 @@ const oneRequestPerFile = Effect.gen(function* test() {
   );
 });
 
-/**
- * Overwrites every cached answer of a package with an empty object, so the next run must ask again.
- */
 const corruptCache = (
   root: string,
 ): Effect.Effect<void, TestError, FileSystem.FileSystem | Path.Path> =>
@@ -153,11 +115,7 @@ const corruptCache = (
     );
   });
 
-/**
- * Checks that a second run is answered from the cache and that malformed cache entries are asked
- * again with the same result.
- * @hime5 oxlint-plugin-decision.test.example.caches-answers
- */
+/** @hime5 oxlint-plugin-decision.test.example.caches-answers Checks that a second run is answered from the cache and that malformed cache entries are asked again with the same result. */
 const cachesAnswers = Effect.gen(function* test() {
   const { root, env, run } = yield* firstRun;
   const cached = yield* lintExample(env, "unix");
@@ -169,17 +127,13 @@ const cachesAnswers = Effect.gen(function* test() {
   deepStrictEqual(decisionLines(reasked), decisionLines(run));
 });
 
-/** Finds the underline length of the first diagnostic span on a given line, if one is there. */
 const lengthOnLine = (
   spans: readonly { readonly line: number; readonly length: number }[],
   line: number,
 ): Option.Option<number> =>
   Arr.findFirst(spans, (span) => span.line === line).pipe(Option.map(({ length }) => length));
 
-/**
- * Checks that a function is underlined across its signature and a call across its whole expression.
- * @hime5 oxlint-plugin-decision.test.example.underlines
- */
+/** @hime5 oxlint-plugin-decision.test.example.underlines Checks that a function is underlined across its signature and a call across its whole expression. */
 const underlines = Effect.gen(function* test() {
   const { env } = yield* firstRun;
   const run = yield* lintExample(env, "json");
@@ -194,20 +148,14 @@ const underlines = Effect.gen(function* test() {
   );
 });
 
-/**
- * Checks that the example run fails under CI when the decision API key is missing.
- * @hime5 oxlint-plugin-decision.test.example.fails-in-ci
- */
+/** @hime5 oxlint-plugin-decision.test.example.fails-in-ci Checks that the example run fails under CI when the decision API key is missing. */
 const failsInCi = Effect.gen(function* test() {
   const run = yield* lintExample({ CI: "1" }, "default");
   strictEqual(run.status === PASSED, false);
   assertInclude(outputOf(run), "TYPESAFE_API_KEY is not set");
 });
 
-/**
- * Checks that outside CI a missing key prints a warning, skips the models and passes.
- * @hime5 oxlint-plugin-decision.test.example.skips-outside-ci
- */
+/** @hime5 oxlint-plugin-decision.test.example.skips-outside-ci Checks that outside CI a missing key prints a warning, skips the models and passes. */
 const skipsOutsideCi = Effect.gen(function* test() {
   const run = yield* lintExample({}, "unix");
   strictEqual(run.status, PASSED, outputOf(run));

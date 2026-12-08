@@ -14,24 +14,13 @@ import {
 } from "./fixtures.test.support.ts";
 import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
 
-/**
- * File with a single personal-data log call, giving one match to ask about.
- * @hime5 oxlint-plugin-decision.test.failure.source
- */
+/** @hime5 oxlint-plugin-decision.test.failure.source File with a single personal-data log call, giving one match to ask about. */
 const SOURCE = "console.log(user.email, user.phone);\n";
 
-/**
- * Error text the mock provider returns for a rejected key, expected in warnings and explain
- * records.
- * @hime5 oxlint-plugin-decision.test.failure.reason
- */
+/** @hime5 oxlint-plugin-decision.test.failure.reason Error text the mock provider returns for a rejected key, expected in warnings and explain records. */
 const REASON = "http 401: bad key";
 
-/**
- * Checks that a rejected request prints its reason as a warning and lets the run pass without
- * diagnostics.
- * @hime5 oxlint-plugin-decision.test.failure.warns-and-passes
- */
+/** @hime5 oxlint-plugin-decision.test.failure.warns-and-passes Checks that a rejected request prints its reason as a warning and lets the run pass without diagnostics. */
 const warnsAndPasses = Effect.gen(function* test() {
   const env = yield* mockEnv("unauthorized");
   const run = yield* lintProject({
@@ -44,10 +33,7 @@ const warnsAndPasses = Effect.gen(function* test() {
   assertInclude(run.stderr, REASON);
 });
 
-/**
- * Checks that a rejected request fails the run under CI when the ci option is fail.
- * @hime5 oxlint-plugin-decision.test.failure.fails-in-ci
- */
+/** @hime5 oxlint-plugin-decision.test.failure.fails-in-ci Checks that a rejected request fails the run under CI when the ci option is fail. */
 const failsInCi = Effect.gen(function* test() {
   const env = yield* mockEnv("unauthorized");
   const run = yield* lintProject({
@@ -59,10 +45,7 @@ const failsInCi = Effect.gen(function* test() {
   strictEqual(Str.includes(REASON)(run.stderr), false, run.stderr);
 });
 
-/**
- * Checks that a spent provider budget only warns under CI instead of failing the run.
- * @hime5 oxlint-plugin-decision.test.failure.warns-in-ci-when-out-of-budget
- */
+/** @hime5 oxlint-plugin-decision.test.failure.warns-in-ci-when-out-of-budget Checks that a spent provider budget only warns under CI instead of failing the run. */
 const warnsInCiWhenOutOfBudget = Effect.gen(function* test() {
   const env = yield* mockEnv("out-of-budget");
   const run = yield* lintProject({
@@ -75,10 +58,7 @@ const warnsInCiWhenOutOfBudget = Effect.gen(function* test() {
   assertInclude(run.stderr, "weekly budget");
 });
 
-/**
- * Checks that a JSON explain record carries the error reason and marks the match as not reported.
- * @hime5 oxlint-plugin-decision.test.failure.explains-the-failure
- */
+/** @hime5 oxlint-plugin-decision.test.failure.explains-the-failure Checks that a JSON explain record carries the error reason and marks the match as not reported. */
 const explainsTheFailure = Effect.gen(function* test() {
   const env = yield* mockEnv("unauthorized");
   const run = yield* lintProject({

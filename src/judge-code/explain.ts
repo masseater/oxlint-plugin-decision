@@ -29,60 +29,31 @@ import type {
 import { asText } from "./explain-text.ts";
 import type { Explanation } from "./explain-text.ts";
 
-/** Output formats an explanation can be printed in. */
 type ExplainFormat = Extract<ExplainSetting, string>;
 
-/** Whether explanations are printed, and in which format. */
 type ExplainMode = "off" | ExplainFormat;
 
-/**
- * Environment variable that overrides the configured explanation output for one run.
- * @hime5 oxlint-plugin-decision.explain.env-var
- */
+/** @hime5 oxlint-plugin-decision.explain.env-var Environment variable that overrides the configured explanation output for one run. */
 const EXPLAIN_ENV = "OXLINT_DECISION_EXPLAIN";
 
-/**
- * Values of the environment override that turn explanations off.
- * @hime5 oxlint-plugin-decision.explain.off-values
- */
+/** @hime5 oxlint-plugin-decision.explain.off-values Values of the environment override that turn explanations off. */
 const OFF_VALUES: ReadonlySet<string> = new Set(["0", "false", "off", "no"]);
 
-/**
- * How many characters of the sent code an explanation shows as a preview.
- * @hime5 oxlint-plugin-decision.explain.state-head-chars
- */
+/** @hime5 oxlint-plugin-decision.explain.state-head-chars How many characters of the sent code an explanation shows as a preview. */
 const STATE_HEAD_CHARS = 60;
 
-/**
- * Separator between a snippet reference and an option in a question id, used to find the questions
- * about one match.
- * @hime5 oxlint-plugin-decision.explain.option-separator
- */
+/** @hime5 oxlint-plugin-decision.explain.option-separator Separator between a snippet reference and an option in a question id, used to find the questions about one match. */
 const OPTION_SEPARATOR = "__";
 
-/**
- * Count of leading parts or characters to take, used for the snippet part of a question id and the
- * path separator.
- * @hime5 oxlint-plugin-decision.explain.first
- */
+/** @hime5 oxlint-plugin-decision.explain.first Count of leading parts or characters to take, used for the snippet part of a question id and the path separator. */
 const FIRST = 1;
 
-/**
- * Offset at which the preview of the sent code begins.
- * @hime5 oxlint-plugin-decision.explain.start
- */
+/** @hime5 oxlint-plugin-decision.explain.start Offset at which the preview of the sent code begins. */
 const START = 0;
 
-/**
- * Offset that turns oxlint's zero-based columns into the one-based columns editors show.
- * @hime5 oxlint-plugin-decision.explain.column-base
- */
+/** @hime5 oxlint-plugin-decision.explain.column-base Offset that turns oxlint's zero-based columns into the one-based columns editors show. */
 const COLUMN_BASE = 1;
 
-/**
- * What happened to one match: the model that served it, its answers, whether it came from cache,
- * the verdict and whether it was reported.
- */
 export interface Outcome {
   readonly served: string;
   readonly answers: Answers;
@@ -91,25 +62,16 @@ export interface Outcome {
   readonly reported: boolean;
 }
 
-/**
- * Receives the result of every match, or the failure of a batch, so it can be printed for
- * debugging.
- */
 export interface Explainer {
   readonly outcome: (match: RuleMatch, at: Placed, outcome: Outcome) => void;
   readonly failure: (matches: readonly RuleMatch[], reason: string) => void;
 }
 
-/** A match's snippet reference in the request and its location in the file. */
 export interface Placed {
   readonly ref: string;
   readonly loc: Location;
 }
 
-/**
- * Everything known about one model request needed to explain its matches: setting, file, model,
- * request and duration.
- */
 export interface ExplainPass {
   readonly setting: ExplainSetting;
   readonly cwd: string;
@@ -119,13 +81,9 @@ export interface ExplainPass {
   readonly durationMs: number;
 }
 
-/**
- * Matches a leading path separator, to cut the working directory off a file path.
- * @hime5 oxlint-plugin-decision.explain.path-separator
- */
+/** @hime5 oxlint-plugin-decision.explain.path-separator Matches a leading path separator, to cut the working directory off a file path. */
 const SEPARATOR = /^[/\\]/u;
 
-/** Shows a file path relative to the working directory when it lies inside it. */
 const relativeTo = (root: string, filename: string): string =>
   Bool.match(
     Str.isNonEmpty(root) &&
@@ -137,7 +95,6 @@ const relativeTo = (root: string, filename: string): string =>
     },
   );
 
-/** Reads the explanation mode from the plugin setting. */
 const fromSetting = (setting: ExplainSetting): ExplainMode =>
   Match.value(setting).pipe(
     Match.when("json", (): ExplainMode => "json"),
@@ -146,10 +103,6 @@ const fromSetting = (setting: ExplainSetting): ExplainMode =>
     Match.orElse((): ExplainMode => "off"),
   );
 
-/**
- * Reads the explanation mode from the environment override, treating any value not meaning off or
- * json as text.
- */
 const fromEnv = (value: string): ExplainMode =>
   Match.value(Str.toLowerCase(value)).pipe(
     Match.when("json", (): ExplainMode => "json"),
@@ -160,14 +113,9 @@ const fromEnv = (value: string): ExplainMode =>
     Match.orElse((): ExplainMode => "text"),
   );
 
-/** Picks the explanation mode, letting the environment override the setting. */
 const explainModeOf = (setting: ExplainSetting): ExplainMode =>
   Option.match(envOf(EXPLAIN_ENV), { onNone: () => fromSetting(setting), onSome: fromEnv });
 
-/**
- * Probabilities a model gave for the options of an answer, treating a yes/no score as the chance of
- * yes.
- */
 const probabilitiesIn = (answer: Answer): Option.Option<Readonly<Record<string, number>>> => {
   if (answer.type === "noul") {
     return Option.some({ yes: answer.noul });
@@ -175,18 +123,15 @@ const probabilitiesIn = (answer: Answer): Option.Option<Readonly<Record<string, 
   return Option.fromUndefinedOr(answer.probabilities);
 };
 
-/** Probabilities of an answer, or none when the question went unanswered. */
 const probabilitiesOf = (answer: Answer | undefined): Readonly<Record<string, number>> =>
   Option.fromUndefinedOr(answer).pipe(
     Option.flatMap(probabilitiesIn),
     Option.getOrElse(() => ({})),
   );
 
-/** Tells whether a question id belongs to a given snippet reference. */
 const asksAbout = (ref: string, id: string): boolean =>
   pipe(Str.split(id, OPTION_SEPARATOR), Arr.take(FIRST), Arr.contains(ref));
 
-/** Questions in one sent request that concern a given snippet. */
 const askedAbout =
   (ref: string) =>
   (wire: WireRequest): readonly (readonly [string, Question])[] =>
@@ -195,13 +140,11 @@ const askedAbout =
       Arr.filter(([id]) => asksAbout(ref, id)),
     );
 
-/** Questions across all sent requests that concern a given snippet. */
 const sentFor = (
   sent: readonly WireRequest[],
   ref: string,
 ): readonly (readonly [string, Question])[] => pipe(sent, Arr.flatMap(askedAbout(ref)));
 
-/** Code the model was shown for a snippet, falling back to the snippet itself. */
 const stateTextOf = (sent: readonly WireRequest[], ref: string, snippet: string): string =>
   Arr.findFirst(sent, (wire) => Arr.isReadonlyArrayNonEmpty(askedAbout(ref)(wire))).pipe(
     Option.map(({ state }) => state),
@@ -209,25 +152,21 @@ const stateTextOf = (sent: readonly WireRequest[], ref: string, snippet: string)
     Option.getOrElse(() => snippet),
   );
 
-/** Length and whitespace-collapsed preview of the code shown to the model. */
 const summaryOf = (text: string): Explanation["state"] => ({
   chars: text.length,
   head: Str.slice(START, STATE_HEAD_CHARS)(Str.trim(Str.replaceAll(/\s+/gu, " ")(text))),
 });
 
-/** Explanation fields shared by successful and failed matches. */
 type Base = Pick<
   Explanation,
   "file" | "line" | "column" | "rule" | "model" | "cutoff" | "durationMs" | "state" | "questions"
 >;
 
-/** An explanation pass together with the requests it actually sent. */
 interface Sent {
   readonly pass: ExplainPass;
   readonly sent: readonly WireRequest[];
 }
 
-/** Builds the shared explanation fields of a match, filled in once its answers are known. */
 const baseOf = (
   { pass, sent }: Sent,
   match: RuleMatch,
@@ -254,7 +193,6 @@ const baseOf = (
   });
 };
 
-/** Writes an explanation to stderr as JSON or readable text. */
 const printerFor =
   (mode: ExplainFormat) =>
   (explanation: Explanation): void => {
@@ -265,7 +203,6 @@ const printerFor =
     Effect.runFork(Console.error(line));
   };
 
-/** Explainer that prints every outcome and failure of a pass in the chosen format. */
 const explaining = (pass: ExplainPass, mode: ExplainFormat): Explainer => {
   const sent = snippetRequestsFor(pass.request);
   const print = printerFor(mode);
@@ -291,13 +228,9 @@ const explaining = (pass: ExplainPass, mode: ExplainFormat): Explainer => {
   };
 };
 
-/**
- * Explainer that ignores everything, used when explanations are off.
- * @hime5 oxlint-plugin-decision.explain.silent
- */
+/** @hime5 oxlint-plugin-decision.explain.silent Explainer that ignores everything, used when explanations are off. */
 const SILENT: Explainer = { outcome: Fn.constVoid, failure: Fn.constVoid };
 
-/** Chooses the explainer for a pass from the setting and the environment override. */
 export const explainerFor = (pass: ExplainPass): Explainer =>
   Match.value(explainModeOf(pass.setting)).pipe(
     Match.when("off", () => SILENT),

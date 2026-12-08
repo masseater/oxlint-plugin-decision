@@ -5,52 +5,34 @@ import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { AnswerSchema, OUT_OF_BUDGET } from "#/decision/index.ts";
 import type { DecisionResponse, WireRequest } from "#/decision/index.ts";
 
-/**
- * Lowest HTTP status that no longer counts as success.
- * @hime5 oxlint-plugin-decision.system-one.first-redirect
- */
+/** @hime5 oxlint-plugin-decision.system-one.first-redirect Lowest HTTP status that no longer counts as success. */
 const FIRST_REDIRECT = 300;
 
-/**
- * Failures worth retrying: timeouts, rate limits and server errors.
- * @hime5 oxlint-plugin-decision.system-one.transient
- */
+/** @hime5 oxlint-plugin-decision.system-one.transient Failures worth retrying: timeouts, rate limits and server errors. */
 const TRANSIENT = /^http (?:408|429|5\d\d):/u;
 
-/**
- * Delay before the first retry of a transient failure.
- * @hime5 oxlint-plugin-decision.system-one.retry-initial-ms
- */
+/** @hime5 oxlint-plugin-decision.system-one.retry-initial-ms Delay before the first retry of a transient failure. */
 const RETRY_INITIAL_MS = 10;
 
-/**
- * Factor each retry delay grows by.
- * @hime5 oxlint-plugin-decision.system-one.retry-exponent
- */
+/** @hime5 oxlint-plugin-decision.system-one.retry-exponent Factor each retry delay grows by. */
 const RETRY_EXPONENT = 2;
 
-/** Answer body of the model server: the model that decided and its answers keyed by question. */
 const Decisions = Schema.Struct({
   model: Schema.String,
   answers: Schema.Record(Schema.String, AnswerSchema),
 });
 
-/** Wrapper the Cloudflare API puts around the answers under result. */
 const Envelope = Schema.Struct({ result: Decisions });
 
-/** One error message in a failed response. */
 const ErrorMessage = Schema.Struct({ message: Schema.String });
 
-/** Shapes of a failed response body, either a list of errors or a single detail. */
 const ErrorBody = Schema.Union([
   Schema.Struct({ errors: Schema.NonEmptyArray(ErrorMessage) }),
   Schema.Struct({ detail: ErrorMessage }),
 ]);
 
-/** Reads a failed response body, if it has a known shape. */
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
 
-/** Turns a failed response body into readable text, joining several errors. */
 const messageOfBody = (body: unknown): string =>
   Option.match(decodeErrorBody(body), {
     onNone: () => "request failed",
@@ -66,7 +48,6 @@ const messageOfBody = (body: unknown): string =>
     },
   });
 
-/** Fails with the HTTP status and the server's message of a response that did not succeed. */
 const failureOf = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<never, string> =>
   response.json.pipe(
     Effect.option,
@@ -77,11 +58,7 @@ const failureOf = (response: HttpClientResponse.HttpClientResponse): Effect.Effe
     ),
   );
 
-/**
- * Where and how to send decision questions: endpoint, model, token, extra headers and whether
- * answers come wrapped.
- * @internal
- */
+/** @internal */
 export interface SystemOneCall {
   readonly url: string;
   readonly model: string;
@@ -90,17 +67,13 @@ export interface SystemOneCall {
   readonly envelope: boolean;
 }
 
-/** Reads answers wrapped in a Cloudflare API envelope. */
 const decodeEnvelope = HttpClientResponse.schemaBodyJson(Envelope);
 
-/** Reads answers returned without an envelope. */
 const decodeDecisions = HttpClientResponse.schemaBodyJson(Decisions);
 
-/** Describes a response whose body did not match the expected answers. */
 const invalid = ({ message }: Readonly<{ message: string }>): string =>
   `invalid response: ${message}`;
 
-/** Reads the answers from a response, unwrapping the envelope when the endpoint uses one. */
 const decisionsOf = (
   response: HttpClientResponse.HttpClientResponse,
   envelope: boolean,
@@ -113,14 +86,9 @@ const decisionsOf = (
   return decodeDecisions(response).pipe(Effect.mapError(invalid));
 };
 
-/** Tells whether a failure should be retried, leaving out running out of budget. */
 const isTransient = (error: string): boolean => TRANSIENT.test(error) && !OUT_OF_BUDGET.test(error);
 
-/**
- * Posts the decision questions to a model server, retrying transient failures, and returns the
- * model's answers.
- * @internal
- */
+/** @internal */
 export const sendSystemOne = Effect.fn("sendSystemOne")(function* sendSystemOne(
   call: SystemOneCall,
   wire: WireRequest,

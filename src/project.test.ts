@@ -22,37 +22,20 @@ import type { LoggedRequest } from "./mock-typesafe.test.support.ts";
 import { decisionLines, mockEnv } from "./oxlint.test.support.ts";
 import type { Services, TestError } from "./oxlint.test.support.ts";
 
-/**
- * Lines of surrounding source asked for before and after a match by a lines context.
- * @hime5 oxlint-plugin-decision.test.project.one
- */
+/** @hime5 oxlint-plugin-decision.test.project.one Lines of surrounding source asked for before and after a match by a lines context. */
 const ONE = 1;
 
-/**
- * Number of personal-data log calls in one file, all of which must be sent in a single request.
- * @hime5 oxlint-plugin-decision.test.project.rows
- */
+/** @hime5 oxlint-plugin-decision.test.project.rows Number of personal-data log calls in one file, all of which must be sent in a single request. */
 const ROWS = 30;
 
-/**
- * File with a single personal-data log call, giving one match per rule and model.
- * @hime5 oxlint-plugin-decision.test.project.log-line
- */
+/** @hime5 oxlint-plugin-decision.test.project.log-line File with a single personal-data log call, giving one match per rule and model. */
 const LOG_LINE = "console.log(user.email, user.phone);\n";
 
-/**
- * Source with a log call inside a function between other lines, from which each context scope takes
- * its slice.
- * @hime5 oxlint-plugin-decision.test.project.around
- */
+/** @hime5 oxlint-plugin-decision.test.project.around Source with a log call inside a function between other lines, from which each context scope takes its slice. */
 const AROUND =
   "const before = 1;\nfunction handler() {\n  console.log(user.email, user.phone);\n}\n";
 
-/**
- * Checks that a JavaScript and a TypeScript file with the same text are both asked, since only one
- * parse has the generic call.
- * @hime5 oxlint-plugin-decision.test.project.asked-twins
- */
+/** @hime5 oxlint-plugin-decision.test.project.asked-twins Checks that a JavaScript and a TypeScript file with the same text are both asked, since only one parse has the generic call. */
 const askedTwins = Effect.gen(function* test() {
   const text = "first();\nf<T>(x);\nlast();\n";
   const env = yield* mockEnv("test-key");
@@ -71,11 +54,7 @@ const askedTwins = Effect.gen(function* test() {
   assertInclude(sent, "f<T>(x)");
 });
 
-/**
- * Checks that every match in a large file goes into one request and each is reported, without a
- * cap.
- * @hime5 oxlint-plugin-decision.test.project.uncapped
- */
+/** @hime5 oxlint-plugin-decision.test.project.uncapped Checks that every match in a large file goes into one request and each is reported, without a cap. */
 const uncapped = Effect.gen(function* test() {
   const rows = pipe(
     Arr.replicate('console.log("row", user.email, user.phone);', ROWS),
@@ -99,10 +78,6 @@ const uncapped = Effect.gen(function* test() {
   strictEqual(run.status, FAILED);
 });
 
-/**
- * Lists the model of each logged request in sorted order, for comparing without depending on
- * request order.
- */
 const sortedModels = (requests: readonly LoggedRequest[]): readonly string[] =>
   pipe(
     requests,
@@ -110,10 +85,7 @@ const sortedModels = (requests: readonly LoggedRequest[]): readonly string[] =>
     (sorted) => Arr.sort(sorted, Order.String),
   );
 
-/**
- * Checks that each listed model gets its own request and reports its yes as its own diagnostic.
- * @hime5 oxlint-plugin-decision.test.project.per-model
- */
+/** @hime5 oxlint-plugin-decision.test.project.per-model Checks that each listed model gets its own request and reports its yes as its own diagnostic. */
 const perModel = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
@@ -132,10 +104,7 @@ const perModel = Effect.gen(function* test() {
   );
 });
 
-/**
- * Checks that a model set on a rule replaces the plugin's default model.
- * @hime5 oxlint-plugin-decision.test.project.rule-model
- */
+/** @hime5 oxlint-plugin-decision.test.project.rule-model Checks that a model set on a rule replaces the plugin's default model. */
 const ruleModel = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   yield* lintProject({
@@ -147,10 +116,6 @@ const ruleModel = Effect.gen(function* test() {
   deepStrictEqual(sortedModels(requests), ["jev-1.2"]);
 });
 
-/**
- * Lints a source with a given context scope on the call rule and returns the context text sent for
- * the first snippet.
- */
 const contextFor = (
   context: RuleContext,
   source = AROUND,
@@ -171,11 +136,7 @@ const contextFor = (
     }),
   );
 
-/**
- * Checks the source each context scope sends: none for node, numbered lines, the enclosing function
- * or the whole file, with carriage returns handled.
- * @hime5 oxlint-plugin-decision.test.project.contexts
- */
+/** @hime5 oxlint-plugin-decision.test.project.contexts Checks the source each context scope sends: none for node, numbered lines, the enclosing function or the whole file, with carriage returns handled. */
 const contexts = Effect.gen(function* test() {
   const context = yield* contextFor({ scope: "node" });
   deepStrictEqual(context, Option.none());

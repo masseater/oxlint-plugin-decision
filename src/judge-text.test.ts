@@ -11,40 +11,25 @@ import type { MockCloudflare } from "./mock-cloudflare.test.support.ts";
 import { inheritedEnv, removeCache, writeProject } from "./oxlint.test.support.ts";
 import type { Services, TestError } from "./oxlint.test.support.ts";
 
-/**
- * Time limit for each case, which starts a child process and a mock Cloudflare server.
- * @hime5 oxlint-plugin-decision.test.judge-text.timeout
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text.timeout Time limit for each case, which starts a child process and a mock Cloudflare server. */
 const TIMEOUT = 60_000;
 
-/**
- * Number of model runs expected when the cache answers a repeated question.
- * @hime5 oxlint-plugin-decision.test.judge-text.one-ask
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text.one-ask Number of model runs expected when the cache answers a repeated question. */
 const ONE_ASK = 1;
 
-/**
- * Line on which the judged one-line text is reported as a violation.
- * @hime5 oxlint-plugin-decision.test.judge-text.first-line
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text.first-line Line on which the judged one-line text is reported as a violation. */
 const FIRST_LINE = 1;
 
-/** Shape of a judged result that reports a rule violation at a line. */
 const Violation = Schema.Struct({ status: Schema.Literal("violation"), line: Schema.Int });
 
-/** Shape of a judged result where the text follows the rule. */
 const Passed = Schema.Struct({ status: Schema.Literal("pass") });
 
-/** Shape of a judged result that could not be decided, with the reason. */
 const Unknown = Schema.Struct({ status: Schema.Literal("unknown"), reason: Schema.String });
 
-/** Any result the judging child process can print. */
 const Judged = Schema.Union([Violation, Passed, Unknown]);
 
-/** Reads the JSON the judging child process prints into a judged result. */
 const decodeJudged = Schema.decodeUnknownEffect(Schema.fromJsonString(Judged));
 
-/** Judges text in a child process run in a directory with only the given environment. */
 const judgeIn = (
   cwd: string,
   call: { readonly text: string; readonly env: Readonly<Record<string, string>> },
@@ -65,7 +50,6 @@ const judgeIn = (
     }),
   );
 
-/** Judges text against a mock Cloudflare model that answers with the given token. */
 const judge = (
   text: string,
   token: string,
@@ -79,7 +63,6 @@ const judge = (
     }),
   );
 
-/** Runs a case with a mock Cloudflare server it can query and that stops afterwards. */
 const withCloudflare = <Value>(
   effect: Effect.Effect<Value, TestError, Services | MockCloudflare>,
 ): Effect.Effect<Value, TestError, Services> =>
@@ -89,11 +72,7 @@ const withCloudflare = <Value>(
     Effect.scoped,
   );
 
-/**
- * Checks that a yes answer becomes a violation on the first line and that the model is asked for
- * the answer and its location.
- * @hime5 oxlint-plugin-decision.test.judge-text.reports-yes-as-violation
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text.reports-yes-as-violation Checks that a yes answer becomes a violation on the first line and that the model is asked for the answer and its location. */
 const reportsAYesAsAViolation = Effect.gen(function* test() {
   const judged = yield* judge("Done: moved the parser on 2026-11-29.\n", "yes");
   deepStrictEqual(judged, { status: "violation", line: FIRST_LINE });
@@ -107,29 +86,20 @@ const reportsAYesAsAViolation = Effect.gen(function* test() {
   );
 });
 
-/**
- * Checks that a no answer passes and costs a single model run.
- * @hime5 oxlint-plugin-decision.test.judge-text.passes-no
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text.passes-no Checks that a no answer passes and costs a single model run. */
 const passesANo = Effect.gen(function* test() {
   const judged = yield* judge("Keep the parser in one file for every format.\n", "no");
   deepStrictEqual(judged, { status: "pass" });
   deepStrictEqual((yield* loggedRuns).length, ONE_ASK);
 });
 
-/**
- * Checks that a refused model call yields an undecided result instead of failing lint.
- * @hime5 oxlint-plugin-decision.test.judge-text.fails-soft-when-denied
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text.fails-soft-when-denied Checks that a refused model call yields an undecided result instead of failing lint. */
 const failsSoftWhenDenied = Effect.gen(function* test() {
   const judged = yield* judge("Another note about finished work.\n", "denied");
   deepStrictEqual(judged.status, "unknown");
 });
 
-/**
- * Checks that judging the same text twice in a project reuses the cached answer.
- * @hime5 oxlint-plugin-decision.test.judge-text.asks-once-for-same-text
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text.asks-once-for-same-text Checks that judging the same text twice in a project reuses the cached answer. */
 const asksOnceForTheSameText = Effect.scoped(
   Effect.gen(function* test() {
     const dir = yield* writeProject({});
@@ -141,10 +111,7 @@ const asksOnceForTheSameText = Effect.scoped(
   }),
 );
 
-/**
- * Checks that judging without Cloudflare credentials reports which variables are missing.
- * @hime5 oxlint-plugin-decision.test.judge-text.missing-env
- */
+/** @hime5 oxlint-plugin-decision.test.judge-text.missing-env Checks that judging without Cloudflare credentials reports which variables are missing. */
 const missingEnv = Effect.scoped(
   Effect.gen(function* test() {
     const dir = yield* writeProject({});
