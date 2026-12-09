@@ -10,7 +10,10 @@ const tracing = OtlpTracer.layerFromConfig({
   resource: { serviceName: "oxlint-plugin-decision" },
 }).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(FetchHttpClient.layer));
 
-/** @hime5 oxlint-plugin-decision.services.worker-services @internal */
+/**
+ * @hime5 oxlint-plugin-decision.services.worker-services
+ * @internal
+ */
 export const workerServices: [
   typeof fileSystem,
   typeof path,

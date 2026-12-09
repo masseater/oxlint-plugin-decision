@@ -132,7 +132,6 @@ export const locationQuestion: {
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.location.choice-criteria */
 export type ChoiceCriteria = ChoiceQuestion["criteria"];
 
 export const validChoice: {

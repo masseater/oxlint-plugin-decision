@@ -13,7 +13,10 @@ const SYSTEM_ONE_PATH = "/v1/systemone";
 /** @hime5 oxlint-plugin-decision.typesafe.trailing-slashes */
 const TRAILING_SLASHES = /\/+$/u;
 
-/** @hime5 oxlint-plugin-decision.typesafe.endpoint @internal */
+/**
+ * @hime5 oxlint-plugin-decision.typesafe.endpoint
+ * @internal
+ */
 export const typesafeEndpoint: Config.Config<string> = Config.String("TYPESAFE_BASE_URL").pipe(
   Config.withDefault(DEFAULT_BASE_URL),
   Config.map((url) => Str.replace(TRAILING_SLASHES, "")(Str.trim(url))),

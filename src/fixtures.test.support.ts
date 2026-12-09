@@ -11,20 +11,35 @@ import type { OxlintRun, Services, TestError } from "./oxlint.test.support.ts";
 /** @hime5 oxlint-plugin-decision.test.fixtures.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 oxlint-plugin-decision.test.fixtures.env @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.fixtures.env
+ * @internal
+ */
 export type Env = Readonly<Record<string, string>>;
 
 /** @internal */
 export type MockTest<Value = void> = Effect.Effect<Value, TestError, Services | MockTypesafe>;
 
-/** @hime5 oxlint-plugin-decision.test.fixtures.timeout @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.fixtures.timeout
+ * @internal
+ */
 export const TIMEOUT = 120_000;
-/** @hime5 oxlint-plugin-decision.test.fixtures.passed @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.fixtures.passed
+ * @internal
+ */
 export const PASSED = 0;
-/** @hime5 oxlint-plugin-decision.test.fixtures.failed @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.fixtures.failed
+ * @internal
+ */
 export const FAILED = 1;
 
-/** @hime5 oxlint-plugin-decision.test.fixtures.call-rule @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.fixtures.call-rule
+ * @internal
+ */
 export const callRule: DecisionRule = {
   id: "any-call",
   target: "call",
@@ -49,7 +64,10 @@ export const lintExample: {
     }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.fixtures.project-run @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.fixtures.project-run
+ * @internal
+ */
 export interface ProjectRun {
   readonly files: Env;
   readonly options: DecisionPluginSetup;

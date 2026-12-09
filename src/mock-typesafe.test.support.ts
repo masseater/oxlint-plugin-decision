@@ -16,7 +16,10 @@ const TOO_MANY_REQUESTS = 429;
 /** @hime5 oxlint-plugin-decision.test.mock-typesafe.forbidden-status */
 const FORBIDDEN = 403;
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.logged-request @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.mock-typesafe.logged-request
+ * @internal
+ */
 export interface LoggedRequest {
   readonly authorization: string;
   readonly body: Body;
@@ -124,13 +127,19 @@ const routes = Layer.unwrap(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.layer @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.mock-typesafe.layer
+ * @internal
+ */
 export const MockTypesafeLayer = routes.pipe(
   Layer.provideMerge(MockLive),
   Layer.provideMerge(layerTest),
 );
 
-/** @hime5 oxlint-plugin-decision.test.mock-typesafe.logged-requests @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.mock-typesafe.logged-requests
+ * @internal
+ */
 export const loggedRequests: Effect.Effect<readonly LoggedRequest[], never, MockTypesafe> =
   Effect.gen(function* logged() {
     const { log } = yield* MockTypesafe;

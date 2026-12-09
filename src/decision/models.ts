@@ -20,6 +20,7 @@ const DECISION_MODEL =
 
 const isDecisionModel = (model: string): model is DecisionModel => DECISION_MODEL.test(model);
 
+/** @hime5 oxlint-plugin-decision.models.decision-model-schema */
 export const DecisionModelSchema = Schema.String.pipe(
   Schema.refine(isDecisionModel, {
     message:

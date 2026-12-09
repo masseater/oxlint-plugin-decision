@@ -39,8 +39,10 @@ const LEAKS = {
 /** @hime5 oxlint-plugin-decision.test.explain.no-time */
 const NO_TIME = 0;
 
+/** @hime5 oxlint-plugin-decision.test.explain.probabilities-schema */
 const Probabilities = Schema.Record(Schema.String, Schema.Finite);
 
+/** @hime5 oxlint-plugin-decision.test.explain.explained-line-schema */
 const ExplainedLine = Schema.Struct({
   file: Schema.String,
   line: Schema.Finite,

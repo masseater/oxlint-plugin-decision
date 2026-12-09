@@ -48,7 +48,7 @@ const ONE_RULE = 1;
 
 /** @hime5 oxlint-plugin-decision.options.defaults */
 const DEFAULTS = {
-  ci: "off",
+  ci: CiBehaviorSchema.enums.off,
   timeoutMs: 10_000,
   maxSnippetChars: 4000,
   model: "cloudflare/@cf/cloudflare/clef-flash",
@@ -60,6 +60,7 @@ const isSelector = (input: unknown): input is DecisionRule["select"] => Predicat
 /** @hime5 oxlint-plugin-decision.options.rule-id-pattern */
 const RULE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
+/** @hime5 oxlint-plugin-decision.options.model-spec-schema */
 export const ModelSpecSchema = Schema.Union([
   DecisionModelSchema,
   Schema.NonEmptyArray(DecisionModelSchema),
@@ -68,12 +69,15 @@ export const ModelSpecSchema = Schema.Union([
 /** @hime5 oxlint-plugin-decision.options.one */
 const ONE = 1;
 
+/** @hime5 oxlint-plugin-decision.options.positive-int */
 const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(ONE));
 
+/** @hime5 oxlint-plugin-decision.options.rule-id */
 const RuleId = Schema.NonEmptyString.check(
   Schema.isPattern(RULE_ID, { message: "id must be lowercase words joined by hyphens" }),
 );
 
+/** @hime5 oxlint-plugin-decision.options.options-schema */
 const OptionsSchema = Schema.Struct({
   ci: Schema.optionalKey(CiBehaviorSchema),
   timeoutMs: Schema.optionalKey(PositiveInt),
@@ -82,6 +86,7 @@ const OptionsSchema = Schema.Struct({
   explain: Schema.optionalKey(ExplainSettingSchema),
 });
 
+/** @hime5 oxlint-plugin-decision.options.rule-schema */
 const RuleSchema = Schema.Struct({
   id: RuleId,
   target: TargetSchema,
@@ -189,7 +194,7 @@ export const checked: {
 
 const checkRule = (rule: DecisionRule): DecisionRule => {
   checked(decodeRule, rule, `rule "${rule.id}"`);
-  if (Predicate.isNotUndefined(rule.location) && rule.target !== "file") {
+  if (Predicate.isNotUndefined(rule.location) && rule.target !== TargetSchema.enums.file) {
     throw optionsError("location is supported only for file rules");
   }
   answerOf(rule);

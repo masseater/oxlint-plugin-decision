@@ -17,15 +17,19 @@ const RETRY_INITIAL_MS = 10;
 /** @hime5 oxlint-plugin-decision.system-one.retry-exponent */
 const RETRY_EXPONENT = 2;
 
+/** @hime5 oxlint-plugin-decision.system-one.decisions-schema */
 const Decisions = Schema.Struct({
   model: Schema.String,
   answers: Schema.Record(Schema.String, AnswerSchema),
 });
 
+/** @hime5 oxlint-plugin-decision.system-one.envelope-schema */
 const Envelope = Schema.Struct({ result: Decisions });
 
+/** @hime5 oxlint-plugin-decision.system-one.error-message-schema */
 const ErrorMessage = Schema.Struct({ message: Schema.String });
 
+/** @hime5 oxlint-plugin-decision.system-one.error-body-schema */
 const ErrorBody = Schema.Union([
   Schema.Struct({ errors: Schema.NonEmptyArray(ErrorMessage) }),
   Schema.Struct({ detail: ErrorMessage }),
@@ -58,7 +62,10 @@ const failureOf = (response: HttpClientResponse.HttpClientResponse): Effect.Effe
     ),
   );
 
-/** @hime5 oxlint-plugin-decision.system-one.system-one-call @internal */
+/**
+ * @hime5 oxlint-plugin-decision.system-one.system-one-call
+ * @internal
+ */
 export interface SystemOneCall {
   readonly url: string;
   readonly model: string;

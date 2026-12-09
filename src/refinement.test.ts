@@ -193,6 +193,7 @@ const retriesMalformed = ({ token, text, line, requests }: MissingOnce): MockTes
     }),
   );
 
+/** @hime5 oxlint-plugin-decision.test.refinement.cached-answer-schema */
 const CachedAnswer = Schema.fromJsonString(
   Schema.Struct({ model: Schema.String, answer: Schema.Struct({ type: Schema.String }) }),
 );

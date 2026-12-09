@@ -28,24 +28,36 @@ import { MockTypesafe } from "./mock-typesafe.test.support.ts";
 /** @hime5 oxlint-plugin-decision.test.oxlint.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.oxlint-run @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.oxlint.oxlint-run
+ * @internal
+ */
 export interface OxlintRun {
   readonly status: number;
   readonly stdout: string;
   readonly stderr: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.oxlint-call @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.oxlint.oxlint-call
+ * @internal
+ */
 export interface OxlintCall {
   readonly cwd: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.services @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.oxlint.services
+ * @internal
+ */
 export type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.test-error @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.oxlint.test-error
+ * @internal
+ */
 export type TestError =
   | PlatformError
   | Schema.SchemaError
@@ -78,15 +90,24 @@ const inPackage = (...segments: readonly string[]): Effect.Effect<string, never,
     return path.join(import.meta.dirname, "..", ...segments);
   });
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.package-root @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.oxlint.package-root
+ * @internal
+ */
 export const packageRoot = inPackage();
-/** @hime5 oxlint-plugin-decision.test.oxlint.plugin-path @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.oxlint.plugin-path
+ * @internal
+ */
 export const pluginPath = inPackage("dist", "index.mjs");
 /** @internal */
 export const cacheDirOf = (root: string): Effect.Effect<string, never, Path.Path> =>
   Path.Path.pipe(Effect.map((path) => path.join(root, CACHE_DIR)));
 
-/** @hime5 oxlint-plugin-decision.test.oxlint.inherited-env @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.oxlint.inherited-env
+ * @internal
+ */
 export const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
   pipe(
     PASSED_ENV,
@@ -256,6 +277,7 @@ export const decisionLines = (run: OxlintRun): readonly string[] =>
     ),
   );
 
+/** @hime5 oxlint-plugin-decision.test.oxlint.span-schema */
 const Span = Schema.Struct({
   offset: Schema.Finite,
   line: Schema.Finite,
@@ -263,12 +285,14 @@ const Span = Schema.Struct({
   length: Schema.Finite,
 });
 
+/** @hime5 oxlint-plugin-decision.test.oxlint.diagnostic-schema */
 const Diagnostic = Schema.Struct({
   code: Schema.String,
   message: Schema.String,
   labels: Schema.Array(Schema.Struct({ span: Span })),
 });
 
+/** @hime5 oxlint-plugin-decision.test.oxlint.report-schema */
 const Report = Schema.fromJsonString(Schema.Struct({ diagnostics: Schema.Array(Diagnostic) }));
 
 /** @internal */

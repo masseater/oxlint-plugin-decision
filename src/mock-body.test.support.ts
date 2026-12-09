@@ -1,17 +1,25 @@
 import { Schema } from "effect";
 
-/** @hime5 oxlint-plugin-decision.test.mock-body.location-suffix @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.mock-body.location-suffix
+ * @internal
+ */
 export const LOCATION_SUFFIX = "_location";
 
+/** @hime5 oxlint-plugin-decision.test.mock-body.question-schema */
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
   criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
+/** @hime5 oxlint-plugin-decision.test.mock-body.text-record-schema */
 const TextRecord = Schema.Record(Schema.String, Schema.String);
 
-/** @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.mock-body.body-schema
+ * @internal
+ */
 export const BodySchema = Schema.Struct({
   model: Schema.String,
   state: Schema.Struct({

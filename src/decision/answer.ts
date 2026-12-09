@@ -1,6 +1,6 @@
 import { Option, Result, Schema, Record as Rec, Function as Fn } from "effect";
 
-import { Probability, RuleAnswerSchema } from "./schema.ts";
+import { Probability, RuleAnswerSchema, SeveritySchema } from "./schema.ts";
 import type {
   Answer,
   ChoiceAnswer,
@@ -18,7 +18,7 @@ const DATA_FIRST_ARITY = 2;
 const YES = "yes";
 
 /** @hime5 oxlint-plugin-decision.answer.default-minimum */
-const DEFAULT_MINIMUM = "warn" satisfies Severity;
+const DEFAULT_MINIMUM = SeveritySchema.enums.warn satisfies Severity;
 
 /** @hime5 oxlint-plugin-decision.answer.severity-criteria */
 const SEVERITY_CRITERIA = {
@@ -44,14 +44,17 @@ export const decodeRuleAnswer = (answer: unknown): Result.Result<RuleAnswer, str
   return Result.fail(decoded.failure.message);
 };
 
+/** @hime5 oxlint-plugin-decision.answer.noul-answer-schema */
 const NoulAnswerSchema = Schema.Struct({ type: Schema.Literal("noul"), noul: Probability });
 
+/** @hime5 oxlint-plugin-decision.answer.choice-answer-schema */
 const ChoiceAnswerSchema = Schema.Struct({
   type: Schema.Literal("choice"),
   choice: Schema.String,
   probabilities: Schema.optional(Schema.Record(Schema.String, Probability)),
 } satisfies Partial<Record<keyof ChoiceAnswer, Schema.Top>>);
 
+/** @hime5 oxlint-plugin-decision.answer.answer-schema */
 export const AnswerSchema = Schema.Union([NoulAnswerSchema, ChoiceAnswerSchema]);
 
 const decodeNoul = Schema.decodeOption(NoulAnswerSchema);

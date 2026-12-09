@@ -73,7 +73,10 @@ const linkedGitDir = Effect.fn("linkedGitDir")(function* linkedGitDir(dir: strin
   );
 });
 
-/** @hime5 oxlint-plugin-decision.app-context.app-services @internal */
+/**
+ * @hime5 oxlint-plugin-decision.app-context.app-services
+ * @internal
+ */
 export type AppServices = FileSystem.FileSystem | Path.Path;
 
 const gitDirAt = Effect.fn("gitDirAt")(function* gitDirAt(dir: string) {
@@ -137,13 +140,19 @@ const repoOf = Effect.gen(function* repoOf() {
   return yield* remoteSlug;
 });
 
-/** @hime5 oxlint-plugin-decision.app-context.app-context-type @internal */
+/**
+ * @hime5 oxlint-plugin-decision.app-context.app-context-type
+ * @internal
+ */
 export interface AppContext {
   readonly repo: string;
   readonly context: string;
 }
 
-/** @hime5 oxlint-plugin-decision.app-context.app-context @internal */
+/**
+ * @hime5 oxlint-plugin-decision.app-context.app-context
+ * @internal
+ */
 export const appContext: Effect.Effect<AppContext, never, AppServices> = Effect.gen(
   function* app() {
     const context = yield* contextOf;

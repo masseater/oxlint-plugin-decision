@@ -7,6 +7,7 @@ import type { DecisionProvider, ResolvedRule } from "#/decision/index.ts";
 /** @hime5 oxlint-plugin-decision.override.data-first-arity-3 */
 const DATA_FIRST_ARITY_3 = 3;
 
+/** @hime5 oxlint-plugin-decision.override.rule-override-schema */
 const RuleOverrideSchema = Schema.Struct({
   model: Schema.optionalKey(ModelSpecSchema),
 });

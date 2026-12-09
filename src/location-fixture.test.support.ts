@@ -22,21 +22,33 @@ import type {
   TestError,
 } from "./oxlint.test.support.ts";
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.source @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.location-fixture.source
+ * @internal
+ */
 export const SOURCE =
   "// Context 🐱\nexport function logUser(user) {\n\n\tconsole.log(user.email, user.phone);  \n}\n";
 
 /** @hime5 oxlint-plugin-decision.test.location-fixture.padding-lines */
 const PADDING_LINES = 600;
-/** @hime5 oxlint-plugin-decision.test.location-fixture.large-source @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.location-fixture.large-source
+ * @internal
+ */
 export const LARGE_SOURCE = `${Str.repeat(PADDING_LINES)("// Context\n")}${SOURCE}`;
-/** @hime5 oxlint-plugin-decision.test.location-fixture.log-call @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.location-fixture.log-call
+ * @internal
+ */
 export const LOG_CALL = "console.log(user.email, user.phone);";
 
 /** @hime5 oxlint-plugin-decision.test.location-fixture.max-snippet-chars */
 const MAX_SNIPPET_CHARS = 64_000;
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.file-rule @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.location-fixture.file-rule
+ * @internal
+ */
 export const fileRule: DecisionRule = {
   id: "no-personal-data",
   target: "file",
@@ -45,19 +57,28 @@ export const fileRule: DecisionRule = {
   location: { question: "Select the call that logs personal data.", cutoff: 0.8 },
 };
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.linted @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.location-fixture.linted
+ * @internal
+ */
 export interface Linted {
   readonly run: OxlintRun;
   readonly diagnostics: readonly OxlintDiagnostic[];
 }
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.location-project @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.location-fixture.location-project
+ * @internal
+ */
 export interface LocationProject {
   readonly cwd: string;
   readonly lint: Effect.Effect<Linted, TestError, Services>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.location-fixture.project-setup @internal */
+/**
+ * @hime5 oxlint-plugin-decision.test.location-fixture.project-setup
+ * @internal
+ */
 export interface ProjectSetup {
   readonly text?: string;
   readonly options?: Partial<DecisionPluginSetup>;

@@ -4,6 +4,7 @@ import { Array as Arr, Option, pipe } from "effect";
 import {
   BOOLEAN_ANSWER,
   buildRequest,
+  CiBehaviorSchema,
   isReported,
   missingEnvOf,
   nowMs,
@@ -11,6 +12,7 @@ import {
   offInCi,
   refAt,
   resolveModel,
+  TargetSchema,
 } from "#/decision/index.ts";
 import type {
   CiBehavior,
@@ -35,7 +37,10 @@ const DEFAULT_LOCATION: RuleLocation = {
   cutoff: 0.5,
 };
 
-/** @hime5 oxlint-plugin-decision.judge-text.text-rule @internal */
+/**
+ * @hime5 oxlint-plugin-decision.judge-text.text-rule
+ * @internal
+ */
 export interface TextRule {
   readonly id: string;
   readonly question: string;
@@ -43,7 +48,10 @@ export interface TextRule {
   readonly location?: RuleLocation;
 }
 
-/** @hime5 oxlint-plugin-decision.judge-text.judge-text-input @internal */
+/**
+ * @hime5 oxlint-plugin-decision.judge-text.judge-text-input
+ * @internal
+ */
 export interface JudgeTextInput {
   readonly rule: TextRule;
   readonly text: string;
@@ -52,7 +60,10 @@ export interface JudgeTextInput {
   readonly ci?: CiBehavior;
 }
 
-/** @hime5 oxlint-plugin-decision.judge-text.judged-text @internal */
+/**
+ * @hime5 oxlint-plugin-decision.judge-text.judged-text
+ * @internal
+ */
 export type JudgedText =
   | { readonly status: "violation"; readonly line: number }
   | { readonly status: "pass" }
@@ -63,7 +74,7 @@ const unknownBecause = (reason: string): JudgedText => ({ status: "unknown", rea
 const matchOf = ({ rule, text }: JudgeTextInput, model: ModelRef): Match => ({
   rule: {
     id: rule.id,
-    target: "file",
+    target: TargetSchema.enums.file,
     question: rule.question,
     cutoff: rule.cutoff,
     location: rule.location ?? DEFAULT_LOCATION,
@@ -100,7 +111,10 @@ const judgeWith = (input: JudgeTextInput, model: ModelRef): JudgedText => {
 export const judgeTextWith =
   (providers: Readonly<Record<string, DecisionProvider>>) =>
   (input: JudgeTextInput): JudgedText => {
-    const ci = Option.getOrElse(Option.fromUndefinedOr(input.ci), (): CiBehavior => "off");
+    const ci = Option.getOrElse(
+      Option.fromUndefinedOr(input.ci),
+      (): CiBehavior => CiBehaviorSchema.enums.off,
+    );
     if (offInCi({ ci })) {
       return unknownBecause(OFF_IN_CI);
     }

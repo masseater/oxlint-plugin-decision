@@ -29,7 +29,6 @@ import type {
 import { asText } from "./explain-text.ts";
 import type { Explanation } from "./explain-text.ts";
 
-/** @hime5 oxlint-plugin-decision.explain.explain-format */
 type ExplainFormat = Extract<ExplainSetting, string>;
 
 /** @hime5 oxlint-plugin-decision.explain.explain-mode */
@@ -163,7 +162,6 @@ const summaryOf = (text: string): Explanation["state"] => ({
   head: Str.slice(START, STATE_HEAD_CHARS)(Str.trim(Str.replaceAll(/\s+/gu, " ")(text))),
 });
 
-/** @hime5 oxlint-plugin-decision.explain.base */
 type Base = Pick<
   Explanation,
   "file" | "line" | "column" | "rule" | "model" | "cutoff" | "durationMs" | "state" | "questions"

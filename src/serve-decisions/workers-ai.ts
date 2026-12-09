@@ -25,7 +25,10 @@ const MODEL_NAME = /(?<name>[^/]+)$/u;
 const accountUrl = ({ api, account }: Readonly<{ api: string; account: string }>): string =>
   `${Str.replace(TRAILING_SLASHES, "")(Str.trim(api))}/accounts/${Str.trim(account)}`;
 
-/** @hime5 oxlint-plugin-decision.workers-ai.endpoint @internal */
+/**
+ * @hime5 oxlint-plugin-decision.workers-ai.endpoint
+ * @internal
+ */
 export const workersAiEndpoint: Config.Config<string> = Config.all({
   api: Config.String("CLOUDFLARE_API_BASE_URL").pipe(Config.withDefault(DEFAULT_API_URL)),
   account: Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID"),

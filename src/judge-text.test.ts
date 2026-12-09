@@ -21,12 +21,16 @@ const ONE_ASK = 1;
 /** @hime5 oxlint-plugin-decision.test.judge-text.first-line */
 const FIRST_LINE = 1;
 
+/** @hime5 oxlint-plugin-decision.test.judge-text.violation-schema */
 const Violation = Schema.Struct({ status: Schema.Literal("violation"), line: Schema.Int });
 
+/** @hime5 oxlint-plugin-decision.test.judge-text.passed-schema */
 const Passed = Schema.Struct({ status: Schema.Literal("pass") });
 
+/** @hime5 oxlint-plugin-decision.test.judge-text.unknown-schema */
 const Unknown = Schema.Struct({ status: Schema.Literal("unknown"), reason: Schema.String });
 
+/** @hime5 oxlint-plugin-decision.test.judge-text.judged-schema */
 const Judged = Schema.Union([Violation, Passed, Unknown]);
 
 const decodeJudged = Schema.decodeUnknownEffect(Schema.fromJsonString(Judged));

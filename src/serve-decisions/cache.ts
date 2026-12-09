@@ -20,7 +20,10 @@ const DATA_FIRST_ARITY = 2;
 
 /** @hime5 oxlint-plugin-decision.cache.version */
 const CACHE_VERSION = 8;
-/** @hime5 oxlint-plugin-decision.cache.dir @internal */
+/**
+ * @hime5 oxlint-plugin-decision.cache.dir
+ * @internal
+ */
 export const CACHE_DIR = `node_modules/.cache/${PREFIX}`;
 
 const encodeJson = (value: unknown): Effect.Effect<string> =>
@@ -49,9 +52,13 @@ const cacheFile = Effect.fn("cacheFile")(function* cacheFile(key: unknown) {
   return path.resolve(CACHE_DIR, `${hash}.json`);
 });
 
+/** @hime5 oxlint-plugin-decision.cache.cached-answer-schema */
 const CachedAnswerSchema = Schema.Struct({ model: Schema.NonEmptyString, answer: AnswerSchema });
 
-/** @hime5 oxlint-plugin-decision.cache.cached-answer @internal */
+/**
+ * @hime5 oxlint-plugin-decision.cache.cached-answer
+ * @internal
+ */
 export interface CachedAnswer {
   readonly model: string;
   readonly answer: Answer;
@@ -59,7 +66,10 @@ export interface CachedAnswer {
 
 const decodeCached = Schema.decodeOption(Schema.fromJsonString(CachedAnswerSchema));
 
-/** @hime5 oxlint-plugin-decision.cache.question-cache @internal */
+/**
+ * @hime5 oxlint-plugin-decision.cache.question-cache
+ * @internal
+ */
 export interface QuestionCache {
   readonly id: string;
   readonly file: string;
@@ -181,5 +191,8 @@ export const writeCache = Effect.fn("writeCache")(function* writeCache(
   yield* fs.rename(temp, file);
 });
 
-/** @hime5 oxlint-plugin-decision.cache.cache-services @internal */
+/**
+ * @hime5 oxlint-plugin-decision.cache.cache-services
+ * @internal
+ */
 export type CacheServices = Digest.Digest | FileSystem.FileSystem | Path.Path;

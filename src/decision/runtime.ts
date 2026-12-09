@@ -13,6 +13,7 @@ import {
 } from "effect";
 
 import { PREFIX } from "./options.ts";
+import { CiBehaviorSchema } from "./schema.ts";
 import type { DecisionProvider, ResolvedOptions } from "./types.ts";
 
 /** @hime5 oxlint-plugin-decision.runtime.data-first-arity */
@@ -60,10 +61,10 @@ export const missingEnvOf = (provider: DecisionProvider): readonly string[] =>
 const inCi = (): boolean => Option.isSome(envOf("CI"));
 
 export const failsInCi = (options: Pick<ResolvedOptions, "ci">): boolean =>
-  options.ci === "fail" && inCi();
+  options.ci === CiBehaviorSchema.enums.fail && inCi();
 
 export const offInCi = (options: Pick<ResolvedOptions, "ci">): boolean =>
-  options.ci === "off" && inCi();
+  options.ci === CiBehaviorSchema.enums.off && inCi();
 
 /** @hime5 oxlint-plugin-decision.runtime.off-in-ci */
 export const OFF_IN_CI =

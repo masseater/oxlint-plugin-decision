@@ -32,6 +32,7 @@ export {
   snippetRefOf,
   truncateSnippet,
 } from "./request.ts";
+export { CiBehaviorSchema, TargetSchema } from "./schema.ts";
 export {
   envOf,
   failsInCi,

@@ -26,7 +26,10 @@ type Results = Arr.NonEmptyReadonlyArray<DecideResult>;
 /** @hime5 oxlint-plugin-decision.sync-provider.worker */
 type Worker = (inputs: Inputs) => Promise<Results>;
 
-/** @hime5 oxlint-plugin-decision.sync-provider.sync-provider-setup @internal */
+/**
+ * @hime5 oxlint-plugin-decision.sync-provider.sync-provider-setup
+ * @internal
+ */
 export interface SyncProviderSetup extends Pick<
   DecisionProvider,
   "name" | "requiredEnv" | "models"
