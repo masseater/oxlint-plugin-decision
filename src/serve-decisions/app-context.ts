@@ -1,4 +1,3 @@
-import { groupOf } from "@r_masseater/node-repo/text";
 import {
   Array as Arr,
   Config,
@@ -15,19 +14,22 @@ import type { PlatformError } from "effect/PlatformError";
 const SELF = "masseater/masseater.dev";
 
 /** @hime5 oxlint-plugin-decision.app-context.git-suffix */
-const GIT_SUFFIX = /\.git\/?$/u;
+const GIT_SUFFIX = ".git";
 
 /** @hime5 oxlint-plugin-decision.app-context.separators */
-const SEPARATORS = /[/:]/u;
+const ZERO = 0;
+
+/** @hime5 oxlint-plugin-decision.app-context.step */
+const ONE = 1;
 
 /** @hime5 oxlint-plugin-decision.app-context.slug-parts */
 const SLUG_PARTS = 2;
 
 /** @hime5 oxlint-plugin-decision.app-context.gitdir */
-const GITDIR = /^gitdir:\s*(?<dir>.+)$/mu;
+const GITDIR_PREFIX = "gitdir:";
 
 /** @hime5 oxlint-plugin-decision.app-context.origin-url */
-const ORIGIN_URL = /\[remote "origin"\][^[]*?\burl\s*=\s*(?<url>\S+)/u;
+const ORIGIN_SECTION = '[remote "origin"]';
 
 const isSet = (name: string): Effect.Effect<boolean> =>
   Config.option(Config.NonEmptyString(name)).pipe(
@@ -49,12 +51,28 @@ const contextOf = Effect.gen(function* contextOf() {
   return "local";
 });
 
+const stripTrailingSlash = (raw: string): string => {
+  if (Str.endsWith("/")(raw)) {
+    return Str.slice(ZERO, raw.length - ONE)(raw);
+  }
+  return raw;
+};
+
+const stripGitSuffix = (raw: string): string => {
+  const withoutSlash = stripTrailingSlash(raw);
+  if (Str.endsWith(GIT_SUFFIX)(withoutSlash)) {
+    return Str.slice(ZERO, withoutSlash.length - GIT_SUFFIX.length)(withoutSlash);
+  }
+  return withoutSlash;
+};
+
 const slugOf = (url: string): Option.Option<string> => {
   const parts = pipe(
     url,
     Str.trim,
-    Str.replace(GIT_SUFFIX, ""),
-    Str.split(SEPARATORS),
+    stripGitSuffix,
+    Str.split("/"),
+    Arr.flatMap(Str.split(":")),
     Arr.filter((part) => Str.isNonEmpty(part)),
   );
   if (parts.length < SLUG_PARTS) {
@@ -63,14 +81,52 @@ const slugOf = (url: string): Option.Option<string> => {
   return Option.some(pipe(Arr.takeRight(parts, SLUG_PARTS), Arr.join("/")));
 };
 
+const gitDirValue = (text: string): Option.Option<string> =>
+  pipe(
+    Str.split(Str.replaceAll("\r\n", "\n")(text), "\n"),
+    Arr.findFirst((line) => Str.startsWith(GITDIR_PREFIX)(line)),
+    Option.map((line) => Str.trim(Str.slice(GITDIR_PREFIX.length)(line))),
+    Option.filter(Str.isNonEmpty),
+  );
+
+const parseUrlAssignment = (line: string): Option.Option<string> =>
+  pipe(
+    Str.indexOf("=")(line),
+    Option.filter((eqIndex) => Str.trim(Str.slice(ZERO, eqIndex)(line)) === "url"),
+    Option.map((eqIndex) => Str.trim(Str.slice(eqIndex + ONE)(line))),
+    Option.filter(Str.isNonEmpty),
+  );
+
+/** @hime5 oxlint-plugin-decision.app-context.origin-scan */
+interface OriginScan {
+  readonly inOrigin: boolean;
+  readonly found: Option.Option<string>;
+}
+
+const stepOriginLine = (state: OriginScan, rawLine: string): OriginScan => {
+  const line = Str.trim(rawLine);
+  if (Str.startsWith("[")(line)) {
+    return { inOrigin: line === ORIGIN_SECTION, found: state.found };
+  }
+  if (!state.inOrigin || Option.isSome(state.found)) {
+    return state;
+  }
+  return { inOrigin: state.inOrigin, found: parseUrlAssignment(line) };
+};
+
+const originUrlIn = (config: string): Option.Option<string> => {
+  let state: OriginScan = { inOrigin: false, found: Option.none() };
+  for (const rawLine of Str.split(Str.replaceAll("\r\n", "\n")(config), "\n")) {
+    state = stepOriginLine(state, rawLine);
+  }
+  return state.found;
+};
+
 const linkedGitDir = Effect.fn("linkedGitDir")(function* linkedGitDir(dir: string, dotGit: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const text = yield* fs.readFileString(dotGit);
-  return Str.match(GITDIR)(text).pipe(
-    Option.flatMap(groupOf("dir")),
-    Option.map((found) => path.resolve(dir, Str.trim(found))),
-  );
+  return Option.map(gitDirValue(text), (found) => path.resolve(dir, found));
 });
 
 /**
@@ -126,7 +182,7 @@ const remoteSlug = Effect.gen(function* remoteSlug() {
   }
   const commonDir = yield* commonDirOf(gitDir.value);
   const config = yield* fs.readFileString(path.join(commonDir, "config"));
-  return Str.match(ORIGIN_URL)(config).pipe(Option.flatMap(groupOf("url")), Option.flatMap(slugOf));
+  return Option.flatMap(originUrlIn(config), slugOf);
 }).pipe(Effect.orElseSucceed(() => Option.none<string>()));
 
 /** @hime5 oxlint-plugin-decision.app-context.repo */

@@ -10,9 +10,14 @@ import { packageRoot } from "./oxlint.test.support.ts";
 const CHAT_MARKERS = ["chat/completions", 'role: "user"', 'role: "system"'] as const;
 
 /** @hime5 oxlint-plugin-decision.test.decision-models-only.test-file */
-const TEST_FILE = /\.test(?:\.support)?\.ts$/u;
+const TEST_SUFFIXES = [".test.ts", ".test.support.ts"] as const;
 
-const isSource = (file: string): boolean => Str.endsWith(".ts")(file) && !TEST_FILE.test(file);
+const isSource = (file: string): boolean =>
+  Str.endsWith(".ts")(file) &&
+  !pipe(
+    TEST_SUFFIXES,
+    Arr.some((suffix) => Str.endsWith(suffix)(file)),
+  );
 
 const callsChat = (text: string): boolean =>
   pipe(

@@ -86,14 +86,14 @@ export interface ExplainPass {
   readonly durationMs: number;
 }
 
-/** @hime5 oxlint-plugin-decision.explain.path-separator */
-const SEPARATOR = /^[/\\]/u;
+const hasLeadingSeparator = (rest: string): boolean =>
+  Str.startsWith("/")(rest) || Str.startsWith("\\")(rest);
 
 const relativeTo = (root: string, filename: string): string =>
   Bool.match(
     Str.isNonEmpty(root) &&
       Str.startsWith(root)(filename) &&
-      SEPARATOR.test(Str.slice(root.length)(filename)),
+      hasLeadingSeparator(Str.slice(root.length)(filename)),
     {
       onTrue: () => Str.slice(root.length + FIRST)(filename),
       onFalse: () => filename,

@@ -15,7 +15,7 @@ const SYNCKIT_TIMEOUT = "Internal error: Atomics.wait() failed: timed-out";
 const BUILT_EXTENSION = ".mjs";
 
 /** @hime5 oxlint-plugin-decision.sync-provider.module-extension */
-const MODULE_EXTENSION = /\.[cm]?[jt]s$/u;
+const MODULE_EXTENSIONS: readonly string[] = [".ts", ".mts", ".cts", ".js", ".mjs", ".cjs"];
 
 /** @hime5 oxlint-plugin-decision.sync-provider.inputs */
 type Inputs = Arr.NonEmptyReadonlyArray<DecideInput>;
@@ -41,9 +41,10 @@ export interface SyncProviderSetup extends Pick<
 const workers = new Map<string, Syncify<Worker>>();
 
 const workerUrl = (worker: string): URL => {
+  const { pathname } = new URL(import.meta.url);
   const extension = pipe(
-    Str.match(MODULE_EXTENSION)(import.meta.url),
-    Option.flatMap(Arr.head),
+    MODULE_EXTENSIONS,
+    Arr.findFirst((ext) => Str.endsWith(ext)(pathname)),
     Option.getOrElse(() => BUILT_EXTENSION),
   );
   return new URL(`${worker}${extension}`, import.meta.url);

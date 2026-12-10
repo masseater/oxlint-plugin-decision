@@ -1,11 +1,12 @@
-import { groupOf, toJson } from "@r_masseater/node-repo/text";
-import { Config, Effect, Option, String as Str } from "effect";
+import { toJson } from "@r_masseater/node-repo/text";
+import { Array as Arr, Config, Effect, Option, String as Str, pipe } from "effect";
 
 import { PREFIX } from "#/decision/index.ts";
 import type { WireRequest } from "#/decision/index.ts";
 
 import { appContext } from "./app-context.ts";
 import { sendSystemOne } from "./system-one.ts";
+import { stripTrailingSlashes } from "./typesafe.ts";
 
 /** @hime5 oxlint-plugin-decision.workers-ai.default-gateway */
 const DEFAULT_GATEWAY = "default";
@@ -16,14 +17,11 @@ const DEFAULT_API_URL = "https://api.cloudflare.com/client/v4";
 /** @hime5 oxlint-plugin-decision.workers-ai.run-path */
 const RUN_PATH = "/ai/run";
 
-/** @hime5 oxlint-plugin-decision.workers-ai.trailing-slashes */
-const TRAILING_SLASHES = /\/+$/u;
-
 /** @hime5 oxlint-plugin-decision.workers-ai.model-name */
-const MODEL_NAME = /(?<name>[^/]+)$/u;
+const SEPARATOR = "/";
 
 const accountUrl = ({ api, account }: Readonly<{ api: string; account: string }>): string =>
-  `${Str.replace(TRAILING_SLASHES, "")(Str.trim(api))}/accounts/${Str.trim(account)}`;
+  `${stripTrailingSlashes(Str.trim(api))}/accounts/${Str.trim(account)}`;
 
 /**
  * @hime5 oxlint-plugin-decision.workers-ai.endpoint
@@ -35,8 +33,10 @@ export const workersAiEndpoint: Config.Config<string> = Config.all({
 }).pipe(Config.map(accountUrl));
 
 const modelNameOf = (model: string): string =>
-  Str.match(MODEL_NAME)(model).pipe(
-    Option.flatMap(groupOf("name")),
+  pipe(
+    Str.split(model, SEPARATOR),
+    Arr.last,
+    Option.filter(Str.isNonEmpty),
     Option.getOrElse(() => model),
   );
 
