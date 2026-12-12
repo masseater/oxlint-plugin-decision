@@ -67,6 +67,7 @@ export interface LoggedRun {
   readonly url: string;
   readonly authorization: string;
   readonly gateway: string;
+  readonly collectLog: string;
   readonly metadata: string;
   readonly body: Body;
 }
@@ -164,6 +165,19 @@ const replyFor = (
   return HttpServerResponse.jsonUnsafe(resultOf(body, replyOf(token)));
 };
 
+const loggedRunOf = (request: HttpServerRequest.HttpServerRequest, body: Body): LoggedRun => {
+  const header = (name: string): string =>
+    Option.getOrElse(Option.fromUndefinedOr(request.headers[name]), () => "");
+  return {
+    url: request.url,
+    authorization: header("authorization"),
+    gateway: header("cf-aig-gateway-id"),
+    collectLog: header("cf-aig-collect-log"),
+    metadata: header("cf-aig-metadata"),
+    body,
+  };
+};
+
 const handler = (
   state: MockShape,
 ): Effect.Effect<
@@ -175,17 +189,10 @@ const handler = (
     const request = yield* HttpServerRequest.HttpServerRequest;
     const json = yield* request.json;
     const body = yield* Schema.decodeUnknownEffect(RunBody)(json);
-    const header = (name: string): string =>
-      Option.getOrElse(Option.fromUndefinedOr(request.headers[name]), () => "");
-    const authorization = header("authorization");
-    const gateway = header("cf-aig-gateway-id");
-    const metadata = header("cf-aig-metadata");
-    yield* Ref.update(state.log, (log) => [
-      ...log,
-      { url: request.url, authorization, gateway, metadata, body },
-    ]);
+    const run = loggedRunOf(request, body);
+    yield* Ref.update(state.log, (log) => [...log, run]);
     const hits = yield* Ref.updateAndGet(state.hits, (count) => Num.sum(count, FIRST_HIT));
-    return replyFor(body, Str.replace("Bearer ", "")(authorization), hits);
+    return replyFor(body, Str.replace("Bearer ", "")(run.authorization), hits);
   });
 
 /** @hime5 oxlint-plugin-decision.test.mock-cloudflare.mock-live */

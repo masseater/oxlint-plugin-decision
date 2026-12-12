@@ -49,6 +49,9 @@ export const sendWorkersAi = Effect.fn("sendWorkersAi")(function* sendWorkersAi(
   const gateway = yield* Config.NonEmptyString("CLOUDFLARE_AI_GATEWAY_ID").pipe(
     Config.withDefault(DEFAULT_GATEWAY),
   );
+  const collectLog = yield* Config.Boolean("CLOUDFLARE_AI_GATEWAY_COLLECT_LOG").pipe(
+    Config.withDefault(false),
+  );
   const app = yield* appContext;
   const decided = yield* sendSystemOne(
     {
@@ -57,6 +60,7 @@ export const sendWorkersAi = Effect.fn("sendWorkersAi")(function* sendWorkersAi(
       token,
       headers: {
         "cf-aig-gateway-id": gateway,
+        "cf-aig-collect-log": String(collectLog),
         "cf-aig-metadata": toJson({ tool: PREFIX, ...app }),
       },
       envelope: true,

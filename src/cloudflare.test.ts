@@ -68,10 +68,11 @@ const reportsYes = Effect.gen(function* test() {
   deepStrictEqual(decisionLines(run), [YES_LINE]);
 });
 
-const summaryOf = ({ url, authorization, gateway, body }: LoggedRun): object => ({
+const summaryOf = ({ url, authorization, gateway, collectLog, body }: LoggedRun): object => ({
   url,
   authorization,
   gateway,
+  collectLog,
   model: body.model,
   types: pipe(
     Rec.values(body.questions),
@@ -89,9 +90,23 @@ const sendsTheGatewayRequest = Effect.gen(function* test() {
       url: `/client/v4/accounts/account-id/ai/run/${MODEL}`,
       authorization: "Bearer yes",
       gateway: "default",
+      collectLog: "false",
       model: "clef-flash",
       types: ["noul"],
     }),
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.enables-log-collection */
+const enablesLogCollection = Effect.gen(function* test() {
+  yield* lintWith("yes", { CLOUDFLARE_AI_GATEWAY_COLLECT_LOG: "true" });
+  const runs = yield* loggedRuns;
+  deepStrictEqual(
+    pipe(
+      runs,
+      Arr.map(({ collectLog }) => collectLog),
+    ),
+    ["true"],
   );
 });
 
@@ -232,6 +247,12 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   it.effect(
     "asks the Workers AI decision model directly",
     () => withCloudflare(sendsTheGatewayRequest),
+    TIMEOUT,
+  );
+
+  it.effect(
+    "enables AI Gateway log collection when CLOUDFLARE_AI_GATEWAY_COLLECT_LOG is true",
+    () => withCloudflare(enablesLogCollection),
     TIMEOUT,
   );
 
