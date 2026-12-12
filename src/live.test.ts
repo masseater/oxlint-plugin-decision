@@ -10,22 +10,129 @@ import {
   Option,
   Order,
   Path,
+  Record as Rec,
   Redacted,
+  Stream,
   String as Str,
   pipe,
 } from "effect";
 import type { Scope } from "effect";
+import type { PlatformError } from "effect/PlatformError";
+import { ChildProcess } from "effect/process";
+import type { ChildProcessSpawner } from "effect/process";
 
-import { TIMEOUT, outputOf } from "./fixtures.test.support.ts";
 import {
-  configSource,
-  decisionLines,
-  packageRoot,
-  pluginPath,
-  runOxlint,
-  writeProject,
-} from "./oxlint.test.support.ts";
-import type { Services, TestError } from "./oxlint.test.support.ts";
+  EXAMPLE_FAIL_JS,
+  EXAMPLE_PASS_JS,
+  EXAMPLE_PLUGIN_MJS,
+  DECISION_PLUGINS,
+  PASSED_ENV,
+} from "./example.test.fixture.ts";
+
+/** @hime5 oxlint-plugin-decision.test.live.oxlint-run */
+interface OxlintRun {
+  readonly status: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** @hime5 oxlint-plugin-decision.test.live.oxlint-call */
+interface OxlintCall {
+  readonly cwd: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+}
+
+/** @hime5 oxlint-plugin-decision.test.live.services */
+type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
+
+/** @hime5 oxlint-plugin-decision.test.live.test-error */
+type TestError = PlatformError | Config.ConfigError;
+
+/** @hime5 oxlint-plugin-decision.test.live.timeout */
+const TIMEOUT = 120_000;
+
+const inPackage = (...segments: readonly string[]): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* resolve() {
+    const path = yield* Path.Path;
+    return path.join(import.meta.dirname, "..", ...segments);
+  });
+
+/** @hime5 oxlint-plugin-decision.test.live.plugin-path */
+const pluginPath = inPackage("dist", "index.mjs");
+
+const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
+  pipe(
+    PASSED_ENV,
+    Arr.map((name) => Config.option(Config.String(name)).pipe(Effect.orDie)),
+    Effect.all,
+  ),
+  (values) =>
+    Rec.fromEntries(
+      pipe(
+        Arr.zip(PASSED_ENV, values),
+        Arr.flatMap(([name, value]) =>
+          Option.match(value, { onNone: () => [], onSome: (found) => [[name, found] as const] }),
+        ),
+      ),
+    ),
+);
+
+const textOf = <Err, Req>(
+  stream: Stream.Stream<Uint8Array, Err, Req>,
+): Effect.Effect<string, Err, Req> => stream.pipe(Stream.decodeText(), Stream.mkString);
+
+const runOxlint = ({
+  cwd,
+  args,
+  env,
+}: OxlintCall): Effect.Effect<OxlintRun, PlatformError, Services> =>
+  Effect.scoped(
+    Effect.gen(function* run() {
+      const bin = yield* inPackage("node_modules", "oxlint", "bin", "oxlint");
+      const inherited = yield* inheritedEnv;
+      const handle = yield* ChildProcess.make(bin, args, {
+        cwd,
+        env: { ...inherited, ...env },
+        extendEnv: false,
+      });
+      const [stdout, stderr, status] = yield* Effect.all(
+        [textOf(handle.stdout), textOf(handle.stderr), handle.exitCode],
+        { concurrency: "unbounded" },
+      );
+      return { stdout, stderr, status: Number(status) };
+    }),
+  );
+
+const writeProject = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, PlatformError, Services | Scope.Scope> =>
+  Effect.gen(function* write() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "decision-" });
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([name, content]) => fs.writeFileString(path.join(dir, name), content),
+      { concurrency: 1 },
+    );
+    return dir;
+  });
+
+const configSource = (config: object): string => `export default ${toJson(config)};\n`;
+
+const decisionLines = (run: OxlintRun): readonly string[] =>
+  pipe(
+    Str.split(run.stdout, "\n"),
+    Arr.filter((line) =>
+      pipe(
+        DECISION_PLUGINS,
+        Arr.some((name) => Str.includes(`/${name}(`)(line)),
+      ),
+    ),
+  );
+
+const outputOf = (run: OxlintRun): string => `${run.stdout}${run.stderr}`;
 
 /** @hime5 oxlint-plugin-decision.test.live.jev-model */
 const JEV_MODEL = "typesafe/jev-latest";
@@ -71,9 +178,9 @@ const MIXED_RULES: RuleEntries = {
   "decision/no-prompt-injection": ["error", { model: CLEF_MODEL }],
 };
 
-const livePlugin = (example: string, dist: string, cutoff: string): string => `
+const livePlugin = (dist: string, cutoff: string): string => `
 import { createDecisionPlugin } from ${toJson(dist)};
-import { rules } from ${toJson(example)};
+import { rules } from "./example-plugin.mjs";
 
 export default createDecisionPlugin({
   model: ${toJson(JEV_MODEL)},
@@ -92,22 +199,19 @@ const exampleProject = ({
   rules,
 }: LiveRun): Effect.Effect<string, TestError, Services | Scope.Scope> =>
   Effect.gen(function* write() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const root = yield* packageRoot;
     const plugin2 = yield* pluginPath;
     return yield* writeProject({
-      "plugin.mjs": livePlugin(
-        path.join(root, "fixtures", "example", "plugin.mjs"),
-        plugin2,
-        cutoff,
-      ),
+      "example-plugin.mjs": Str.replace(
+        '"@r_masseater/oxlint-plugin-decision"',
+        toJson(plugin2),
+      )(EXAMPLE_PLUGIN_MJS),
+      "plugin.mjs": livePlugin(plugin2, cutoff),
       "oxlint.config.ts": configSource({
         jsPlugins: ["./plugin.mjs"],
         rules,
       }),
-      "fail.js": yield* fs.readFileString(path.join(root, "fixtures", "example", "fail.js")),
-      "pass.js": yield* fs.readFileString(path.join(root, "fixtures", "example", "pass.js")),
+      "fail.js": EXAMPLE_FAIL_JS,
+      "pass.js": EXAMPLE_PASS_JS,
     });
   });
 

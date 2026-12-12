@@ -1,23 +1,491 @@
+import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { toJson } from "@r_masseater/node-repo/text";
-import { Array as Arr, Effect, FileSystem, Layer, Option, Path, Record as Rec, pipe } from "effect";
-
-import type { DecisionRule } from "#/decision/index.ts";
-
 import {
-  FAILED,
-  PASSED,
-  TIMEOUT,
-  callRule,
-  lintProject,
-  outputOf,
-} from "./fixtures.test.support.ts";
-import { MockCloudflareLayer, cloudflareEnv, loggedRuns } from "./mock-cloudflare.test.support.ts";
-import type { LoggedRun, MockCloudflare } from "./mock-cloudflare.test.support.ts";
-import { decisionLines, projectFilesFor, runOxlint, writeProject } from "./oxlint.test.support.ts";
-import type { OxlintRun, Services, TestError } from "./oxlint.test.support.ts";
+  Array as Arr,
+  Boolean as Bool,
+  Config,
+  Context,
+  Effect,
+  FileSystem,
+  Function as Fn,
+  Layer,
+  Number as Num,
+  Option,
+  Path,
+  Predicate,
+  Record as Rec,
+  Ref,
+  Schema,
+  Stream,
+  String as Str,
+  pipe,
+} from "effect";
+import type { Scope } from "effect";
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { HttpServerError } from "effect/http";
+import type { PlatformError } from "effect/PlatformError";
+import { ChildProcess } from "effect/process";
+import type { ChildProcessSpawner } from "effect/process";
+
+import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.passed-env */
+const PASSED_ENV: readonly string[] = [
+  "PATH",
+  "HOME",
+  "HTTPS_PROXY",
+  "https_proxy",
+  "NO_PROXY",
+  "no_proxy",
+  "NODE_EXTRA_CA_CERTS",
+  "NODE_USE_ENV_PROXY",
+  "SSL_CERT_FILE",
+  "NODE_V8_COVERAGE",
+];
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.decision-plugins */
+const DECISION_PLUGINS: readonly string[] = ["decision", "team"];
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.env */
+type Env = Readonly<Record<string, string>>;
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.oxlint-run */
+interface OxlintRun {
+  readonly status: number;
+  readonly stdout: string;
+  readonly stderr: string;
+}
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.oxlint-call */
+interface OxlintCall {
+  readonly cwd: string;
+  readonly args: readonly string[];
+  readonly env: Readonly<Record<string, string>>;
+}
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.services */
+type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.test-error */
+type TestError =
+  | PlatformError
+  | Schema.SchemaError
+  | Config.ConfigError
+  | HttpServerError.ServeError;
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.data-first-arity */
+const DATA_FIRST_ARITY = 2;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.timeout */
+const TIMEOUT = 120_000;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.passed */
+const PASSED = 0;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.failed */
+const FAILED = 1;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.unauthorized */
+const UNAUTHORIZED = 401;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.too-many-requests */
+const TOO_MANY_REQUESTS = 429;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.no-hits */
+const NO_HITS = 0;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.first-hit */
+const FIRST_HIT = 1;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.likely */
+const LIKELY = 0.95;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.unlikely */
+const UNLIKELY = 0.05;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.function-key */
+const FUNCTION_KEY = "\u0000function";
+/** @hime5 oxlint-plugin-decision.test.cloudflare.serialized-function */
+const SERIALIZED_FUNCTION = /\{"\\u0000function":(?<source>"(?:[^"\\]|\\.)*")\}/u;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.split-step */
+const SPLIT_STEP = 2;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.text-part */
+const TEXT_PART = 0;
+/** @hime5 oxlint-plugin-decision.test.cloudflare.typesafe-default */
+const TYPESAFE_DEFAULT = "typesafe/jev-latest";
+
+const callRule: DecisionRule = {
+  id: "any-call",
+  target: "call",
+  question: "Does this call write personal data to a log?",
+  cutoff: 0.8,
+};
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.criteria */
+const Criteria = Schema.Record(Schema.String, Schema.NullOr(Schema.String));
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.question */
+const Question = Schema.Struct({
+  type: Schema.String,
+  instructions: Schema.String,
+  criteria: Schema.optional(Criteria),
+});
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.run-body */
+const RunBody = Schema.Struct({
+  model: Schema.String,
+  state: Schema.Unknown,
+  questions: Schema.Record(Schema.String, Question),
+});
+
+type Body = typeof RunBody.Type;
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.logged-run */
+interface LoggedRun {
+  readonly url: string;
+  readonly authorization: string;
+  readonly gateway: string;
+  readonly collectLog: string;
+  readonly metadata: string;
+  readonly body: Body;
+}
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.mock-shape */
+interface MockShape {
+  readonly log: Ref.Ref<readonly LoggedRun[]>;
+  readonly hits: Ref.Ref<number>;
+  readonly baseURL: string;
+}
+
+class MockCloudflare extends Context.Service<MockCloudflare, MockShape>()(
+  "@r_masseater/oxlint-plugin-decision/cloudflare.test/MockCloudflare",
+) {}
+
+const yesOf = (isYes: boolean): number =>
+  Bool.match(isYes, { onTrue: () => LIKELY, onFalse: () => UNLIKELY });
+
+const answerOf = (isYes: boolean, question: Body["questions"][string]): object => {
+  if (question.type !== "choice") {
+    return { type: "noul", noul: yesOf(isYes) };
+  }
+  const labels = Rec.keys(question.criteria ?? {});
+  const choice = Option.getOrElse(Arr.last(labels), () => "");
+  return {
+    type: "choice",
+    choice,
+    confidence: LIKELY,
+    probabilities: Rec.fromEntries(
+      pipe(
+        labels,
+        Arr.map(
+          (label) =>
+            [
+              label,
+              Bool.match(label === choice, { onTrue: () => LIKELY, onFalse: () => UNLIKELY }),
+            ] as const,
+        ),
+      ),
+    ),
+  };
+};
+
+const resultOf = (body: Body, isYes: boolean): object => ({
+  success: true,
+  errors: [],
+  result: {
+    model: body.model,
+    answers: pipe(
+      body.questions,
+      Rec.map((question) => answerOf(isYes, question)),
+    ),
+    usage: { input_tokens: 1, output_tokens: 0 },
+  },
+});
+
+const replyOf = (token: string): boolean => !Str.startsWith("no")(token);
+
+const replyFor = (
+  body: Body,
+  token: string,
+  hits: number,
+): HttpServerResponse.HttpServerResponse => {
+  if (token === "denied") {
+    return HttpServerResponse.jsonUnsafe(
+      { success: false, errors: [{ message: "Authentication error" }] },
+      { status: UNAUTHORIZED },
+    );
+  }
+  if (token === "spent") {
+    return HttpServerResponse.jsonUnsafe(
+      {
+        success: false,
+        result: {},
+        messages: [],
+        errors: [
+          {
+            message:
+              "Spend limit exceeded: rule 'rule-id' (cost limit 0.11 per 86400s, sliding) for internal-workers-ai @cf/cloudflare/clef-flash",
+            code: 2045,
+          },
+        ],
+      },
+      { status: TOO_MANY_REQUESTS },
+    );
+  }
+  if (token === "busy" && hits === FIRST_HIT) {
+    return HttpServerResponse.jsonUnsafe(
+      {},
+      { status: TOO_MANY_REQUESTS, headers: { "retry-after-ms": "10" } },
+    );
+  }
+  return HttpServerResponse.jsonUnsafe(resultOf(body, replyOf(token)));
+};
+
+const loggedRunOf = (request: HttpServerRequest.HttpServerRequest, body: Body): LoggedRun => {
+  const header = (name: string): string =>
+    Option.getOrElse(Option.fromUndefinedOr(request.headers[name]), () => "");
+  return {
+    url: request.url,
+    authorization: header("authorization"),
+    gateway: header("cf-aig-gateway-id"),
+    collectLog: header("cf-aig-collect-log"),
+    metadata: header("cf-aig-metadata"),
+    body,
+  };
+};
+
+const handler = (
+  state: MockShape,
+): Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  HttpServerError.HttpServerError | Schema.SchemaError,
+  HttpServerRequest.HttpServerRequest
+> =>
+  Effect.gen(function* handle() {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const json = yield* request.json;
+    const body = yield* Schema.decodeUnknownEffect(RunBody)(json);
+    const run = loggedRunOf(request, body);
+    yield* Ref.update(state.log, (log) => [...log, run]);
+    const hits = yield* Ref.updateAndGet(state.hits, (count) => Num.sum(count, FIRST_HIT));
+    return replyFor(body, Str.replace("Bearer ", "")(run.authorization), hits);
+  });
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.mock-live */
+const MockLive = Layer.effect(
+  MockCloudflare,
+  Effect.gen(function* make() {
+    const log = yield* Ref.make<readonly LoggedRun[]>([]);
+    const hits = yield* Ref.make(NO_HITS);
+    const baseURL = yield* HttpServer.addressFormattedWith((address) =>
+      Effect.succeed(`${address}/client/v4`),
+    );
+    return { log, hits, baseURL };
+  }),
+);
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.routes */
+const routes = Layer.unwrap(
+  Effect.gen(function* serve() {
+    const state = yield* MockCloudflare;
+    return HttpRouter.serve(
+      HttpRouter.add("POST", "/client/v4/accounts/:account/ai/run/*", handler(state)),
+      { disableLogger: true, disableListenLog: true },
+    );
+  }),
+);
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.mock-cloudflare-layer */
+const MockCloudflareLayer = routes.pipe(
+  Layer.provideMerge(MockLive),
+  Layer.provideMerge(layerTest),
+);
+
+const loggedRuns: Effect.Effect<readonly LoggedRun[], TestError, MockCloudflare> = Effect.gen(
+  function* logged() {
+    const { log } = yield* MockCloudflare;
+    return yield* Ref.get(log);
+  },
+);
+
+const cloudflareEnv = (
+  token: string,
+): Effect.Effect<Readonly<Record<string, string>>, never, MockCloudflare> =>
+  MockCloudflare.pipe(
+    Effect.map(({ baseURL }) => ({
+      CLOUDFLARE_API_TOKEN: token,
+      CLOUDFLARE_ACCOUNT_ID: "account-id",
+      CLOUDFLARE_API_BASE_URL: baseURL,
+    })),
+  );
+
+const inPackage = (...segments: readonly string[]): Effect.Effect<string, never, Path.Path> =>
+  Effect.gen(function* resolve() {
+    const path = yield* Path.Path;
+    return path.join(import.meta.dirname, "..", ...segments);
+  });
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.plugin-path */
+const pluginPath = inPackage("dist", "index.mjs");
+
+const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
+  pipe(
+    PASSED_ENV,
+    Arr.map((name) => Config.option(Config.String(name)).pipe(Effect.orDie)),
+    Effect.all,
+  ),
+  (values) =>
+    Rec.fromEntries(
+      pipe(
+        Arr.zip(PASSED_ENV, values),
+        Arr.flatMap(([name, value]) =>
+          Option.match(value, { onNone: () => [], onSome: (found) => [[name, found] as const] }),
+        ),
+      ),
+    ),
+);
+
+const textOf = <Err, Req>(
+  stream: Stream.Stream<Uint8Array, Err, Req>,
+): Effect.Effect<string, Err, Req> => stream.pipe(Stream.decodeText(), Stream.mkString);
+
+const runOxlint = ({
+  cwd,
+  args,
+  env,
+}: OxlintCall): Effect.Effect<OxlintRun, PlatformError, Services> =>
+  Effect.scoped(
+    Effect.gen(function* run() {
+      const bin = yield* inPackage("node_modules", "oxlint", "bin", "oxlint");
+      const inherited = yield* inheritedEnv;
+      const handle = yield* ChildProcess.make(bin, args, {
+        cwd,
+        env: { ...inherited, ...env },
+        extendEnv: false,
+      });
+      const [stdout, stderr, status] = yield* Effect.all(
+        [textOf(handle.stdout), textOf(handle.stderr), handle.exitCode],
+        { concurrency: "unbounded" },
+      );
+      return { stdout, stderr, status: Number(status) };
+    }),
+  );
+
+const writeProject = (
+  files: Readonly<Record<string, string>>,
+): Effect.Effect<string, PlatformError, Services | Scope.Scope> =>
+  Effect.gen(function* write() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const dir = yield* fs.makeTempDirectoryScoped({ prefix: "decision-" });
+    yield* Effect.forEach(
+      Rec.toEntries(files),
+      ([name, content]) => fs.writeFileString(path.join(dir, name), content),
+      { concurrency: 1 },
+    );
+    return dir;
+  });
+
+const configSource = (config: object): string => `export default ${toJson(config)};\n`;
+
+const ruleEntry = (options: object | undefined): unknown =>
+  Option.match(Option.fromUndefinedOr(options), {
+    onNone: () => "error",
+    onSome: (value) => ["error", value],
+  });
+
+const withFunctions = (_key: string, value: unknown): unknown => {
+  if (Predicate.isFunction(value)) {
+    return { [FUNCTION_KEY]: String(value) };
+  }
+  return value;
+};
+
+const encodeSetup = Schema.encodeUnknownOption(
+  Schema.fromJsonString(Schema.Unknown, { replacer: withFunctions }),
+);
+
+const decodeSource = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.String));
+
+const restoreFunction = (part: string, position: number): string => {
+  if (position % SPLIT_STEP === TEXT_PART) {
+    return part;
+  }
+  return Option.getOrElse(decodeSource(part), () => part);
+};
+
+const setupSource = (setup: DecisionPluginSetup): string =>
+  pipe(
+    Option.getOrElse(encodeSetup(setup), () => "{}"),
+    Str.split(SERIALIZED_FUNCTION),
+    Arr.map(restoreFunction),
+    Arr.join(""),
+  );
+
+const projectFilesFor: {
+  (
+    ruleOptions: Readonly<Record<string, object>>,
+  ): (
+    setup: DecisionPluginSetup,
+  ) => Effect.Effect<Readonly<Record<string, string>>, never, Path.Path>;
+  (
+    setup: DecisionPluginSetup,
+    ruleOptions: Readonly<Record<string, object>>,
+  ): Effect.Effect<Readonly<Record<string, string>>, never, Path.Path>;
+} = Fn.dual(
+  DATA_FIRST_ARITY,
+  (
+    setup: DecisionPluginSetup,
+    ruleOptions: Readonly<Record<string, object>>,
+  ): Effect.Effect<Readonly<Record<string, string>>, never, Path.Path> =>
+    pluginPath.pipe(
+      Effect.map((plugin) => ({
+        "plugin.mjs": `import { createDecisionPlugin } from ${toJson(plugin)};\n\nexport default createDecisionPlugin(${setupSource({ model: TYPESAFE_DEFAULT, ...setup })});\n`,
+        "oxlint.config.ts": configSource({
+          jsPlugins: ["./plugin.mjs"],
+          rules: pipe(
+            setup.rules,
+            Arr.map(({ id }) => [`decision/${id}`, ruleEntry(ruleOptions[id])] as const),
+            Rec.fromEntries,
+          ),
+        }),
+      })),
+    ),
+);
+
+const decisionLines = (run: OxlintRun): readonly string[] =>
+  pipe(
+    Str.split(run.stdout, "\n"),
+    Arr.filter((line) =>
+      pipe(
+        DECISION_PLUGINS,
+        Arr.some((name) => Str.includes(`/${name}(`)(line)),
+      ),
+    ),
+  );
+
+/** @hime5 oxlint-plugin-decision.test.cloudflare.project-run */
+interface ProjectRun {
+  readonly files: Env;
+  readonly options: DecisionPluginSetup;
+  readonly env: Env;
+  readonly format?: string;
+  readonly ruleOptions?: Readonly<Record<string, object>>;
+}
+
+const lintProject = ({
+  files,
+  options,
+  env,
+  format = "unix",
+  ruleOptions,
+}: ProjectRun): Effect.Effect<OxlintRun, PlatformError, Services> =>
+  Effect.scoped(
+    Effect.gen(function* lint() {
+      const project = yield* projectFilesFor(options, ruleOptions ?? {});
+      const cwd = yield* writeProject({ ...files, ...project });
+      return yield* runOxlint({
+        cwd,
+        args: ["--format", format, "-c", "oxlint.config.ts", ...Rec.keys(files)],
+        env,
+      });
+    }),
+  );
+
+const outputOf = (run: OxlintRun): string => `${run.stdout}${run.stderr}`;
 
 type CloudflareTest<Value = void> = Effect.Effect<Value, TestError, Services | MockCloudflare>;
 

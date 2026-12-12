@@ -3,14 +3,17 @@ import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { Array as Arr, Effect, FileSystem, Path, String as Str, pipe } from "effect";
 
-import { TIMEOUT } from "./fixtures.test.support.ts";
-import { packageRoot } from "./oxlint.test.support.ts";
+/** @hime5 oxlint-plugin-decision.test.decision-models-only.timeout */
+const TIMEOUT = 120_000;
+
+/** @hime5 oxlint-plugin-decision.test.decision-models-only.package-root */
+const packageRoot = Path.Path.pipe(Effect.map((path) => path.join(import.meta.dirname, "..")));
 
 /** @hime5 oxlint-plugin-decision.test.decision-models-only.chat-markers */
 const CHAT_MARKERS = ["chat/completions", 'role: "user"', 'role: "system"'] as const;
 
 /** @hime5 oxlint-plugin-decision.test.decision-models-only.test-file */
-const TEST_SUFFIXES = [".test.ts", ".test.support.ts"] as const;
+const TEST_SUFFIXES = [".test.ts", ".test.fixture.ts"] as const;
 
 const isSource = (file: string): boolean =>
   Str.endsWith(".ts")(file) &&
