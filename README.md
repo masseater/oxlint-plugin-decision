@@ -38,7 +38,7 @@ The types and the settings check accept only the decision models in this table.
 
 The plugin ships no rules of its own. You write each rule with `defineDecisionRule` in a plugin file of your own and pass the rules to `createDecisionPlugin`. Then you load that file from `oxlint.config.ts`.
 
-To judge text outside oxlint, such as a Markdown file, call `judgeText({ rule, text, model, timeoutMs, env })`. It returns `violation` with the line, `pass` or `unknown` with the reason, and uses the same cache as the lint rules.
+To judge text outside oxlint, such as a Markdown file, call `judgeText({ rule, text, model, timeoutMs, ci })`. It returns `violation` with the line, `pass` or `unknown` with the reason, and uses the same cache as the lint rules.
 
 ```js
 // decision-plugin.mjs

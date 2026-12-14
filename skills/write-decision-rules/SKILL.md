@@ -1,33 +1,23 @@
 ---
 name: write-decision-rules
-description: >
-  Use when writing, wiring up, or debugging lint rules for @r_masseater/oxlint-plugin-decision: rules
-  phrased as plain-English questions that decision models on Workers AI or the Typesafe API answer about functions, calls,
-  JSX elements, or whole files in an Oxlint run. Covers defineDecisionRule, createDecisionPlugin,
-  enabling the rules in oxlint.config.ts, select, answer kinds, context, per-rule models, settings,
-  explain mode, and keeping request cost under control. Also use when someone wants a lint check
-  that a pattern-based linter cannot express.
+description: Use when adding a lint rule to Oxlint that a pattern cannot express, such as "no personal data in logs" or "a function's name must match what it does", by writing the rule as a plain-English question with @r_masseater/oxlint-plugin-decision. Covers the plugin file, the oxlint.config.ts entries, choosing what code each rule asks about (functions, calls, JSX elements or whole files), the surrounding source the model sees, yes/no, label and severity answers, credentials, settings, per-rule models, and making the rules run in CI. For a rule that already runs but reports the wrong code or nothing, use tune-decision-rules; for checking Markdown or other text outside Oxlint, use judge-text-with-decision-rules.
 ---
 
 # write-decision-rules
 
-This skill exists to teach an agent to author decision rules with @r_masseater/oxlint-plugin-decision, load them into Oxlint, tune their questions and cutoffs, and avoid the mistakes that silently report nothing or send far more paid requests than intended.
-
-The package ships no rules. You write each rule as a yes/no (or pick-one) question with `defineDecisionRule`. You bundle the rules with `createDecisionPlugin` in a plugin file of your own. Then you load that file through `jsPlugins` in `oxlint.config.ts` and turn each rule on by name. Decision models return probabilities, never text. So a rule cannot produce an explanation or a fix.
+The package ships no rules. You write each rule as a question in a plugin file of your own, register that file in `oxlint.config.ts`, and turn each rule on by name. Every match the rule selects is sent to a decision model with the question, and the rule reports when the answer it cares about reaches its `cutoff`.
 
 ## Setup
 
-1. Install the plugin next to Oxlint (`oxlint` >= 1.87.0 is a peer dependency).
+1. Install Oxlint and the plugin. The plugin needs Node.js 26.13.1 or later and the peer dependencies `effect`, `@effect/platform-node-shared` and `@effect/sql-sqlite-node` (^4.1.0).
 
    ```sh
    npm i -D oxlint @r_masseater/oxlint-plugin-decision
-   export CLOUDFLARE_ACCOUNT_ID="..."
-   export CLOUDFLARE_API_TOKEN="..."   # account API token with Workers AI Read
    ```
 
-   Result: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` are set in the shell that runs oxlint. The default model, `cloudflare/@cf/cloudflare/clef-flash`, runs on Workers AI. `typesafe/jev-...` models read `TYPESAFE_API_KEY` instead. Without it the plugin warns once and reports nothing. When `CI` is set, the plugin asks no model at all unless the `ci` setting opts in.
+2. Give the process the credentials of the model. The default model reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (an account API token with Workers AI Read) and goes through the AI Gateway named `default`, or the one in `CLOUDFLARE_AI_GATEWAY_ID`. Other model ids and the variables they read are in the table of [the README](../../README.md). Keep credentials in the environment: the plugin options have no field for them.
 
-2. Write a plugin file that default-exports `createDecisionPlugin`.
+3. Write the plugin file. `createDecisionPlugin` takes the plugin `name` (default `decision`), the `rules`, and the shared options.
 
    ```js
    // decision-plugin.mjs
@@ -35,6 +25,7 @@ The package ships no rules. You write each rule as a yes/no (or pick-one) questi
 
    export default createDecisionPlugin({
      name: "team",
+     ci: "fail",
      rules: [
        defineDecisionRule({
          id: "no-pii-in-logs",
@@ -47,7 +38,7 @@ The package ships no rules. You write each rule as a yes/no (or pick-one) questi
    });
    ```
 
-3. Load the file and turn each rule on as `<plugin name>/<rule id>`.
+4. Load the file and turn each rule on as `<plugin name>/<rule id>`. Keep the plugin file and the config out of the linted files, or their own text is sent to the model as a file to judge.
 
    ```ts
    // oxlint.config.ts
@@ -55,166 +46,191 @@ The package ships no rules. You write each rule as a yes/no (or pick-one) questi
 
    export default defineConfig({
      jsPlugins: ["./decision-plugin.mjs"],
+     ignorePatterns: ["decision-plugin.mjs", "oxlint.config.ts"],
      rules: {
        "team/no-pii-in-logs": "error",
      },
    });
    ```
 
-   Result: `npx oxlint` lints with the rule. A rule that is defined but not listed under `rules` never sends a request. The plugin name defaults to `decision` when `name` is omitted.
-
-`createDecisionPlugin` validates every rule and setting when the plugin loads and throws on a bad value. A typo fails the oxlint run instead of being ignored.
+Result: `npx oxlint -c oxlint.config.ts` on a file that logs `user.email` prints a diagnostic coded `team(no-pii-in-logs)` whose message reads `[no-pii-in-logs] <provider>/<model> answered yes (<score> >= 0.80): <question>`. If it prints nothing, read the warnings on stderr and go to Common Mistakes.
 
 ## Core Patterns
 
-### Pick the target and phrase the question
+### Choose the target
 
-| `target`     | The model reads                                          | The error underlines |
-| ------------ | -------------------------------------------------------- | -------------------- |
-| `"function"` | The whole function; arrows and methods include the name. | The signature line   |
-| `"call"`     | The whole call expression.                               | The whole call       |
-| `"jsx"`      | The whole element, children included.                    | The opening tag      |
-| `"file"`     | The whole file.                                          | The first line       |
+`target` decides which nodes become matches. Each match is one question to the model, and all rules of a file share one request per model.
 
-There is no other target and no selector syntax. With the default `boolean` answer, "yes" means "report this". Phrase the question so that yes is the violation. The wording is the rule. "Does this send personal data" also fires on a legitimate `mailer.send(user.email, ...)`. Adding "to a log or console" stops that. Questions and messages are English sentences. `message` replaces the question in the diagnostic with a short sentence.
+| `target`   | Nodes asked about                                                 | Reported at                        |
+| ---------- | ----------------------------------------------------------------- | ---------------------------------- |
+| `function` | function declarations, function expressions, arrow functions      | the first line of the function     |
+| `call`     | call expressions (`f()`, `a.b()`); `new X()` is not a call target | the whole call                     |
+| `jsx`      | JSX elements                                                      | the opening tag                    |
+| `file`     | the whole file                                                    | line 1, or a line `location` picks |
 
-Every rule has an `id`, a `target`, a `question` and a `cutoff`. The `id` is lowercase words joined by hyphens, unique in the plugin. The `cutoff` is from 0.8 to 1, inclusive. The optional fields are `message`, `select`, `answer`, `context` and `model`. File rules can also set `location`.
+For a function stored in a variable, a property or a class member, the snippet includes the name that holds it, so a question about the function's name works for `const getUser = async () => {}` too ([nodes.ts](../../src/decision/nodes.ts)).
 
-### Narrow matches with `select` before any request
+### Write the question so that "yes" is the violation
 
-`select(node, { name, context })` gets the ESTree node oxlint parsed and returns `true` to ask about it. Rejected matches cost nothing. `name` is the function's own or binding name, the callee as written (`console.error`, `it.only`) or the JSX tag name. It is `undefined` for file rules and for anonymous matches.
+With the default answer, the rule reports when the model's probability of **yes** is at least `cutoff`. Ask about the problem, not about compliance: "Does this call write personal data to a log?" reports leaks, while "Is this call safe?" reports the safe calls. `cutoff` must be between 0.8 and 1. `message` replaces the question in the diagnostic text when the question is long.
+
+### Ask only about the code that matters with `select`
+
+`select(node, { name, context })` runs before anything is sent; return `false` to skip the node. `name` is the source text of the function's name, the callee of a call, or the tag of a JSX element. Skipped nodes cost nothing.
 
 ```js
 defineDecisionRule({
-  id: "test-proves-its-name",
-  target: "call",
-  select: (node) =>
-    node.type === "CallExpression" &&
-    node.callee.type === "Identifier" &&
-    ["it", "test"].includes(node.callee.name),
-  question: "Would this test still pass if the behaviour its name claims were broken?",
+  id: "fetcher-is-read-only",
+  target: "function",
+  question:
+    "Does this function's name describe only reading or fetching data, while its body also writes, logs or sends something?",
   cutoff: 0.8,
+  select: (_node, { name = "" }) => /^(?:get|find|load|fetch)/u.test(name),
+});
+
+defineDecisionRule({
+  id: "no-pii-in-console",
+  target: "call",
+  question: "Does this call write personal data, such as an email or phone number, to the console?",
+  cutoff: 0.8,
+  select: (node) =>
+    node.callee.type === "MemberExpression" &&
+    node.callee.object.type === "Identifier" &&
+    node.callee.object.name === "console",
 });
 ```
 
-Use `select` for structure the AST already answers; leave judgement to the question.
+`select` must be a function; anything else stops the run with an error naming `select`.
 
-### Choose the answer kind
+### Show the model the source around the match with `context`
+
+By default the model sees only the match. `context` adds surrounding source, which the request marks as background for understanding the snippet ([context.ts](../../src/decision/context.ts)):
+
+- `{ scope: "lines", before, after }`: numbered lines around the match, 5 before and 5 after by default.
+- `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, class or block; the whole file when there is none.
+- `{ scope: "file" }`: the whole file.
+- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. Use it for rules that compare a comment with the code it describes.
+
+### Answer with labels or a severity instead of yes/no
+
+`answer` changes the question into a choice; `cutoff` then applies to the probability of the chosen label.
 
 ```js
-// classify: report when the picked label is in `report` and its probability clears cutoff
 defineDecisionRule({
-  id: "stale-comment",
-  target: "function",
-  question: "How does the comment right above this function relate to what the function does?",
+  id: "log-content",
+  target: "call",
+  question: "What does this call write to the log?",
   cutoff: 0.8,
-  context: { scope: "comment" },
   answer: {
     kind: "classify",
-    labels: {
-      accurate: "The comment describes what the code does",
-      stale: "The comment describes behavior the code no longer has",
-      redundant: "The comment repeats the code without adding anything",
-    },
-    report: ["stale"],
+    labels: { safe: "Nothing personal", leaks: "Personal data such as an email or phone number" },
+    report: ["leaks"],
   },
 });
 
-// severity: report when the rating is at least `minimum` (default "warn") and clears cutoff
 defineDecisionRule({
-  id: "security-smell",
+  id: "risky-error-handling",
   target: "function",
-  question: "Does this function handle untrusted input in a way that could be exploited?",
+  question: "Does this function swallow errors that its callers need to see?",
   cutoff: 0.8,
-  answer: { kind: "severity", minimum: "warn" },
+  answer: { kind: "severity", minimum: "error" },
 });
 ```
 
-The kinds are `boolean` (default), `classify`, and `severity`. You never write a schema.
+`classify` needs at least two labels, and every label in `report` must be one of them. `severity` asks for `none`, `info`, `warn` or `error` and reports at `minimum` or above; `minimum` defaults to `warn`.
 
-### Send surrounding source with `context`
+### Point a file rule at a line with `location`
 
-| `context`                                  | Sent with the match                                    |
-| ------------------------------------------ | ------------------------------------------------------ |
-| `{ scope: "node" }` (default)              | Nothing.                                               |
-| `{ scope: "lines", before: 5, after: 5 }`  | Numbered lines around the match; both default to 5.    |
-| `{ scope: "enclosing", kind: "function" }` | The nearest enclosing `function`, `class`, or `block`. |
-| `{ scope: "file" }`                        | The whole file.                                        |
-| `{ scope: "comment" }`                     | The match starting at the comments directly above it.  |
+A `file` rule reports at line 1 unless it has `location: { question, cutoff }`. The model is then asked which numbered line holds the violation, and the report moves there when the line's probability reaches the location cutoff (0.8 to 1). An uncertain answer keeps the report at line 1. `location` is refused on other targets, and a file longer than `maxSnippetChars` (default 4000) is cut and reported at line 1 without the location question.
 
-With `{ scope: "comment" }`, a match needs a comment directly above it. The comment may also sit above the `export` or declaration holding the match. Without one, the match is not asked about at all. Wider context costs more tokens, and an edit anywhere in the context re-asks that file.
+```js
+defineDecisionRule({
+  id: "no-secrets-in-fixtures",
+  target: "file",
+  question: "Does this file contain a real-looking API key, password or private key?",
+  cutoff: 0.9,
+  location: { question: "Select the line that holds the secret.", cutoff: 0.8 },
+});
+```
 
-### Point a file rule at a line
+### Set options in code and override them per project
 
-A `"file"` rule can add `location: { question, cutoff }`. It moves the diagnostic from the first line to the suspected violation. The location `cutoff` must be from 0.8 to 1. An uncertain location keeps the first-line diagnostic. So does a file cut by `maxSnippetChars`.
+The options of `createDecisionPlugin` are `ci`, `timeoutMs` (default 10000, for all requests of one file), `maxSnippetChars` (default 4000), `model` and `explain`. The same keys under `settings.<plugin name>` in `oxlint.config.ts` override the code. One rule's model can be changed in its rule options, which accept only `model`:
 
-### Set models and plugin settings
+```ts
+export default defineConfig({
+  jsPlugins: ["./decision-plugin.mjs"],
+  settings: { team: { ci: "fail", timeoutMs: 20000 } },
+  rules: {
+    "team/no-pii-in-logs": "error",
+    "team/log-content": ["error", { model: "<another model id from the README>" }],
+  },
+});
+```
 
-Settings apply to the whole plugin. Pass them to `createDecisionPlugin` or put them under `settings.<plugin name>` in `oxlint.config.ts`. The config file wins.
+A rule's own `model` field overrides the plugin's, and an array of models asks each model and reports each yes as its own diagnostic. Leave `model` unset to use the default; the README lists every accepted id.
 
-| Setting           | Default                                  | Meaning                                                                                                                                                                                                    |
-| ----------------- | ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `model`           | `"cloudflare/@cf/cloudflare/clef-flash"` | A decision model id (Clef or Jev), or a list; every listed model answers every match.                                                                                                                      |
-| `ci`              | `"off"`                                  | When `CI` is set: `"off"` asks no model and reports nothing. `"fail"` and `"skip"` run the rules in CI; when a model can't be asked, `"fail"` fails the run and `"skip"` warns. A spent budget only warns. |
-| `timeoutMs`       | `10000`                                  | Per-file budget shared by every request, retry, and location refinement.                                                                                                                                   |
-| `maxSnippetChars` | `4000`                                   | Longer snippets are cut and end with `/* ...truncated */`.                                                                                                                                                 |
-| `explain`         | `false`                                  | `true`/`"text"` or `"json"` prints why each match was or wasn't reported, to stderr.                                                                                                                       |
+### Make the rules run in CI
 
-A rule's model comes from the first source that sets one. The rule's options in `oxlint.config.ts` come first, such as `["warn", { model: "typesafe/jev-latest" }]`. Next comes the rule's own `model`, and then `settings.<plugin name>.model`. After that comes the `model` passed to `createDecisionPlugin`. The default comes last.
+When the `CI` variable is set, the default `ci: "off"` asks no model, warns `CI is set, so no decision model is asked`, and lets the run pass. Choose:
 
-When tuning a question or cutoff, or switching models, read [tuning rules](references/tuning.md) first.
+- `ci: "fail"`: ask in CI, and fail the run when credentials are missing or a request fails. A provider answer that says the credit or budget is spent (HTTP 402, 403 or 429) only warns.
+- `ci: "skip"`: ask in CI, but only warn about missing credentials and failed requests, as outside CI.
 
-The plugin asks only Clef and Jev. Other models and custom providers are refused.
+Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes ([runtime.ts](../../src/decision/runtime.ts), [report.ts](../../src/judge-code/report.ts)).
 
 ## Common Mistakes
 
-### HIGH: the API key is put in code or config
+### HIGH: The rules never run in CI
 
 ```js
-// Wrong: there is no apiKey setting; createDecisionPlugin rejects unknown keys
-createDecisionPlugin({ name: "team", apiKey: process.env.KEY, rules });
-
-// Right: export CLOUDFLARE_API_TOKEN, which the provider reads
 createDecisionPlugin({ name: "team", rules });
 ```
 
-Keys are read only from environment variables.
-See `options.ts` and `runtime.ts` in `src/decision/`.
+Under `CI` this asks nothing and passes every file. Set `ci: "fail"` in the plugin or in `settings.team`, and give the CI job the credentials.
 
-### HIGH: a broad target on a whole codebase
+### HIGH: The rule is defined but not turned on
 
-Every match is a paid request unless cached. The plugin has no per-file cap, budget, include/exclude or changed-files option. A `"call"` rule without `select` asks about every call in every linted file. Narrow with `select`, and scope files and rules with oxlint `overrides`. Lint only changed files by passing their paths to oxlint. A list of models multiplies the requests.
+A rule listed in `rules` of the plugin but missing from `rules` of `oxlint.config.ts` sends no request and reports nothing. Add `"<plugin name>/<rule id>": "error"` for every rule ([config.test.ts](../../src/config.test.ts)).
 
-### HIGH: decision rules on in the editor config
+### HIGH: The question asks whether the code is fine
 
-The oxlint editor extension lints on every keystroke. Each edit inside a match is a request that blocks the language server. Keep decision rules off in the config the editor reads. Enable them in an overlay used for pre-push, as below. In CI the rules ask nothing unless `ci` is `"fail"` or `"skip"`.
+"Is this function's name accurate?" answers yes for good code, so the rule reports the good code. Ask whether the problem is present.
 
-```ts
-// oxlint.ci.config.ts
-import { defineConfig } from "oxlint";
+### HIGH: Settings under the wrong key
 
-import base from "./oxlint.config.ts";
+`settings` are read under the plugin's `name`. With `name: "team"`, `settings: { decision: { ci: "fail" } }` is ignored ([plugin.ts](../../src/plugin.ts)).
 
-export default defineConfig({
-  extends: [base],
-  rules: { "team/no-pii-in-logs": "error" },
-});
+### A key written into the plugin file
+
+```js
+createDecisionPlugin({ name: "team", apiKey: "sk-...", rules });
 ```
 
-Run it with `oxlint -c oxlint.ci.config.ts`; outside CI, or with `ci` opted in, it asks the models. Keep `jsPlugins` in the base config so the overlay inherits it.
+The options reject unknown fields (`Expected no excess property`), and a key in a committed file leaks. Credentials come only from the environment.
 
-### MEDIUM: a question where "yes" means "fine"
+### MEDIUM: Values the plugin refuses
 
-Asking whether a function is named well reports the well-named functions. With the `boolean` answer, ask about the violation. Or use `classify` with `report` listing only the bad labels.
+The run stops with `oxlint-plugin-decision: ...` when a `cutoff` is below 0.8 or above 1, an `id` is not lowercase words joined by hyphens or is used twice, `location` is set on a non-file rule, `context.scope` is unknown, a classify `report` names a label not in `labels`, or a model id is not one of the decision models in the README (`model must be a decision model`) ([options.ts](../../src/decision/options.ts)).
 
-### MEDIUM: rule ids that are not lowercase-hyphenated or are repeated
+### MEDIUM: Missing credentials look like a clean run
 
-`id` must match `^[a-z0-9]+(?:-[a-z0-9]+)*$` and be unique within the plugin. `rules` must list at least one rule. Otherwise loading the plugin throws (`src/decision/options.ts`).
+Without the variables, the plugin warns `<VARIABLE> is not set, skipping <provider> models` on stderr and reports nothing, and the exit code is 0. Check stderr after the first run.
 
 ## Completion
 
-1. Run `npx oxlint` (or the CI overlay) on a file that should fail and one that should pass. Result: the failing file gets a diagnostic like `[no-pii-in-logs] cloudflare/... answered yes (0.93 >= 0.80): ...`. The passing file gets none.
-2. If nothing is reported, run once with `OXLINT_DECISION_EXPLAIN=1` and check stderr. A missing match means the target, `select` or `context: { scope: "comment" }` excluded it. An `error` line means the key, timeout or API failed. A low probability means the question or cutoff needs tuning (see [tuning rules](references/tuning.md)).
-3. If the plugin fails to load, fix the rule or setting the thrown error names; do not remove validation.
+1. Run `npx oxlint -c oxlint.config.ts <a file that breaks the rule> <a file that follows it>` with the credentials set. The first file gets a `<plugin name>(<rule id>)` diagnostic and the second gets none.
+2. Run the same command with `CI=1`. With `ci: "fail"` or `"skip"` the diagnostic still appears; stderr does not say `CI is set, so no decision model is asked`.
+3. Answers are cached in the SQLite database `node_modules/.cache/oxlint-plugin-decision/answers.db` under the working directory, so a second run sends no request for unchanged code, question, context and model.
 
-This skill describes [`src`](../../src), [`README.md`](../../README.md), [`src/skill-write-decision-rules.task.md`](../../src/skill-write-decision-rules.task.md) and [`src/skill-write-decision-rules.test.ts`](../../src/skill-write-decision-rules.test.ts).
+When a rule reports the wrong code or nothing, read <skill:@r_masseater/oxlint-plugin-decision#tune-decision-rules>.
+
+## 出典
+
+- [README](../../README.md)
+- [types.ts](../../src/decision/types.ts)
+- [schema.ts](../../src/decision/schema.ts)
+- [answer.ts](../../src/decision/answer.ts)
+- [visitor.ts](../../src/judge-code/visitor.ts)
+- [override.ts](../../src/judge-code/override.ts)
+- [example.test.fixture.ts](../../src/example.test.fixture.ts)
