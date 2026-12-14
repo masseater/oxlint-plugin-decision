@@ -55,7 +55,7 @@
     "@effect/vitest": "catalog:",
     "@oxlint/plugins": "catalog:",
     "@r_masseater/lint-host": "workspace:*",
-    "@r_masseater/node-repo": "workspace:>=0.1.0",
+    "@r_masseater/node-repo": "workspace:>=0.10.0",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
     "oxlint": "catalog:",
