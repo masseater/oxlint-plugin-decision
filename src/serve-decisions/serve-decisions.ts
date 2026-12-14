@@ -86,10 +86,10 @@ const store = Effect.fn("store")(function* store(
 ) {
   yield* Effect.forEach(
     entries,
-    ({ id, file }: QuestionCache) =>
+    ({ id, key }: QuestionCache) =>
       Option.match(Option.fromUndefinedOr(response.answers[id]), {
         onNone: () => Effect.void,
-        onSome: (answer) => writeCache(file, { model: response.model, answer }).pipe(Effect.ignore),
+        onSome: (answer) => writeCache(key, { model: response.model, answer }).pipe(Effect.ignore),
       }),
     { concurrency: "unbounded", discard: true },
   );

@@ -50,6 +50,7 @@
   "devDependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
     "@effect/tsgo": "catalog:stack",
     "@effect/vitest": "catalog:",
     "@oxlint/plugins": "catalog:",
@@ -63,6 +64,7 @@
   "peerDependencies": {
     "@effect/platform-node": "^4.1.0",
     "@effect/platform-node-shared": "^4.1.0",
+    "@effect/sql-sqlite-node": "^4.1.0",
     "effect": "^4.1.0",
     "oxlint": ">=1.94.0"
   },

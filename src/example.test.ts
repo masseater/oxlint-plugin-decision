@@ -2,6 +2,8 @@ import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { inSqliteStore } from "@r_masseater/node-repo/sqlite-store";
+import type { StoreUse } from "@r_masseater/node-repo/sqlite-store";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -20,10 +22,9 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { Scope } from "effect";
+import type { PlatformError, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
-import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
@@ -37,6 +38,14 @@ import {
   DECISION_PLUGINS,
   PASSED_ENV,
 } from "./example.test.fixture.ts";
+
+const inAnswerCache = <Value, Failure>(
+  cwd: string,
+  use: StoreUse<Value, Failure>,
+): Effect.Effect<Value> =>
+  inSqliteStore({ file: `${cwd}/node_modules/.cache/${PREFIX}/answers.db` }, use).pipe(
+    Effect.orDie,
+  );
 
 /** @hime5 oxlint-plugin-decision.test.example.env */
 type Env = Readonly<Record<string, string>>;
@@ -60,7 +69,7 @@ type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildPro
 
 /** @hime5 oxlint-plugin-decision.test.example.test-error */
 type TestError =
-  | PlatformError
+  | PlatformError.PlatformError
   | Schema.SchemaError
   | Config.ConfigError
   | HttpServerError.ServeError;
@@ -99,8 +108,6 @@ const NO_HITS = 0;
 const FIRST_HIT = 1;
 /** @hime5 oxlint-plugin-decision.test.example.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
-/** @hime5 oxlint-plugin-decision.test.example.cache-dir */
-const CACHE_DIR = `node_modules/.cache/${PREFIX}`;
 
 /** @hime5 oxlint-plugin-decision.test.example.question-schema */
 const QuestionSchema = Schema.Struct({
@@ -307,9 +314,6 @@ const inPackage = (...segments: readonly string[]): Effect.Effect<string, never,
 /** @hime5 oxlint-plugin-decision.test.example.plugin-path */
 const pluginPath = inPackage("dist", "index.mjs");
 
-const cacheDirOf = (root: string): Effect.Effect<string, never, Path.Path> =>
-  Path.Path.pipe(Effect.map((path) => path.join(root, CACHE_DIR)));
-
 const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
   pipe(
     PASSED_ENV,
@@ -335,7 +339,7 @@ const runOxlint = ({
   cwd,
   args,
   env,
-}: OxlintCall): Effect.Effect<OxlintRun, PlatformError, Services> =>
+}: OxlintCall): Effect.Effect<OxlintRun, PlatformError.PlatformError, Services> =>
   Effect.scoped(
     Effect.gen(function* run() {
       const bin = yield* inPackage("node_modules", "oxlint", "bin", "oxlint");
@@ -355,7 +359,7 @@ const runOxlint = ({
 
 const writeProject = (
   files: Readonly<Record<string, string>>,
-): Effect.Effect<string, PlatformError, Services | Scope.Scope> =>
+): Effect.Effect<string, PlatformError.PlatformError, Services | Scope.Scope> =>
   Effect.gen(function* write() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -431,7 +435,7 @@ const encodeJsonString = Schema.encodeEffect(Schema.fromJsonString(Schema.String
 
 const writeExampleProject: Effect.Effect<
   string,
-  PlatformError | Schema.SchemaError,
+  PlatformError.PlatformError | Schema.SchemaError,
   Services | Scope.Scope
 > = Effect.gen(function* write() {
   const dist = yield* pluginPath;
@@ -451,7 +455,7 @@ const lintExampleIn = (
   cwd: string,
   env: Env,
   format: string,
-): Effect.Effect<OxlintRun, PlatformError, Services> =>
+): Effect.Effect<OxlintRun, PlatformError.PlatformError, Services> =>
   runOxlint({
     cwd,
     args: ["--format", format, "-c", "oxlint.config.ts", "."],
@@ -461,7 +465,7 @@ const lintExampleIn = (
 const lintExample = (
   env: Env,
   format: string,
-): Effect.Effect<OxlintRun, PlatformError | Schema.SchemaError, Services> =>
+): Effect.Effect<OxlintRun, PlatformError.PlatformError | Schema.SchemaError, Services> =>
   Effect.scoped(
     Effect.gen(function* lint() {
       const cwd = yield* writeExampleProject;
@@ -555,21 +559,13 @@ const oneRequestPerFile = Effect.gen(function* test() {
   );
 });
 
-const corruptCache = (
-  root: string,
-): Effect.Effect<void, TestError, FileSystem.FileSystem | Path.Path> =>
+const corruptCache = (root: string): Effect.Effect<void> =>
   Effect.gen(function* corrupt() {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const dir = yield* cacheDirOf(root);
-    const entries = yield* fs.readDirectory(dir);
-    yield* Effect.all(
-      pipe(
-        entries,
-        Arr.map((entry) => fs.writeFileString(path.join(dir, entry), "{}")),
-      ),
-      { concurrency: 1 },
-    );
+    const keys = yield* inAnswerCache(root, (store) => store.keys);
+    yield* Effect.forEach(keys, (key) => inAnswerCache(root, (store) => store.set(key, "{}")), {
+      concurrency: 1,
+      discard: true,
+    });
   });
 
 /** @hime5 oxlint-plugin-decision.test.example.caches-answers */

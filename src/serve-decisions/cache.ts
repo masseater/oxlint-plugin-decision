@@ -1,16 +1,17 @@
+import { sqliteStore } from "@r_masseater/node-repo/sqlite-store";
+import type { SqliteStore } from "@r_masseater/node-repo/sqlite-store";
 import {
   Array as Arr,
-  Clock,
   Effect,
-  FileSystem,
   Function as Fn,
+  Layer,
   Option,
-  Path,
   Record as Rec,
   Schema,
   pipe,
 } from "effect";
 import { Digest } from "effect/crypto";
+import { KeyValueStore } from "effect/persistence";
 
 import { AnswerSchema, PREFIX, parseVerdicts, snippetRefOf } from "#/decision/index.ts";
 import type { Answer, DecisionRequest, DecisionResponse } from "#/decision/index.ts";
@@ -25,6 +26,14 @@ const CACHE_VERSION = 8;
  * @internal
  */
 export const CACHE_DIR = `node_modules/.cache/${PREFIX}`;
+
+/** @hime5 oxlint-plugin-decision.cache.answers-file */
+const ANSWERS_FILE = "answers.db";
+
+/** @internal */
+export const answerStore: Layer.Layer<SqliteStore> = sqliteStore({
+  file: `${CACHE_DIR}/${ANSWERS_FILE}`,
+}).pipe(Layer.orDie);
 
 const encodeJson = (value: unknown): Effect.Effect<string> =>
   Schema.encodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(value).pipe(Effect.orDie);
@@ -44,12 +53,10 @@ const keyOf = (endpoint: string, request: DecisionRequest, id: string): unknown 
   };
 };
 
-const cacheFile = Effect.fn("cacheFile")(function* cacheFile(key: unknown) {
+const cacheKey = Effect.fn("cacheKey")(function* cacheKey(key: unknown) {
   const digest = yield* Digest.Digest;
-  const path = yield* Path.Path;
   const json = yield* encodeJson(key);
-  const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(json));
-  return path.resolve(CACHE_DIR, `${hash}.json`);
+  return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(json));
 });
 
 /** @hime5 oxlint-plugin-decision.cache.cached-answer-schema */
@@ -72,7 +79,7 @@ const decodeCached = Schema.decodeOption(Schema.fromJsonString(CachedAnswerSchem
  */
 export interface QuestionCache {
   readonly id: string;
-  readonly file: string;
+  readonly key: string;
   readonly cached: Option.Option<CachedAnswer>;
 }
 
@@ -134,15 +141,16 @@ const readOne = Effect.fn("readOne")(function* readOne(
   request: DecisionRequest,
   id: string,
 ) {
-  const fs = yield* FileSystem.FileSystem;
-  const file = yield* cacheFile(keyOf(endpoint, request, id));
-  const text = yield* fs.readFileString(file).pipe(Effect.option);
+  const store = yield* KeyValueStore.KeyValueStore;
+  const key = yield* cacheKey(keyOf(endpoint, request, id));
+  const text = yield* store.get(key).pipe(Effect.option);
   const cached: Option.Option<CachedAnswer> = pipe(
     text,
+    Option.flatMap(Option.fromUndefinedOr),
     Option.flatMap(decodeCached),
     Option.filter(validFor(request, id)),
   );
-  return { id, file, cached } satisfies QuestionCache;
+  return { id, key, cached } satisfies QuestionCache;
 });
 
 /** @internal */
@@ -178,21 +186,16 @@ export const cachedAnswers = (
 
 /** @internal */
 export const writeCache = Effect.fn("writeCache")(function* writeCache(
-  file: string,
+  key: string,
   cached: CachedAnswer,
 ) {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const now = yield* Clock.currentTimeMillis;
-  const temp = `${file}.tmp-${String(now)}`;
+  const store = yield* KeyValueStore.KeyValueStore;
   const json = yield* encodeJson(cached);
-  yield* fs.makeDirectory(path.dirname(file), { recursive: true });
-  yield* fs.writeFileString(temp, json);
-  yield* fs.rename(temp, file);
+  yield* store.set(key, json);
 });
 
 /**
  * @hime5 oxlint-plugin-decision.cache.cache-services
  * @internal
  */
-export type CacheServices = Digest.Digest | FileSystem.FileSystem | Path.Path;
+export type CacheServices = Digest.Digest | KeyValueStore.KeyValueStore;

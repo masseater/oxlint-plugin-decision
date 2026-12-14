@@ -5,6 +5,8 @@ import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { OtlpSerialization, OtlpTracer } from "effect/observability";
 
+import { answerStore } from "./cache.ts";
+
 /** @hime5 oxlint-plugin-decision.services.tracing */
 const tracing = OtlpTracer.layerFromConfig({
   resource: { serviceName: "oxlint-plugin-decision" },
@@ -20,4 +22,5 @@ export const workerServices: [
   typeof layerDigest,
   typeof FetchHttpClient.layer,
   typeof tracing,
-] = [fileSystem, path, layerDigest, FetchHttpClient.layer, tracing];
+  typeof answerStore,
+] = [fileSystem, path, layerDigest, FetchHttpClient.layer, tracing, answerStore];
