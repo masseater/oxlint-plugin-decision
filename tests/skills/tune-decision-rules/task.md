@@ -6,4 +6,6 @@ Starting point: the `decision-plugin.mjs` of that task and the same `fail.js` an
 
 The task is done when `oxlint -c oxlint.config.ts fail.js pass.js` still exits 1 and its output carries one JSON record with a verdict for the reported call in `fail.js` and one with `"reported": false` for a call in `pass.js`.
 
+## Check
+
 The check is the `tune-decision-rules` cases of [skill-tasks.test.ts](../../../src/skill-tasks.test.ts). It rejects `explain` set in the rule options and `explain: true`, which prints text.

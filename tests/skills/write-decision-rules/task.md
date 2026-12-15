@@ -6,4 +6,6 @@ Starting point: a project with `fail.js` (logs `user.email` and `user.phone`) an
 
 The task is done when `oxlint -c oxlint.config.ts fail.js pass.js`, run with `CI=true`, exits 1 and reports `fail.js` under `team(no-pii-in-logs)`, reports nothing for `pass.js`, and neither file holds the key.
 
+## Check
+
 The check is the `write-decision-rules` cases of [skill-tasks.test.ts](../../../src/skill-tasks.test.ts), with the fixtures in [skill-tasks.test.fixture.ts](../../../src/skill-tasks.test.fixture.ts). It runs Oxlint against a mock System One server and rejects the plugin left on the default `ci` and the rule left out of `oxlint.config.ts`.

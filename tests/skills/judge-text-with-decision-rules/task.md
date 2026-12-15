@@ -4,4 +4,6 @@ A team keeps standing rules in `notes.md` and wants CI to fail when a note recor
 
 The task is done when, with `CI=true`, `node check-notes.mjs` exits 1 and prints `notes.md:<line>:` for a note that records finished work, exits 0 for a note that states a rule, and exits 1 when the credentials are missing instead of passing unchecked.
 
+## Check
+
 The check is the `judge-text-with-decision-rules` cases of [skill-tasks.test.ts](../../../src/skill-tasks.test.ts). It rejects a script that leaves `ci` at its default and a script that treats an unknown result as a pass.
