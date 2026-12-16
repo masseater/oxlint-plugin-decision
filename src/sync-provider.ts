@@ -1,4 +1,4 @@
-import { reasonOf as messageOf } from "@r_masseater/quinvaro/cause";
+import { reasonOf as messageOf } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
 import { createSyncFn } from "synckit";
 import type { Syncify } from "synckit";

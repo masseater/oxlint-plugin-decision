@@ -13,8 +13,9 @@ import {
 import { Digest } from "effect/crypto";
 import { KeyValueStore } from "effect/persistence";
 
-import { AnswerSchema, PREFIX, parseVerdicts, snippetRefOf } from "#/decision/index.ts";
+import { PREFIX, parseVerdicts, snippetRefOf } from "#/decision/index.ts";
 import type { Answer, DecisionRequest, DecisionResponse } from "#/decision/index.ts";
+import { Answer as AnswerSchema } from "#/read-answer.ts";
 
 /** @hime5 oxlint-plugin-decision.cache.data-first-arity */
 const DATA_FIRST_ARITY = 2;

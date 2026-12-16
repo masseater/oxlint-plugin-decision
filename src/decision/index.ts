@@ -1,4 +1,4 @@
-export { AnswerSchema, BOOLEAN_ANSWER, isReported } from "./answer.ts";
+export { BOOLEAN_ANSWER, isReported } from "./answer.ts";
 export { OUT_OF_BUDGET } from "./budget.ts";
 export { commentedSnippetOf, contextOf, lacksComment } from "./context.ts";
 export { defineDecisionRule } from "./define.ts";

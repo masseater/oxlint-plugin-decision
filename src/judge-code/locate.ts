@@ -1,5 +1,5 @@
 import type { Location } from "@oxlint/plugins";
-import { reasonOf } from "@r_masseater/quinvaro/cause";
+import { reasonOf } from "@r_masseater/quinvaro";
 import { Effect, Option, Function as Fn } from "effect";
 
 import {

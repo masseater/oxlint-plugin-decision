@@ -9,9 +9,6 @@ const MINIMUM_LABELS = 2;
 /** @hime5 oxlint-plugin-decision.schema.non-negative-int */
 const NonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(NONE));
 
-/** @hime5 oxlint-plugin-decision.schema.probability */
-export const Probability = Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 1 }));
-
 /** @hime5 oxlint-plugin-decision.schema.confident */
 export const CONFIDENT = 0.8;
 

@@ -1,15 +1,9 @@
 import { Option, Result, Schema, Record as Rec, Function as Fn } from "effect";
 
-import { Probability, RuleAnswerSchema, SeveritySchema } from "./schema.ts";
-import type {
-  Answer,
-  ChoiceAnswer,
-  NoulAnswer,
-  Question,
-  RuleAnswer,
-  Severity,
-  Verdict,
-} from "./types.ts";
+import { choiceOf, noulOf, probabilityOfChoice } from "#/read-answer.ts";
+
+import { RuleAnswerSchema, SeveritySchema } from "./schema.ts";
+import type { Answer, Question, RuleAnswer, Severity, Verdict } from "./types.ts";
 
 /** @hime5 oxlint-plugin-decision.answer.data-first-arity */
 const DATA_FIRST_ARITY = 2;
@@ -44,41 +38,7 @@ export const decodeRuleAnswer = (answer: unknown): Result.Result<RuleAnswer, str
   return Result.fail(decoded.failure.message);
 };
 
-/** @hime5 oxlint-plugin-decision.answer.noul-answer-schema */
-const NoulAnswerSchema = Schema.Struct({ type: Schema.Literal("noul"), noul: Probability });
-
-/** @hime5 oxlint-plugin-decision.answer.choice-answer-schema */
-const ChoiceAnswerSchema = Schema.Struct({
-  type: Schema.Literal("choice"),
-  choice: Schema.String,
-  probabilities: Schema.optional(Schema.Record(Schema.String, Probability)),
-} satisfies Partial<Record<keyof ChoiceAnswer, Schema.Top>>);
-
 /** @hime5 oxlint-plugin-decision.answer.answer-schema */
-export const AnswerSchema = Schema.Union([NoulAnswerSchema, ChoiceAnswerSchema]);
-
-const decodeNoul = Schema.decodeOption(NoulAnswerSchema);
-
-const decodeChoice = Schema.decodeOption(ChoiceAnswerSchema);
-
-const isNoul = (answer: Answer): answer is NoulAnswer => answer.type === "noul";
-
-const isChoice = (answer: Answer): answer is ChoiceAnswer => answer.type === "choice";
-
-export const noulOf = (answer: Answer | undefined): Option.Option<NoulAnswer> =>
-  Option.fromUndefinedOr(answer).pipe(Option.filter(isNoul), Option.flatMap(decodeNoul));
-
-export const choiceOf = (answer: Answer | undefined): Option.Option<ChoiceAnswer> =>
-  Option.fromUndefinedOr(answer).pipe(Option.filter(isChoice), Option.flatMap(decodeChoice));
-
-export const probabilityOfChoice = ({
-  choice,
-  probabilities,
-}: ChoiceAnswer): Option.Option<number> =>
-  Option.fromUndefinedOr(probabilities).pipe(
-    Option.flatMap((byLabel) => Option.fromUndefinedOr(byLabel[choice])),
-  );
-
 export const questionFor: {
   (instructions: string): (answer: RuleAnswer) => Question;
   (answer: RuleAnswer, instructions: string): Question;

@@ -1,4 +1,4 @@
-import { trimSlashes } from "@r_masseater/quinvaro/path";
+import { trimSlashes } from "@r_masseater/quinvaro";
 import { Config, Effect, String as Str } from "effect";
 
 import type { WireRequest } from "#/decision/index.ts";

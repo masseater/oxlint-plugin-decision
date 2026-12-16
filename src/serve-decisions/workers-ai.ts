@@ -1,8 +1,9 @@
 import { toJson } from "@r_masseater/node-repo/text";
-import { Array as Arr, Config, Effect, Option, String as Str, pipe } from "effect";
+import { Config, Effect, String as Str } from "effect";
 
 import { PREFIX } from "#/decision/index.ts";
 import type { WireRequest } from "#/decision/index.ts";
+import { modelNameOf } from "#/read-answer.ts";
 
 import { appContext } from "./app-context.ts";
 import { sendSystemOne } from "./system-one.ts";
@@ -17,9 +18,6 @@ const DEFAULT_API_URL = "https://api.cloudflare.com/client/v4";
 /** @hime5 oxlint-plugin-decision.workers-ai.run-path */
 const RUN_PATH = "/ai/run";
 
-/** @hime5 oxlint-plugin-decision.workers-ai.model-name */
-const SEPARATOR = "/";
-
 const accountUrl = ({ api, account }: Readonly<{ api: string; account: string }>): string =>
   `${stripTrailingSlashes(Str.trim(api))}/accounts/${Str.trim(account)}`;
 
@@ -31,14 +29,6 @@ export const workersAiEndpoint: Config.Config<string> = Config.all({
   api: Config.String("CLOUDFLARE_API_BASE_URL").pipe(Config.withDefault(DEFAULT_API_URL)),
   account: Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID"),
 }).pipe(Config.map(accountUrl));
-
-const modelNameOf = (model: string): string =>
-  pipe(
-    Str.split(model, SEPARATOR),
-    Arr.last,
-    Option.filter(Str.isNonEmpty),
-    Option.getOrElse(() => model),
-  );
 
 /** @internal */
 export const sendWorkersAi = Effect.fn("sendWorkersAi")(function* sendWorkersAi(

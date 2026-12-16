@@ -1,4 +1,4 @@
-import { withoutSuffix } from "@r_masseater/quinvaro/path";
+import { withoutSuffix } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Config,

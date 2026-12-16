@@ -1,4 +1,4 @@
-import { reasonOf } from "@r_masseater/quinvaro/cause";
+import { reasonOf } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, MutableRef, Option, pipe } from "effect";
 import type { Config } from "effect";
 import type { HttpClient } from "effect/http";

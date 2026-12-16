@@ -25,6 +25,7 @@ import type {
   Verdict,
   WireRequest,
 } from "#/decision/index.ts";
+import { probabilitiesOf as probabilitiesIn } from "#/read-answer.ts";
 
 import { asText } from "./explain-text.ts";
 import type { Explanation } from "./explain-text.ts";
@@ -120,13 +121,6 @@ const fromEnv = (value: string): ExplainMode =>
 
 const explainModeOf = (setting: ExplainSetting): ExplainMode =>
   Option.match(envOf(EXPLAIN_ENV), { onNone: () => fromSetting(setting), onSome: fromEnv });
-
-const probabilitiesIn = (answer: Answer): Option.Option<Readonly<Record<string, number>>> => {
-  if (answer.type === "noul") {
-    return Option.some({ yes: answer.noul });
-  }
-  return Option.fromUndefinedOr(answer.probabilities);
-};
 
 const probabilitiesOf = (answer: Answer | undefined): Readonly<Record<string, number>> =>
   Option.fromUndefinedOr(answer).pipe(

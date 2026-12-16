@@ -1,6 +1,6 @@
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import { reasonOf } from "@r_masseater/quinvaro/cause";
+import { reasonOf } from "@r_masseater/quinvaro";
 import { Effect, Layer, Match, Option, String as Str } from "effect";
 
 import { envOf, failsInCi, runOrElse, warnOnce } from "#/decision/index.ts";

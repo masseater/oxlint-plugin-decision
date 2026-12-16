@@ -11,7 +11,8 @@ import {
   Function as Fn,
 } from "effect";
 
-import { choiceOf, probabilityOfChoice } from "./answer.ts";
+import { choiceOf, probabilityOfChoice } from "#/read-answer.ts";
+
 import type { Answer, ChoiceQuestion, LineRange, RequestMatch, RuleLocation } from "./types.ts";
 
 /** @hime5 oxlint-plugin-decision.location.data-first-arity */

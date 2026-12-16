@@ -1,9 +1,10 @@
-import { Array as Arr, Effect, Option, Schedule, Schema, pipe } from "effect";
+import { Effect, Option, Schedule, Schema } from "effect";
 import type { Redacted } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
-import { AnswerSchema, OUT_OF_BUDGET } from "#/decision/index.ts";
+import { OUT_OF_BUDGET } from "#/decision/index.ts";
 import type { DecisionResponse, WireRequest } from "#/decision/index.ts";
+import { Answer, errorMessageOf } from "#/read-answer.ts";
 
 /** @hime5 oxlint-plugin-decision.system-one.first-redirect */
 const FIRST_REDIRECT = 300;
@@ -20,44 +21,18 @@ const RETRY_EXPONENT = 2;
 /** @hime5 oxlint-plugin-decision.system-one.decisions-schema */
 const Decisions = Schema.Struct({
   model: Schema.String,
-  answers: Schema.Record(Schema.String, AnswerSchema),
+  answers: Schema.Record(Schema.String, Answer),
 });
 
 /** @hime5 oxlint-plugin-decision.system-one.envelope-schema */
 const Envelope = Schema.Struct({ result: Decisions });
-
-/** @hime5 oxlint-plugin-decision.system-one.error-message-schema */
-const ErrorMessage = Schema.Struct({ message: Schema.String });
-
-/** @hime5 oxlint-plugin-decision.system-one.error-body-schema */
-const ErrorBody = Schema.Union([
-  Schema.Struct({ errors: Schema.NonEmptyArray(ErrorMessage) }),
-  Schema.Struct({ detail: ErrorMessage }),
-]);
-
-const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
-
-const messageOfBody = (body: unknown): string =>
-  Option.match(decodeErrorBody(body), {
-    onNone: () => "request failed",
-    onSome: (decoded) => {
-      if ("detail" in decoded) {
-        return decoded.detail.message;
-      }
-      return pipe(
-        decoded.errors,
-        Arr.map(({ message }) => message),
-        Arr.join("; "),
-      );
-    },
-  });
 
 const failureOf = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<never, string> =>
   response.json.pipe(
     Effect.option,
     Effect.flatMap((body) =>
       Effect.fail(
-        `http ${String(response.status)}: ${body.pipe(Option.getOrUndefined, messageOfBody)}`,
+        `http ${String(response.status)}: ${body.pipe(Option.getOrUndefined, errorMessageOf)}`,
       ),
     ),
   );
