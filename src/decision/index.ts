@@ -36,7 +36,6 @@ export { CiBehaviorSchema, TargetSchema } from "./schema.ts";
 export {
   envOf,
   failsInCi,
-  messageOf,
   missingEnvOf,
   nowMs,
   OFF_IN_CI,

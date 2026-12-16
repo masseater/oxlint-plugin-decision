@@ -1,9 +1,10 @@
+import { reasonOf } from "@r_masseater/quinvaro/cause";
 import { Array as Arr, Effect, MutableRef, Option, pipe } from "effect";
 import type { Config } from "effect";
 import type { HttpClient } from "effect/http";
 import { runAsWorker } from "synckit";
 
-import { OUT_OF_BUDGET, mergeResponses, messageOf } from "#/decision/index.ts";
+import { OUT_OF_BUDGET, mergeResponses } from "#/decision/index.ts";
 import type {
   DecideInput,
   DecideResult,
@@ -142,13 +143,6 @@ const decide = Effect.fn("decide")(function* decide(transport: Transport, input:
   }
   return { response: yield* askMissing(transport, { endpoint, entries }, input), cached: false };
 });
-
-const reasonOf = (error: unknown): string => {
-  if (typeof error === "string") {
-    return error;
-  }
-  return messageOf(error);
-};
 
 const decideOne = (
   transport: Transport,

@@ -1,8 +1,9 @@
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { reasonOf } from "@r_masseater/quinvaro/cause";
 import { Effect, Layer, Match, Option, String as Str } from "effect";
 
-import { envOf, failsInCi, messageOf, runOrElse, warnOnce } from "#/decision/index.ts";
+import { envOf, failsInCi, runOrElse, warnOnce } from "#/decision/index.ts";
 import type { ResolvedOptions } from "#/decision/index.ts";
 
 import { typesafe } from "./typesafe.ts";
@@ -31,15 +32,9 @@ const options: ResolvedOptions = {
   rules: [],
 };
 
-/** @hime5 oxlint-plugin-decision.test.runtime.describes-errors */
-const describesErrors = Effect.sync(() => {
-  strictEqual(messageOf(new Error("boom")), "boom");
-  strictEqual(messageOf("plain"), "plain");
-});
-
 /** @hime5 oxlint-plugin-decision.test.runtime.falls-back */
 const fallsBack = Effect.sync(() => {
-  strictEqual(runOrElse(Effect.fail("nope"), messageOf), "nope");
+  strictEqual(runOrElse(Effect.fail("nope"), reasonOf), "nope");
 });
 
 /** @hime5 oxlint-plugin-decision.test.runtime.reads-env */
@@ -74,8 +69,6 @@ const reportsWorkerFailure = Effect.sync(() => {
 });
 
 layer(Layer.empty)("runtime helpers", (it) => {
-  it.effect("describes errors and non-errors", () => describesErrors);
-
   it.effect("falls back when an effect fails", () => fallsBack);
 
   it.effect("reads optional environment variables", () => readsEnv);

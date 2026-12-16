@@ -1,3 +1,4 @@
+import { withoutSuffix } from "@r_masseater/quinvaro/path";
 import {
   Array as Arr,
   Config,
@@ -51,12 +52,7 @@ const contextOf = Effect.gen(function* contextOf() {
   return "local";
 });
 
-const stripTrailingSlash = (raw: string): string => {
-  if (Str.endsWith("/")(raw)) {
-    return Str.slice(ZERO, raw.length - ONE)(raw);
-  }
-  return raw;
-};
+const stripTrailingSlash = withoutSuffix("/");
 
 const stripGitSuffix = (raw: string): string => {
   const withoutSlash = stripTrailingSlash(raw);

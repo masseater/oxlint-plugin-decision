@@ -1,4 +1,5 @@
 import type { Location } from "@oxlint/plugins";
+import { reasonOf } from "@r_masseater/quinvaro/cause";
 import { Effect, Option, Function as Fn } from "effect";
 
 import {
@@ -10,7 +11,6 @@ import {
   selectedLocation,
   locationRefOf,
   parseVerdicts,
-  messageOf,
   nowMs,
   runOrElse,
 } from "#/decision/index.ts";
@@ -74,7 +74,7 @@ export const verdictsOf: {
       verdicts: parseVerdicts(result.response, request),
       cached: result.cached,
     })),
-    (cause) => ({ ok: false, reason: messageOf(cause) }),
+    (cause) => ({ ok: false, reason: reasonOf(cause) }),
   );
 });
 

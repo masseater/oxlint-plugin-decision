@@ -1,3 +1,4 @@
+import { trimSlashes } from "@r_masseater/quinvaro/path";
 import { Config, Effect, String as Str } from "effect";
 
 import type { WireRequest } from "#/decision/index.ts";
@@ -10,20 +11,8 @@ const DEFAULT_BASE_URL = "https://api.typesafe.ai";
 /** @hime5 oxlint-plugin-decision.typesafe.system-one-path */
 const SYSTEM_ONE_PATH = "/v1/systemone";
 
-/** @hime5 oxlint-plugin-decision.typesafe.trailing-slashes */
-const ZERO = 0;
-
-/** @hime5 oxlint-plugin-decision.typesafe.step */
-const ONE = 1;
-
 /** @internal */
-export const stripTrailingSlashes = (url: string): string => {
-  let end = url.length;
-  while (end > ZERO && url[end - ONE] === "/") {
-    end -= ONE;
-  }
-  return Str.slice(ZERO, end)(url);
-};
+export const stripTrailingSlashes = trimSlashes({ trailing: true });
 
 /**
  * @hime5 oxlint-plugin-decision.typesafe.endpoint

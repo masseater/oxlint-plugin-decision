@@ -56,6 +56,7 @@
     "@oxlint/plugins": "catalog:",
     "@r_masseater/lint-host": "workspace:*",
     "@r_masseater/node-repo": "workspace:>=0.10.0",
+    "@r_masseater/quinvaro": "workspace:*",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
     "oxlint": "catalog:",

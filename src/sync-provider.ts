@@ -1,8 +1,9 @@
+import { reasonOf as messageOf } from "@r_masseater/quinvaro/cause";
 import { Array as Arr, Effect, Option, String as Str, pipe } from "effect";
 import { createSyncFn } from "synckit";
 import type { Syncify } from "synckit";
 
-import { messageOf, runOrElse } from "#/decision/index.ts";
+import { runOrElse } from "#/decision/index.ts";
 import type { DecideInput, DecideResult, DecisionProvider } from "#/decision/index.ts";
 
 /** @hime5 oxlint-plugin-decision.sync-provider.backstop-ms */
