@@ -63,16 +63,10 @@
     "vite-plus": "catalog:stack"
   },
   "peerDependencies": {
-    "@effect/platform-node": "^4.1.0",
     "@effect/platform-node-shared": "^4.1.0",
     "@effect/sql-sqlite-node": "^4.1.0",
     "effect": "^4.1.0",
     "oxlint": ">=1.94.0"
-  },
-  "peerDependenciesMeta": {
-    "@effect/platform-node": {
-      "optional": true
-    }
   },
   "engines": {
     "node": ">=26.13.1"
