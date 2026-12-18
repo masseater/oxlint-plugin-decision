@@ -33,8 +33,18 @@ const MINIMUM_WIDTH = 1;
 /** @hime5 oxlint-plugin-decision.location.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
 
-export const sourceLines = (text: string): readonly string[] =>
-  Str.split(text, /\r\n|[\n\r\u2028\u2029]/u);
+/** @hime5 oxlint-plugin-decision.location.line-feed */
+const LINE_FEED = "\n";
+
+/** @hime5 oxlint-plugin-decision.location.other-line-terminators */
+const OTHER_LINE_TERMINATORS = ["\r\n", "\r", "\u2028", "\u2029"] as const;
+
+export const sourceLines = (text: string): readonly string[] => {
+  const fed = Arr.reduce(OTHER_LINE_TERMINATORS, text, (rest, terminator) =>
+    Str.replaceAll(terminator, LINE_FEED)(rest),
+  );
+  return Str.split(fed, LINE_FEED);
+};
 
 /** @hime5 oxlint-plugin-decision.location.located-match */
 export type LocatedMatch = RequestMatch & {
