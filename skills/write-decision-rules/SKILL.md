@@ -12,7 +12,7 @@ The package ships no rules. You write each rule as a question in a plugin file o
 1. Install Oxlint and the plugin. The plugin needs Node.js 26.13.1 or later and the peer dependencies `effect`, `@effect/platform-node-shared` and `@effect/sql-sqlite-node` (^4.1.0).
 
    ```sh
-   npm i -D oxlint @r_masseater/oxlint-plugin-decision
+   vp add -D oxlint @r_masseater/oxlint-plugin-decision
    ```
 
 2. Give the process the credentials of the model. The default model reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (an account API token with Workers AI Read) and goes through the AI Gateway named `default`, or the one in `CLOUDFLARE_AI_GATEWAY_ID`. Other model ids and the variables they read are in the table of [the README](../../README.md). Keep credentials in the environment: the plugin options have no field for them.
@@ -53,7 +53,7 @@ The package ships no rules. You write each rule as a question in a plugin file o
    });
    ```
 
-Result: `npx oxlint -c oxlint.config.ts` on a file that logs `user.email` prints a diagnostic coded `team(no-pii-in-logs)` whose message reads `[no-pii-in-logs] <provider>/<model> answered yes (<score> >= 0.80): <question>`. If it prints nothing, read the warnings on stderr and go to Common Mistakes.
+Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` prints a diagnostic coded `team(no-pii-in-logs)` whose message reads `[no-pii-in-logs] <provider>/<model> answered yes (<score> >= 0.80): <question>`. If it prints nothing, read the warnings on stderr and go to Common Mistakes.
 
 ## Core Patterns
 
@@ -219,7 +219,7 @@ Without the variables, the plugin warns `<VARIABLE> is not set, skipping <provid
 
 ## Completion
 
-1. Run `npx oxlint -c oxlint.config.ts <a file that breaks the rule> <a file that follows it>` with the credentials set. The first file gets a `<plugin name>(<rule id>)` diagnostic and the second gets none.
+1. Run `vp exec oxlint -c oxlint.config.ts <a file that breaks the rule> <a file that follows it>` with the credentials set. The first file gets a `<plugin name>(<rule id>)` diagnostic and the second gets none.
 2. Run the same command with `CI=1`. With `ci: "fail"` or `"skip"` the diagnostic still appears; stderr does not say `CI is set, so no decision model is asked`.
 3. Answers are cached in the SQLite database `node_modules/.cache/oxlint-plugin-decision/answers.db` under the working directory, so a second run sends no request for unchanged code, question, context and model.
 

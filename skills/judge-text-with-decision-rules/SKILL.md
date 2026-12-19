@@ -12,7 +12,7 @@ description: Use when a script or CI step must check text that Oxlint does not l
 Install the package (Node.js 26.13.1 or later, with the peer dependencies `effect`, `@effect/platform-node-shared` and `@effect/sql-sqlite-node` ^4.1.0) and set the credentials of the model in the environment. The Cloudflare models read `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`; the README table lists every model id and the variables it reads.
 
 ```sh
-npm i -D @r_masseater/oxlint-plugin-decision
+vp add -D @r_masseater/oxlint-plugin-decision
 ```
 
 ```js

@@ -18,7 +18,7 @@ This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugi
 ## Install
 
 ```sh
-npm i -D oxlint @r_masseater/oxlint-plugin-decision
+vp add -D oxlint @r_masseater/oxlint-plugin-decision
 export CLOUDFLARE_ACCOUNT_ID="..."
 export CLOUDFLARE_API_TOKEN="..."   # an account API token with Workers AI Read
 ```

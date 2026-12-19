@@ -16,7 +16,7 @@ Do not change a rule before you have seen what the model answered for the matche
 Turn on explain output for one run with the environment variable, which overrides every setting:
 
 ```sh
-OXLINT_DECISION_EXPLAIN=1 npx oxlint -c oxlint.config.ts src/user.ts
+OXLINT_DECISION_EXPLAIN=1 vp exec oxlint -c oxlint.config.ts src/user.ts
 ```
 
 `1`, `true`, `text` or any other value prints text; `json` prints one JSON object per line; `0`, `false`, `off` and `no` turn it off. To keep it on, set `explain` (`true`, `"text"` or `"json"`) in `createDecisionPlugin` or under `settings.<plugin name>` in `oxlint.config.ts`. `explain` is not a rule option: `["error", { explain: "json" }]` stops the run, because rule options accept only `model`.
