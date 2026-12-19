@@ -31,7 +31,7 @@ export const workersAiEndpoint: Config.Config<string> = Config.all({
 }).pipe(Config.map(accountUrl));
 
 /** @internal */
-export const sendWorkersAi = Effect.fn("sendWorkersAi")(function* sendWorkersAi(
+export const sendWorkersAi = Effect.fn(function* sendWorkersAi(
   endpoint: string,
   wire: WireRequest,
 ) {

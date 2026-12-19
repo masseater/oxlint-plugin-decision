@@ -24,10 +24,7 @@ export const typesafeEndpoint: Config.Config<string> = Config.String("TYPESAFE_B
 );
 
 /** @internal */
-export const sendTypesafe = Effect.fn("sendTypesafe")(function* sendTypesafe(
-  endpoint: string,
-  wire: WireRequest,
-) {
+export const sendTypesafe = Effect.fn(function* sendTypesafe(endpoint: string, wire: WireRequest) {
   const token = yield* Config.Redacted("TYPESAFE_API_KEY");
   return yield* sendSystemOne(
     {

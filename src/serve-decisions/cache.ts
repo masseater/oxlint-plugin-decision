@@ -54,7 +54,7 @@ const keyOf = (endpoint: string, request: DecisionRequest, id: string): unknown 
   };
 };
 
-const cacheKey = Effect.fn("cacheKey")(function* cacheKey(key: unknown) {
+const cacheKey = Effect.fn(function* cacheKey(key: unknown) {
   const digest = yield* Digest.Digest;
   const json = yield* encodeJson(key);
   return yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(json));
@@ -137,7 +137,7 @@ const validFor =
   ({ model, answer }: CachedAnswer): boolean =>
     isComplete({ model, answers: { [id]: answer } }, pipe(request, missingRequest([id])));
 
-const readOne = Effect.fn("readOne")(function* readOne(
+const readOne = Effect.fn(function* readOne(
   endpoint: string,
   request: DecisionRequest,
   id: string,
@@ -155,10 +155,7 @@ const readOne = Effect.fn("readOne")(function* readOne(
 });
 
 /** @internal */
-export const readCache = Effect.fn("readCache")(function* readCache(
-  endpoint: string,
-  request: DecisionRequest,
-) {
+export const readCache = Effect.fn(function* readCache(endpoint: string, request: DecisionRequest) {
   return yield* Effect.forEach(
     Rec.keys(request.questions),
     (id) => readOne(endpoint, request, id),
@@ -186,10 +183,7 @@ export const cachedAnswers = (
   );
 
 /** @internal */
-export const writeCache = Effect.fn("writeCache")(function* writeCache(
-  key: string,
-  cached: CachedAnswer,
-) {
+export const writeCache = Effect.fn(function* writeCache(key: string, cached: CachedAnswer) {
   const store = yield* KeyValueStore.KeyValueStore;
   const json = yield* encodeJson(cached);
   yield* store.set(key, json);

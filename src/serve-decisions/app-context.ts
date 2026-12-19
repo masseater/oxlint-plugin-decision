@@ -118,7 +118,7 @@ const originUrlIn = (config: string): Option.Option<string> => {
   return state.found;
 };
 
-const linkedGitDir = Effect.fn("linkedGitDir")(function* linkedGitDir(dir: string, dotGit: string) {
+const linkedGitDir = Effect.fn(function* linkedGitDir(dir: string, dotGit: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const text = yield* fs.readFileString(dotGit);
@@ -131,7 +131,7 @@ const linkedGitDir = Effect.fn("linkedGitDir")(function* linkedGitDir(dir: strin
  */
 export type AppServices = FileSystem.FileSystem | Path.Path;
 
-const gitDirAt = Effect.fn("gitDirAt")(function* gitDirAt(dir: string) {
+const gitDirAt = Effect.fn(function* gitDirAt(dir: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const dotGit = path.join(dir, ".git");
@@ -158,7 +158,7 @@ const gitDirFrom = (
     return yield* gitDirFrom(parent);
   });
 
-const commonDirOf = Effect.fn("commonDirOf")(function* commonDirOf(gitDir: string) {
+const commonDirOf = Effect.fn(function* commonDirOf(gitDir: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const common = yield* fs.readFileString(path.join(gitDir, "commondir")).pipe(Effect.option);

@@ -71,7 +71,7 @@ const decisionsOf = (
 const isTransient = (error: string): boolean => TRANSIENT.test(error) && !OUT_OF_BUDGET.test(error);
 
 /** @internal */
-export const sendSystemOne = Effect.fn("sendSystemOne")(function* sendSystemOne(
+export const sendSystemOne = Effect.fn(function* sendSystemOne(
   call: SystemOneCall,
   wire: WireRequest,
 ) {

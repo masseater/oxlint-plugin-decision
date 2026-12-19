@@ -50,7 +50,7 @@ const remember = (error: unknown): Effect.Effect<void> =>
     }
   });
 
-const ask = Effect.fn("ask")(function* ask(
+const ask = Effect.fn(function* ask(
   transport: Transport,
   endpoint: string,
   { request, timeoutMs }: DecideInput,
@@ -81,7 +81,7 @@ const askUnlessSpent = (
     }),
   );
 
-const store = Effect.fn("store")(function* store(
+const store = Effect.fn(function* store(
   entries: readonly QuestionCache[],
   response: DecisionResponse,
 ) {
@@ -109,7 +109,7 @@ const idsOf = (entries: readonly QuestionCache[]): readonly string[] =>
     Arr.map(({ id }) => id),
   );
 
-const askMissing = Effect.fn("askMissing")(function* askMissing(
+const askMissing = Effect.fn(function* askMissing(
   transport: Transport,
   { endpoint, entries }: Readonly<{ endpoint: string; entries: readonly QuestionCache[] }>,
   input: DecideInput,
@@ -128,7 +128,7 @@ const askMissing = Effect.fn("askMissing")(function* askMissing(
   return response;
 });
 
-const decide = Effect.fn("decide")(function* decide(transport: Transport, input: DecideInput) {
+const decide = Effect.fn(function* decide(transport: Transport, input: DecideInput) {
   yield* Effect.annotateCurrentSpan({ model: input.request.model });
   const endpoint = yield* transport.endpoint;
   const entries = yield* readCache(endpoint, input.request);
