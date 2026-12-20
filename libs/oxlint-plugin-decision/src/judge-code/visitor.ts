@@ -6,6 +6,9 @@ import {
   contextOf,
   lacksComment,
   isSelected,
+  isSwitchedOff,
+  unsetEnvOf,
+  SWITCHED_OFF_NOTICE,
   REPORT_LOC,
   TARGET_NODE_TYPES,
   snippetNodeFor,
@@ -239,6 +242,7 @@ const isSkipped = (context: Context, node: Visited, rule: ResolvedRule): boolean
 export interface RuleTarget {
   readonly id: string;
   readonly target: Target;
+  readonly env?: readonly string[];
 }
 
 export const visitorFor: {
@@ -246,8 +250,15 @@ export const visitorFor: {
   (shared: SharedFile, rule: RuleTarget): (context: Context) => VisitorWithHooks;
 } = Fn.dual(
   DATA_FIRST_ARITY,
-  (shared: SharedFile, { id, target }: RuleTarget) =>
+  (shared: SharedFile, { id, target, env = [] }: RuleTarget) =>
     (context: Context): VisitorWithHooks => {
+      if (isSwitchedOff()) {
+        warnOnce("switched-off", SWITCHED_OFF_NOTICE);
+        return {};
+      }
+      if (Arr.isReadonlyArrayNonEmpty(unsetEnvOf(env))) {
+        return {};
+      }
       let file: Option.Option<RuleFile> = Option.none();
 
       const collect = (node: Visited): void => {

@@ -146,8 +146,8 @@ const PROVIDER_FAILURE = /http \d+|network:|timeout|is not set/u;
 /** @hime5 oxlint-plugin-decision.test.live.reported */
 const REPORTED = /^(?<where>\S+:\d+:\d+): \[(?<rule>[^\]]+)\]/u;
 
-/** @hime5 oxlint-plugin-decision.test.live.every-answer */
-const EVERY_ANSWER = 0;
+/** @hime5 oxlint-plugin-decision.test.live.lowest-cutoff-offset */
+const LOWEST_CUTOFF_OFFSET = -0.4;
 
 /** @hime5 oxlint-plugin-decision.test.live.example-matches */
 const EXAMPLE_MATCHES = 19;
@@ -268,7 +268,7 @@ const modelsOf = (lines: readonly string[]): readonly string[] =>
 /** @hime5 oxlint-plugin-decision.test.live.mixed-live */
 const mixedLive = Effect.gen(function* test() {
   const lines = yield* lintLive({
-    cutoff: toJson({ cutoff: EVERY_ANSWER }),
+    cutoff: toJson({ cutoffOffset: LOWEST_CUTOFF_OFFSET }),
     rules: MIXED_RULES,
   });
   const injection = pipe(
@@ -303,7 +303,7 @@ const mixedLive = Effect.gen(function* test() {
 /** @hime5 oxlint-plugin-decision.test.live.probabilities-live */
 const probabilitiesLive = Effect.gen(function* test() {
   const lines = yield* lintLive({
-    cutoff: toJson({ cutoff: EVERY_ANSWER }),
+    cutoff: toJson({ cutoffOffset: LOWEST_CUTOFF_OFFSET }),
     rules: EXAMPLE_RULES,
   });
   strictEqual(lines.length, EXAMPLE_MATCHES);

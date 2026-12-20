@@ -58,6 +58,24 @@ export const missingEnvOf = (provider: DecisionProvider): readonly string[] =>
     Arr.filter((name) => Option.isNone(envOf(name))),
   );
 
+/** @hime5 oxlint-plugin-decision.runtime.switch-env */
+export const SWITCH_ENV = "OXLINT_PLUGIN_DECISION";
+
+/** @hime5 oxlint-plugin-decision.runtime.switched-off-value */
+const SWITCHED_OFF = "off";
+
+export const isSwitchedOff = (): boolean =>
+  Option.exists(envOf(SWITCH_ENV), (value) => value === SWITCHED_OFF);
+
+/** @hime5 oxlint-plugin-decision.runtime.switched-off */
+export const SWITCHED_OFF_NOTICE = `${SWITCH_ENV} is ${SWITCHED_OFF}, so no decision model is asked.`;
+
+export const unsetEnvOf = (names: readonly string[]): readonly string[] =>
+  pipe(
+    names,
+    Arr.filter((name) => Option.isNone(envOf(name))),
+  );
+
 const inCi = (): boolean => Option.isSome(envOf("CI"));
 
 export const failsInCi = (options: Pick<ResolvedOptions, "ci">): boolean =>

@@ -15,7 +15,8 @@ import { DecisionModelSchema } from "./models.ts";
 import type { DecisionModel } from "./models.ts";
 import {
   CiBehaviorSchema,
-  Cutoff,
+  CutoffOffset,
+  cutoffOf,
   ExplainSettingSchema,
   RuleContextSchema,
   TargetSchema,
@@ -27,8 +28,10 @@ import type {
   ModelRef,
   ModelSpec,
   ResolvedOptions,
+  ResolvedLocation,
   ResolvedRule,
   RuleAnswer,
+  RuleLocation,
 } from "./types.ts";
 
 /** @hime5 oxlint-plugin-decision.options.data-first-arity-three */
@@ -86,15 +89,25 @@ const OptionsSchema = Schema.Struct({
   explain: Schema.optionalKey(ExplainSettingSchema),
 });
 
+/** @hime5 oxlint-plugin-decision.options.env-names */
+const EnvNames = Schema.NonEmptyString.pipe(Schema.Array);
+
+/** @hime5 oxlint-plugin-decision.options.location-schema */
+const LocationSchema = Schema.Struct({
+  question: Schema.NonEmptyString,
+  cutoffOffset: Schema.optionalKey(CutoffOffset),
+});
+
 /** @hime5 oxlint-plugin-decision.options.rule-schema */
 const RuleSchema = Schema.Struct({
   id: RuleId,
   target: TargetSchema,
   question: Schema.NonEmptyString,
-  cutoff: Cutoff,
+  cutoffOffset: Schema.optionalKey(CutoffOffset),
+  env: Schema.optionalKey(EnvNames),
   message: Schema.optionalKey(Schema.NonEmptyString),
   select: Schema.optionalKey(Schema.declare(isSelector)),
-  location: Schema.optionalKey(Schema.Struct({ question: Schema.NonEmptyString, cutoff: Cutoff })),
+  location: Schema.optionalKey(LocationSchema),
   model: Schema.optionalKey(ModelSpecSchema),
   context: Schema.optionalKey(RuleContextSchema),
   answer: Schema.optionalKey(Schema.Unknown),
@@ -214,10 +227,22 @@ export const checkRules = (rules: readonly DecisionRule[]): readonly DecisionRul
   );
 };
 
+const resolvedLocationOf = (
+  location: RuleLocation | undefined,
+): { readonly location?: ResolvedLocation } =>
+  Option.match(Option.fromUndefinedOr(location), {
+    onNone: () => ({}),
+    onSome: ({ question, cutoffOffset }) => ({
+      location: { question, cutoff: cutoffOf(cutoffOffset) },
+    }),
+  });
+
 const resolveRule =
   (fallback: ModelSpec, providers: Readonly<Record<string, DecisionProvider>>) =>
-  (rule: DecisionRule): ResolvedRule => ({
+  ({ cutoffOffset, location, ...rule }: DecisionRule): ResolvedRule => ({
     ...rule,
+    cutoff: cutoffOf(cutoffOffset),
+    ...resolvedLocationOf(location),
     answer: answerOf(rule),
     models: pipe(
       modelIdsOf(rule.model ?? fallback),

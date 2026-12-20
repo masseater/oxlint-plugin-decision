@@ -32,14 +32,17 @@ export {
   snippetRefOf,
   truncateSnippet,
 } from "./request.ts";
-export { CiBehaviorSchema, TargetSchema } from "./schema.ts";
+export { CiBehaviorSchema, cutoffOf, TargetSchema } from "./schema.ts";
 export {
   envOf,
   failsInCi,
   missingEnvOf,
   nowMs,
+  isSwitchedOff,
   OFF_IN_CI,
   offInCi,
+  SWITCHED_OFF_NOTICE,
+  unsetEnvOf,
   runOrElse,
   warnOnce,
 } from "./runtime.ts";
@@ -67,6 +70,7 @@ export type {
   ModelSpec,
   NoulQuestion,
   Question,
+  ResolvedLocation,
   ResolvedOptions,
   ResolvedRule,
   RuleAnswer,

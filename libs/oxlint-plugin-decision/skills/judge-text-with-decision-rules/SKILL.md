@@ -26,7 +26,6 @@ const judged = judgeText({
   rule: {
     id: "notes-are-rules",
     question: "Does this note record finished work instead of standing rules?",
-    cutoff: 0.8,
   },
   text: readFileSync(file, "utf8"),
   model: "cloudflare/@cf/cloudflare/clef-flash",
@@ -49,19 +48,19 @@ Result: `node scripts/check-notes.mjs` exits 1 with `docs/notes.md:<line>: break
 
 ### Fill in every input
 
-| Input       | Meaning                                                                                                             |
-| ----------- | ------------------------------------------------------------------------------------------------------------------- |
-| `rule`      | `id`, `question` (yes means the text breaks the rule), `cutoff` for the probability of yes, and optional `location` |
-| `text`      | the whole text, sent as it is with numbered lines                                                                   |
-| `model`     | a full model id as `<provider>/<model>`, from the README table; there is no default                                 |
-| `timeoutMs` | the time allowed for the question and the line questions together                                                   |
-| `ci`        | `"off"` (default), `"fail"` or `"skip"`                                                                             |
+| Input       | Meaning                                                                                                                                                         |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rule`      | `id`, `question` (yes means the text breaks the rule), optional `cutoffOffset` that moves the cutoff of 0.9 for the probability of yes, and optional `location` |
+| `text`      | the whole text, sent as it is with numbered lines                                                                                                               |
+| `model`     | a full model id as `<provider>/<model>`, from the README table; there is no default                                                                             |
+| `timeoutMs` | the time allowed for the question and the line questions together                                                                                               |
+| `ci`        | `"off"` (default), `"fail"` or `"skip"`                                                                                                                         |
 
-Ask about the problem: the result is `violation` only when the probability of yes reaches `cutoff`.
+Ask about the problem: the result is `violation` only when the probability of yes reaches the cutoff (0.9 moved by `cutoffOffset`).
 
 ### Read the line
 
-Every call also asks which line holds the violation. `line` is that line of `text`, counted from 1. When the model is not sure of the line (by default below 0.5), `line` is 1. Pass `rule.location: { question, cutoff }` to say what the line contains and how sure the model must be ([judge-text.ts](../../src/judge-code/judge-text.ts)).
+Every call also asks which line holds the violation. `line` is that line of `text`, counted from 1. When the model is not sure of the line (by default below 0.5), `line` is 1. Pass `rule.location: { question, cutoffOffset }` to say what the line contains and how sure the model must be ([judge-text.ts](../../src/judge-code/judge-text.ts)).
 
 ### Decide what `unknown` means
 
@@ -86,7 +85,6 @@ import { judgeText } from "@r_masseater/oxlint-plugin-decision";
 const rule = {
   id: "notes-are-rules",
   question: "Does this note record finished work instead of standing rules?",
-  cutoff: 0.8,
 };
 const files = readdirSync("docs")
   .filter((name) => name.endsWith(".md"))

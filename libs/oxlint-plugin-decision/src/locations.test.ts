@@ -608,8 +608,7 @@ const fileRule: DecisionRule = {
   id: "no-personal-data",
   target: "file",
   question: "Does this file log personal data?",
-  cutoff: 0.9,
-  location: { question: "Select the call that logs personal data.", cutoff: 0.8 },
+  location: { question: "Select the call that logs personal data.", cutoffOffset: -0.1 },
 };
 
 /** @hime5 oxlint-plugin-decision.test.locations.linted */
