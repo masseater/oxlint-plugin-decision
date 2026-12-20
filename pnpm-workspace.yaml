@@ -15,7 +15,7 @@ catalog:
   cjs-module-lexer: 2.3.0
   fflate: 0.8.4
   validate-npm-package-name: 8.0.0
-  "@r_masseater/msch": 0.189.4
+  "@r_masseater/msch": 0.191.4
   "@r_masseater/node-repo": 0.17.0
   "@r_masseater/quinvaro": 0.2.0
   "@r_masseater/vite-plus-adopt": 0.54.1
