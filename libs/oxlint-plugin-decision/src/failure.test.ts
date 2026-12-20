@@ -565,6 +565,77 @@ const explainsTheFailure = Effect.gen(function* test() {
   assertInclude(run.stderr, '"reported":false');
 });
 
+/** @hime5 oxlint-plugin-decision.test.failure.rule-env */
+const RULE_ENV = "DECISION_TEST_RULE_ENV";
+
+/** @hime5 oxlint-plugin-decision.test.failure.switch-env */
+const SWITCH_ENV = "OXLINT_PLUGIN_DECISION";
+
+/** @hime5 oxlint-plugin-decision.test.failure.gated-rule */
+const gatedRule: DecisionRule = { ...callRule, env: [RULE_ENV] };
+
+/** @hime5 oxlint-plugin-decision.test.failure.skips-without-env */
+const skipsWithoutEnv = Effect.gen(function* test() {
+  const env = yield* mockEnv("unauthorized");
+  const run = yield* lintProject({
+    files: { "log.js": SOURCE },
+    options: { rules: [gatedRule] },
+    env,
+  });
+  strictEqual(run.status, PASSED, outputOf(run));
+  strictEqual(Str.includes(REASON)(run.stderr), false, run.stderr);
+});
+
+/** @hime5 oxlint-plugin-decision.test.failure.runs-with-env */
+const runsWithEnv = Effect.gen(function* test() {
+  const env = yield* mockEnv("unauthorized");
+  const run = yield* lintProject({
+    files: { "log.js": SOURCE },
+    options: { rules: [gatedRule] },
+    env: { ...env, [RULE_ENV]: "1" },
+  });
+  assertInclude(run.stderr, REASON);
+});
+
+/** @hime5 oxlint-plugin-decision.test.failure.keeps-other-rules */
+const keepsOtherRules = Effect.gen(function* test() {
+  const env = yield* mockEnv("unauthorized");
+  const run = yield* lintProject({
+    files: { "log.js": SOURCE },
+    options: { rules: [gatedRule, { ...callRule, id: "other-call" }] },
+    env,
+  });
+  assertInclude(run.stderr, REASON);
+});
+
+/** @hime5 oxlint-plugin-decision.test.failure.switched-off */
+const switchedOff = Effect.gen(function* test() {
+  const env = yield* mockEnv("unauthorized");
+  const run = yield* lintProject({
+    files: { "log.js": SOURCE },
+    options: { rules: [callRule] },
+    env: { ...env, [SWITCH_ENV]: "off" },
+  });
+  strictEqual(run.status, PASSED, outputOf(run));
+  strictEqual(Str.includes(REASON)(run.stderr), false, run.stderr);
+  assertInclude(run.stderr, `${SWITCH_ENV} is off`);
+});
+
+layer(nodeServices, { excludeTestServices: true })(
+  "a rule that needs an environment variable",
+  (it) => {
+    it.effect("is skipped while the variable is unset", () => withMock(skipsWithoutEnv), TIMEOUT);
+
+    it.effect("runs once the variable is set", () => withMock(runsWithEnv), TIMEOUT);
+
+    it.effect("leaves the other rules running", () => withMock(keepsOtherRules), TIMEOUT);
+  },
+);
+
+layer(nodeServices, { excludeTestServices: true })("the plugin switch", (it) => {
+  it.effect("asks no decision model when it is off", () => withMock(switchedOff), TIMEOUT);
+});
+
 layer(nodeServices, { excludeTestServices: true })("a failed decision request", (it) => {
   it.effect("warns and lets the run pass", () => withMock(warnsAndPasses), TIMEOUT);
 

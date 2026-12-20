@@ -61,6 +61,7 @@ export interface DecisionRule {
   readonly target: Target;
   readonly question: string;
   readonly cutoffOffset?: number;
+  readonly env?: readonly string[];
   readonly message?: string;
   readonly select?: (node: SelectedNode, match: SelectMatch) => boolean;
   readonly location?: RuleLocation;

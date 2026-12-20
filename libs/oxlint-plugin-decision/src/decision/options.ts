@@ -89,6 +89,9 @@ const OptionsSchema = Schema.Struct({
   explain: Schema.optionalKey(ExplainSettingSchema),
 });
 
+/** @hime5 oxlint-plugin-decision.options.env-names */
+const EnvNames = Schema.NonEmptyString.pipe(Schema.Array);
+
 /** @hime5 oxlint-plugin-decision.options.location-schema */
 const LocationSchema = Schema.Struct({
   question: Schema.NonEmptyString,
@@ -101,6 +104,7 @@ const RuleSchema = Schema.Struct({
   target: TargetSchema,
   question: Schema.NonEmptyString,
   cutoffOffset: Schema.optionalKey(CutoffOffset),
+  env: Schema.optionalKey(EnvNames),
   message: Schema.optionalKey(Schema.NonEmptyString),
   select: Schema.optionalKey(Schema.declare(isSelector)),
   location: Schema.optionalKey(LocationSchema),

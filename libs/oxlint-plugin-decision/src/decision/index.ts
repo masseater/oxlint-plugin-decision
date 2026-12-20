@@ -38,8 +38,11 @@ export {
   failsInCi,
   missingEnvOf,
   nowMs,
+  isSwitchedOff,
   OFF_IN_CI,
   offInCi,
+  SWITCHED_OFF_NOTICE,
+  unsetEnvOf,
   runOrElse,
   warnOnce,
 } from "./runtime.ts";

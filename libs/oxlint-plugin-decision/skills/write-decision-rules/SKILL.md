@@ -173,6 +173,21 @@ When the `CI` variable is set, the default `ci: "off"` asks no model, warns `CI 
 
 Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes ([runtime.ts](../../src/decision/runtime.ts), [report.ts](../../src/judge-code/report.ts)).
 
+### Run a rule only where an environment variable is set
+
+`env` lists the environment variables a rule needs. The rule asks nothing and reports nothing while any listed variable is unset or empty, and the other rules of the plugin keep running. Use it for a rule that only some machines or jobs should run, such as one that is switched on with `RUN_DECISION_LINT=1` or that needs a credential the rest do not.
+
+```js
+defineDecisionRule({
+  id: "no-pii-in-logs",
+  target: "call",
+  question: "Does this call write personal data to a log?",
+  env: ["RUN_DECISION_LINT"],
+});
+```
+
+Set `OXLINT_PLUGIN_DECISION=off` to switch every rule of the plugin off at once: no decision model is asked, the plugin warns `OXLINT_PLUGIN_DECISION is off, so no decision model is asked`, and the run passes. `judgeText` returns `unknown` with the same reason ([runtime.ts](../../src/decision/runtime.ts)).
+
 ## Common Mistakes
 
 ### HIGH: The rules never run in CI

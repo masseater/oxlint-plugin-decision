@@ -444,6 +444,21 @@ const offInCi = Effect.scoped(
   }),
 );
 
+/** @hime5 oxlint-plugin-decision.test.judge-text.switched-off */
+const switchedOff = Effect.scoped(
+  Effect.gen(function* test() {
+    const dir = yield* writeProject({});
+    const judged = yield* judgeIn(dir, {
+      text: "A note.\n",
+      env: { OXLINT_PLUGIN_DECISION: "off" },
+    });
+    deepStrictEqual(judged, {
+      status: "unknown",
+      reason: "OXLINT_PLUGIN_DECISION is off, so no decision model is asked.",
+    });
+  }),
+);
+
 layer(nodeServices, { excludeTestServices: true })("judgeText", (it) => {
   it.effect(
     "reports a yes answer as a violation with a line",
@@ -468,4 +483,6 @@ layer(nodeServices, { excludeTestServices: true })("judgeText", (it) => {
   it.effect("returns unknown when the credentials are not set", () => missingEnv);
 
   it.effect("asks no model by default under CI", () => offInCi);
+
+  it.effect("asks no model while OXLINT_PLUGIN_DECISION is off", () => switchedOff);
 });

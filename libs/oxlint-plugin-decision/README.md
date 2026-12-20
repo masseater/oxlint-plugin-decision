@@ -84,6 +84,8 @@ export default defineConfig({
 
 The rules you turn on share one request per file and model, so turning on more rules does not add requests.
 
+A rule with `env: ["NAME"]` runs only while every listed environment variable is set. Setting `OXLINT_PLUGIN_DECISION=off` asks no decision model for any rule.
+
 ## Credits
 
 The rules that check a claim the code makes about itself are adapted from [jev-lint](https://github.com/mizchi/jev-lint) by mizchi.

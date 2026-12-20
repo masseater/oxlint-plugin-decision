@@ -7,12 +7,14 @@ import {
   CiBehaviorSchema,
   cutoffOf,
   isReported,
+  isSwitchedOff,
   missingEnvOf,
   nowMs,
   OFF_IN_CI,
   offInCi,
   refAt,
   resolveModel,
+  SWITCHED_OFF_NOTICE,
   TargetSchema,
 } from "#/decision/index.ts";
 import type {
@@ -123,6 +125,9 @@ export const judgeTextWith =
       Option.fromUndefinedOr(input.ci),
       (): CiBehavior => CiBehaviorSchema.enums.off,
     );
+    if (isSwitchedOff()) {
+      return unknownBecause(SWITCHED_OFF_NOTICE);
+    }
     if (offInCi({ ci })) {
       return unknownBecause(OFF_IN_CI);
     }
