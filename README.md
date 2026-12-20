@@ -1,5 +1,7 @@
-# Decision-model lint rules
+# 判定モデルによる oxlint 規則
 
-Lint rules written as plain-English questions and answered by decision models, and the preset of rules that goes with them.
+![判定モデルによる oxlint 規則のロゴ](.github/logo.svg)
 
-Each workspace under `libs/` has its own README that names its package and says what it does.
+平易な英語で書いた規則を判定モデルに答えさせ、oxlint でコードを検査する。パターンでは書けない規則、たとえば「ログに個人情報を出さない」を、質問として書ける。
+
+公開しているパッケージは `libs/` の各ワークスペースに置く。名前、入れ方、使い方は各ワークスペースの README.md に書く。
