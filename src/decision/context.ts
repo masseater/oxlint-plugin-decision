@@ -1,5 +1,4 @@
 import type { Context } from "@oxlint/plugins";
-import { ancestorsBy } from "@r_masseater/lint-host/collections";
 import { Array as Arr, Option, Predicate, String as Str, pipe, Function as Fn } from "effect";
 
 import { sourceLines } from "./location.ts";
@@ -28,12 +27,17 @@ const ENCLOSING_TYPES: Readonly<Record<EnclosingKind, readonly string[]>> = {
   block: ["BlockStatement", "StaticBlock", "Program"],
 };
 
-const ancestorsOf = ancestorsBy((node: AstNode) => Option.fromNullishOr(node.parent));
+const enclosingNode = (node: AstNode, kind: EnclosingKind): Option.Option<AstNode> =>
+  Option.fromNullishOr(node.parent).pipe(
+    Option.flatMap((parent) =>
+      Option.liftPredicate(parent, (candidate) =>
+        ENCLOSING_TYPES[kind].includes(candidate.type),
+      ).pipe(Option.orElse(() => enclosingNode(parent, kind))),
+    ),
+  );
 
 const enclosingText = (context: Context, node: AstNode, kind: EnclosingKind): string =>
-  Arr.findFirst(ancestorsOf(node), (ancestor) =>
-    ENCLOSING_TYPES[kind].includes(ancestor.type),
-  ).pipe(
+  enclosingNode(node, kind).pipe(
     Option.match({
       onNone: () => context.sourceCode.text,
       onSome: (ancestor) => context.sourceCode.getText(ancestor),

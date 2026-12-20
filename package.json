@@ -54,7 +54,6 @@
     "@effect/tsgo": "catalog:stack",
     "@effect/vitest": "catalog:",
     "@oxlint/plugins": "catalog:",
-    "@r_masseater/lint-host": "workspace:*",
     "@r_masseater/node-repo": "workspace:*",
     "@r_masseater/quinvaro": "workspace:*",
     "@types/node": "catalog:",
