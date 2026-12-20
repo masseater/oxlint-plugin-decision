@@ -6,7 +6,7 @@ import { Effect, Layer, Match, Option, String as Str } from "effect";
 import { envOf, failsInCi, runOrElse, warnOnce } from "#/decision/index.ts";
 import type { ResolvedOptions } from "#/decision/index.ts";
 
-import { typesafe } from "./typesafe.ts";
+import { typesafe } from "./providers/typesafe/provider.ts";
 
 /** @hime5 oxlint-plugin-decision.test.runtime.timeout-ms */
 const TIMEOUT_MS = 5;

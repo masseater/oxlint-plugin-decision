@@ -1,10 +1,10 @@
-import { Effect, Option, Schedule, Schema } from "effect";
+import { Effect, Option, Record as Rec, Schedule, Schema, pipe } from "effect";
 import type { Redacted } from "effect";
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import { OUT_OF_BUDGET } from "#/decision/index.ts";
 import type { DecisionResponse, WireRequest } from "#/decision/index.ts";
-import { Answer, errorMessageOf } from "#/read-answer.ts";
+import { WireAnswer, errorMessageOf, isAnswered } from "#/read-answer.ts";
 
 /** @hime5 oxlint-plugin-decision.system-one.first-redirect */
 const FIRST_REDIRECT = 300;
@@ -21,7 +21,7 @@ const RETRY_EXPONENT = 2;
 /** @hime5 oxlint-plugin-decision.system-one.decisions-schema */
 const Decisions = Schema.Struct({
   model: Schema.String,
-  answers: Schema.Record(Schema.String, Answer),
+  answers: Schema.Record(Schema.String, WireAnswer),
 });
 
 /** @hime5 oxlint-plugin-decision.system-one.envelope-schema */
@@ -93,5 +93,8 @@ export const sendSystemOne = Effect.fn(function* sendSystemOne(
     }),
   );
   const decisions = yield* decisionsOf(response, call.envelope);
-  return { model: decisions.model, answers: decisions.answers } satisfies DecisionResponse;
+  return {
+    model: decisions.model,
+    answers: pipe(decisions.answers, Rec.filter(isAnswered)),
+  } satisfies DecisionResponse;
 });

@@ -80,6 +80,6 @@ export type {
   Verdicts,
 } from "./types.ts";
 export { fileRequestsFor, mergeResponses, snippetRequestsFor } from "./wire.ts";
-export { CLEF_MODEL, JEV_MODEL } from "./models.ts";
+export { CLEF_MODEL, JEV_MODEL, OPENROUTER_MODEL } from "./models.ts";
 export type { DecisionModel } from "./models.ts";
 export type { WireRequest } from "./wire.ts";

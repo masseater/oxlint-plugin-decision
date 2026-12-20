@@ -1,12 +1,13 @@
 {
   "name": "@r_masseater/oxlint-plugin-decision",
   "version": "0.25.0",
-  "description": "Oxlint JS plugin that lints code with plain-English rules answered by decision models: Clef on Workers AI or Jev on the Typesafe System One API.",
+  "description": "Oxlint JS plugin that lints code with plain-English rules answered by decision models: Clef on Workers AI, Jev on the Typesafe System One API, or any decision model on OpenRouter.",
   "keywords": [
     "ai-gateway",
     "cloudflare",
     "decision-model",
     "lint",
+    "openrouter",
     "oxlint",
     "oxlint-plugin",
     "preset",
@@ -64,6 +65,7 @@
     "effect": "catalog:stack",
     "fflate": "catalog:",
     "oxlint": "catalog:",
+    "publint": "catalog:",
     "validate-npm-package-name": "catalog:",
     "vite-plus": "catalog:stack"
   },

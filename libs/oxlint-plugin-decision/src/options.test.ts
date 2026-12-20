@@ -3,10 +3,11 @@ import { deepStrictEqual, strictEqual, throws } from "@effect/vitest/utils";
 import { Effect, Layer, Array as Arr, pipe } from "effect";
 
 import { REPORT_LOC, snippetNodeFor, resolveOptions } from "#/decision/index.ts";
-import type { AstNode, DecisionRule } from "#/decision/index.ts";
+import type { AstNode, DecisionModel, DecisionRule } from "#/decision/index.ts";
 
-import { cloudflare } from "./cloudflare.ts";
-import { typesafe } from "./typesafe.ts";
+import { cloudflare } from "./providers/cloudflare/provider.ts";
+import { openrouter } from "./providers/openrouter/provider.ts";
+import { typesafe } from "./providers/typesafe/provider.ts";
 
 /** @hime5 oxlint-plugin-decision.test.options.signature-line */
 const SIGNATURE_LINE = 10;
@@ -39,7 +40,7 @@ const TIMEOUT_MS = 5;
 const rule: DecisionRule = { id: "a", target: "call", question: "Is it bad?", cutoff: 0.8 };
 
 /** @hime5 oxlint-plugin-decision.test.options.providers */
-const providers = { cloudflare, typesafe };
+const providers = { cloudflare, openrouter, typesafe };
 
 /** @hime5 oxlint-plugin-decision.test.options.no-settings */
 const noSettings = { options: {} };
@@ -111,6 +112,51 @@ const refusesChatModels = Effect.sync(() => {
   throws(() => {
     resolveOptions({ options: { ...CHAT_MODEL } }, [rule], providers);
   });
+});
+
+/** @hime5 oxlint-plugin-decision.test.options.openrouter-models */
+const OPENROUTER_MODELS: readonly DecisionModel[] = [
+  "openrouter/typesafe/jev-1.16",
+  "openrouter/~google/gemini-decision-latest",
+  "openrouter/perplexity/pplx-decider-v1.3:free",
+];
+
+/** @hime5 oxlint-plugin-decision.test.options.not-openrouter-models */
+const NOT_OPENROUTER_MODELS: readonly object[] = [
+  { model: "openrouter/gpt-4o" },
+  { model: "openrouter/" },
+  { model: "openrouter//jev" },
+  { model: "openrouter/openai/" },
+];
+
+/** @hime5 oxlint-plugin-decision.test.options.accepts-openrouter-models */
+const acceptsOpenrouterModels = Effect.sync(() => {
+  const resolved = resolveOptions(
+    { options: { model: [...OPENROUTER_MODELS] } },
+    [rule],
+    providers,
+  );
+  deepStrictEqual(
+    pipe(
+      resolved.rules,
+      Arr.flatMap(({ models }) =>
+        pipe(
+          models,
+          Arr.map(({ id }) => id),
+        ),
+      ),
+    ),
+    [...OPENROUTER_MODELS],
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.options.refuses-openrouter-models */
+const refusesOpenrouterModels = Effect.sync(() => {
+  for (const refused of NOT_OPENROUTER_MODELS) {
+    throws(() => {
+      resolveOptions({ options: { ...refused } }, [rule], providers);
+    });
+  }
 });
 
 /** @hime5 oxlint-plugin-decision.test.options.dedupes-models */
@@ -197,6 +243,13 @@ layer(Layer.empty)("resolving options", (it) => {
   it.effect("asks each listed model once", () => dedupesModels);
 
   it.effect("refuses a Workers AI model that is not a decision model", () => refusesChatModels);
+
+  it.effect(
+    "accepts any OpenRouter model written as vendor and name",
+    () => acceptsOpenrouterModels,
+  );
+
+  it.effect("refuses an OpenRouter model with no vendor or no name", () => refusesOpenrouterModels);
 
   it.effect(
     "sends the binding for an anonymous function stored under a name",

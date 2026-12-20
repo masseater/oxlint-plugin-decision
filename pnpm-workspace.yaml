@@ -26,6 +26,7 @@ catalog:
   "@types/node": 26.6.12
   vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
   oxlint-tsgolint: 7.0.2009
+  publint: 0.3.25
   oxlint: 1.97.0
   "@oxlint/plugins": 1.97.0
   synckit: 0.12.3

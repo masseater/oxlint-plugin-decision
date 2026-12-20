@@ -15,7 +15,7 @@ import type {
 } from "#/decision/index.ts";
 import { RULE_OPTIONS_SCHEMA, overrideRule, sharedFile, visitorFor } from "#/judge-code/index.ts";
 
-import { decisionProviders } from "./providers.ts";
+import { decisionProviders } from "./providers/index.ts";
 
 /** @hime5 oxlint-plugin-decision.plugin.default-name */
 const DEFAULT_NAME = "decision";

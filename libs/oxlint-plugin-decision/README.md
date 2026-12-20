@@ -6,14 +6,14 @@
 [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) rules written in plain English, answered by decision models.
 
 The default is [Clef](https://developers.cloudflare.com/workers-ai/models/clef-flash/) on Workers AI through [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/).
-Jev through the Typesafe System One API also works.
+Jev through the Typesafe System One API, and any decision model that [OpenRouter](https://openrouter.ai/docs/api-reference/decisions) serves, also work.
 It never asks a chat model.
 
 A rule is a question about a function, a call, a JSX element or a whole file. Each match is sent to one or more decision models with the question. The plugin reports an error when the answer the rule cares about clears its cutoff.
 
 Decision models do not write text. They return a probability for a yes/no question, or pick one of the options you list. That makes them fast and cheap enough to run over a codebase. It is also why every rule here is a question with a fixed set of answers.
 
-This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugin-jev) by [Robert Soriano](https://github.com/wobsoriano). It asks Clef on Workers AI or Jev through the Typesafe System One API.
+This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugin-jev) by [Robert Soriano](https://github.com/wobsoriano). It asks Clef on Workers AI, Jev through the Typesafe System One API, or a decision model on OpenRouter.
 
 ## Install
 
@@ -27,12 +27,15 @@ The default model, `cloudflare/@cf/cloudflare/clef-flash`, runs on Workers AI an
 
 The types and the settings check accept only the decision models in this table.
 
-| Model                                                       | Reads                                              |
-| ----------------------------------------------------------- | -------------------------------------------------- |
-| `cloudflare/@cf/cloudflare/clef`, `clef-flash`, `clef-omni` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`    |
-| `typesafe/jev-latest`, `typesafe/jev-<major>.<minor>`       | `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` (optional) |
+| Model                                                       | Reads                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------ |
+| `cloudflare/@cf/cloudflare/clef`, `clef-flash`, `clef-omni` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`        |
+| `typesafe/jev-latest`, `typesafe/jev-<major>.<minor>`       | `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` (optional)     |
+| `openrouter/<vendor>/<model>`                               | `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL` (optional) |
 
 `TYPESAFE_BASE_URL` points the `typesafe` provider at any endpoint that serves System One.
+
+The `openrouter` provider sends the part after `openrouter/` to the OpenRouter Decisions API as it is, so a model OpenRouter adds works without a release of this package. [The list of decision models](https://openrouter.ai/api/v1/models?output_modalities=decisions) is public. A model that is not a decision model fails at the first request. `OPENROUTER_BASE_URL` points the provider at any endpoint that serves the same API.
 
 ## Write your rules
 

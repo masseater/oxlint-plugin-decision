@@ -25,6 +25,12 @@ export const ChoiceAnswer = Schema.Struct({
 /** @hime5 oxlint-plugin-decision.read-answer.answer */
 export const Answer = Schema.Union([NoulAnswer, ChoiceAnswer]);
 
+/** @hime5 oxlint-plugin-decision.read-answer.refusal-answer */
+const RefusalAnswer = Schema.Struct({ type: Schema.Literal("refusal") });
+
+/** @hime5 oxlint-plugin-decision.read-answer.wire-answer */
+export const WireAnswer = Schema.Union([NoulAnswer, ChoiceAnswer, RefusalAnswer]);
+
 /** @hime5 oxlint-plugin-decision.read-answer.error-message */
 const ErrorMessage = Schema.Struct({ message: Schema.String });
 
@@ -32,9 +38,13 @@ const ErrorMessage = Schema.Struct({ message: Schema.String });
 const ErrorBody = Schema.Union([
   Schema.Struct({ errors: Schema.NonEmptyArray(ErrorMessage) }),
   Schema.Struct({ detail: ErrorMessage }),
+  Schema.Struct({ error: ErrorMessage }),
 ]);
 
 export type AnswerValue = typeof Answer.Type;
+
+export const isAnswered = (answer: typeof WireAnswer.Type): answer is AnswerValue =>
+  answer.type !== "refusal";
 
 const decodeNoul = Schema.decodeUnknownOption(NoulAnswer);
 
@@ -74,6 +84,9 @@ export const errorMessageOf = (body: unknown): string =>
     onSome: (decoded) => {
       if ("detail" in decoded) {
         return decoded.detail.message;
+      }
+      if ("error" in decoded) {
+        return decoded.error.message;
       }
       return pipe(
         decoded.errors,
