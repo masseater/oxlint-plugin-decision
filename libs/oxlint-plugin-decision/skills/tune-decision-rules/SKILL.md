@@ -73,13 +73,13 @@ The request failed and nothing was reported for those matches. `timeout` means t
 Change one thing at a time and rerun on the same files:
 
 - Make the question name the exact problem and exclude the case it caught, for example "personal data, such as an email or phone number" instead of "sensitive data".
-- Raise `cutoff` toward 1 when the wrong reports sit just above it.
+- Give the rule a positive `cutoffOffset` (up to 0.1) when the wrong reports sit just above the cutoff of 0.9.
 - Narrow `select` so the match is never asked about.
 - Add `context` when the model lacked a definition it needed, such as `{ scope: "enclosing", kind: "function" }`.
 
 ### A false negative: not reported
 
-`cutoff` cannot go below 0.8, so a probability under 0.8 is fixed by the question, not the cutoff:
+`cutoffOffset` cannot move the cutoff below 0.5, and the unstable range sits under 0.9, so a probability under 0.9 is fixed by the question, not the cutoff:
 
 - Add `context` so the model sees what the snippet refers to.
 - Split a broad question into narrower rules, or use `answer: { kind: "classify", labels, report }` with one label per case so the model chooses between described cases.

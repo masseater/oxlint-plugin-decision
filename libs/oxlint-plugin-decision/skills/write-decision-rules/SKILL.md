@@ -5,7 +5,7 @@ description: Use when adding a lint rule to Oxlint that a pattern cannot express
 
 # write-decision-rules
 
-The package ships no rules. You write each rule as a question in a plugin file of your own, register that file in `oxlint.config.ts`, and turn each rule on by name. Every match the rule selects is sent to a decision model with the question, and the rule reports when the answer it cares about reaches its `cutoff`.
+The package ships no rules. You write each rule as a question in a plugin file of your own, register that file in `oxlint.config.ts`, and turn each rule on by name. Every match the rule selects is sent to a decision model with the question, and the rule reports when the answer it cares about reaches the cutoff, which is 0.9 unless the rule moves it with `cutoffOffset`.
 
 ## Setup
 
@@ -32,7 +32,6 @@ The package ships no rules. You write each rule as a question in a plugin file o
          target: "call",
          question:
            "Does this call write personal data, such as an email or phone number, to a log or console?",
-         cutoff: 0.8,
        }),
      ],
    });
@@ -72,7 +71,7 @@ For a function stored in a variable, a property or a class member, the snippet i
 
 ### Write the question so that "yes" is the violation
 
-With the default answer, the rule reports when the model's probability of **yes** is at least `cutoff`. Ask about the problem, not about compliance: "Does this call write personal data to a log?" reports leaks, while "Is this call safe?" reports the safe calls. `cutoff` must be between 0.8 and 1. `message` replaces the question in the diagnostic text when the question is long.
+With the default answer, the rule reports when the model's probability of **yes** is at least the cutoff, which is 0.9. Ask about the problem, not about compliance: "Does this call write personal data to a log?" reports leaks, while "Is this call safe?" reports the safe calls. `cutoffOffset` moves the cutoff from 0.9 by a signed amount between -0.4 and 0.1, and a rule that needs no move leaves it out. `message` replaces the question in the diagnostic text when the question is long.
 
 ### Ask only about the code that matters with `select`
 
@@ -84,7 +83,6 @@ defineDecisionRule({
   target: "function",
   question:
     "Does this function's name describe only reading or fetching data, while its body also writes, logs or sends something?",
-  cutoff: 0.8,
   select: (_node, { name = "" }) => /^(?:get|find|load|fetch)/u.test(name),
 });
 
@@ -92,7 +90,6 @@ defineDecisionRule({
   id: "no-pii-in-console",
   target: "call",
   question: "Does this call write personal data, such as an email or phone number, to the console?",
-  cutoff: 0.8,
   select: (node) =>
     node.callee.type === "MemberExpression" &&
     node.callee.object.type === "Identifier" &&
@@ -113,14 +110,13 @@ By default the model sees only the match. `context` adds surrounding source, whi
 
 ### Answer with labels or a severity instead of yes/no
 
-`answer` changes the question into a choice; `cutoff` then applies to the probability of the chosen label.
+`answer` changes the question into a choice; the cutoff then applies to the probability of the chosen label.
 
 ```js
 defineDecisionRule({
   id: "log-content",
   target: "call",
   question: "What does this call write to the log?",
-  cutoff: 0.8,
   answer: {
     kind: "classify",
     labels: { safe: "Nothing personal", leaks: "Personal data such as an email or phone number" },
@@ -132,7 +128,6 @@ defineDecisionRule({
   id: "risky-error-handling",
   target: "function",
   question: "Does this function swallow errors that its callers need to see?",
-  cutoff: 0.8,
   answer: { kind: "severity", minimum: "error" },
 });
 ```
@@ -141,15 +136,14 @@ defineDecisionRule({
 
 ### Point a file rule at a line with `location`
 
-A `file` rule reports at line 1 unless it has `location: { question, cutoff }`. The model is then asked which numbered line holds the violation, and the report moves there when the line's probability reaches the location cutoff (0.8 to 1). An uncertain answer keeps the report at line 1. `location` is refused on other targets, and a file longer than `maxSnippetChars` (default 4000) is cut and reported at line 1 without the location question.
+A `file` rule reports at line 1 unless it has `location: { question, cutoffOffset }`. The model is then asked which numbered line holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at line 1. `location` is refused on other targets, and a file longer than `maxSnippetChars` (default 4000) is cut and reported at line 1 without the location question.
 
 ```js
 defineDecisionRule({
   id: "no-secrets-in-fixtures",
   target: "file",
   question: "Does this file contain a real-looking API key, password or private key?",
-  cutoff: 0.9,
-  location: { question: "Select the line that holds the secret.", cutoff: 0.8 },
+  location: { question: "Select the line that holds the secret." },
 });
 ```
 
@@ -178,6 +172,21 @@ When the `CI` variable is set, the default `ci: "off"` asks no model, warns `CI 
 - `ci: "skip"`: ask in CI, but only warn about missing credentials and failed requests, as outside CI.
 
 Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes ([runtime.ts](../../src/decision/runtime.ts), [report.ts](../../src/judge-code/report.ts)).
+
+### Run a rule only where an environment variable is set
+
+`env` lists the environment variables a rule needs. The rule asks nothing and reports nothing while any listed variable is unset or empty, and the other rules of the plugin keep running. Use it for a rule that only some machines or jobs should run, such as one that is switched on with `RUN_DECISION_LINT=1` or that needs a credential the rest do not.
+
+```js
+defineDecisionRule({
+  id: "no-pii-in-logs",
+  target: "call",
+  question: "Does this call write personal data to a log?",
+  env: ["RUN_DECISION_LINT"],
+});
+```
+
+Set `OXLINT_PLUGIN_DECISION=off` to switch every rule of the plugin off at once: no decision model is asked, the plugin warns `OXLINT_PLUGIN_DECISION is off, so no decision model is asked`, and the run passes. `judgeText` returns `unknown` with the same reason ([runtime.ts](../../src/decision/runtime.ts)).
 
 ## Common Mistakes
 
@@ -211,7 +220,7 @@ The options reject unknown fields (`Expected no excess property`), and a key in 
 
 ### MEDIUM: Values the plugin refuses
 
-The run stops with `oxlint-plugin-decision: ...` when a `cutoff` is below 0.8 or above 1, an `id` is not lowercase words joined by hyphens or is used twice, `location` is set on a non-file rule, `context.scope` is unknown, a classify `report` names a label not in `labels`, or a model id is not one of the decision models in the README (`model must be a decision model`) ([options.ts](../../src/decision/options.ts)).
+The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, `location` is set on a non-file rule, `context.scope` is unknown, a classify `report` names a label not in `labels`, or a model id is not one of the decision models in the README (`model must be a decision model`) ([options.ts](../../src/decision/options.ts)).
 
 ### MEDIUM: Missing credentials look like a clean run
 

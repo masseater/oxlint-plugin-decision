@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/oxlint-plugin-decision",
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "Oxlint JS plugin that lints code with plain-English rules answered by decision models: Clef on Workers AI, Jev on the Typesafe System One API, or any decision model on OpenRouter.",
   "keywords": [
     "ai-gateway",
