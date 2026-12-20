@@ -42,9 +42,6 @@ catalogs:
 overrides:
   vite@*: "catalog:" # exit: unused
   glob@>=13.0.5 <=14.0.5: ^14.0.6 # exit: unused
-peerDependencyRules:
-  allowAny:
-    - vite
 allowBuilds:
   "@r_masseater/vite-plus-adopt": true
 permissions:
@@ -66,7 +63,6 @@ audit:
   ignorePrune: true
 patchedDependencies:
   oxlint@1.97.0: patches/oxlint@1.97.0.patch # exit: npm:oxlint@>1.97.0
-catalogPrune: true
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - "@r_masseater/*"
