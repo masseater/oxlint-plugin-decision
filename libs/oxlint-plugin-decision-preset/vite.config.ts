@@ -16,6 +16,7 @@ export default defineConfig({
   run: {
     tasks: {
       build: { command: "vp pack", cache: LOCKED },
+      test: { command: "vp test run", cache: LOCKED },
     },
   },
 });
