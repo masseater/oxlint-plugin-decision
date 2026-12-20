@@ -1,0 +1,72 @@
+{
+  "name": "@r_masseater/oxlint-plugin-decision-preset",
+  "version": "0.1.0",
+  "description": "Rules for @r_masseater/oxlint-plugin-decision that are worth turning on in most projects, written as questions for decision models.",
+  "keywords": [
+    "decision-model",
+    "lint",
+    "oxlint",
+    "oxlint-plugin",
+    "preset",
+    "tanstack-intent"
+  ],
+  "homepage": "https://github.com/masseater/oxlint-plugin-decision/tree/main/libs/oxlint-plugin-decision-preset#readme",
+  "bugs": {
+    "url": "https://github.com/masseater/oxlint-plugin-decision/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/masseater/oxlint-plugin-decision.git",
+    "directory": "libs/oxlint-plugin-decision-preset"
+  },
+  "files": [
+    "LICENSE",
+    "dist",
+    "skills"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./plugin": "./src/plugin.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "exports": {
+      ".": "./dist/index.mjs",
+      "./plugin": "./dist/plugin.mjs",
+      "./package.json": "./package.json"
+    },
+    "access": "public",
+    "provenance": true
+  },
+  "devDependencies": {
+    "@andrewbranch/untar.js": "catalog:",
+    "@effect/platform-node-shared": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
+    "@effect/vitest": "catalog:",
+    "@loaderkit/resolve": "catalog:",
+    "@r_masseater/oxlint-plugin-decision": "workspace:*",
+    "@r_masseater/vite-plus-adopt": "catalog:",
+    "@types/node": "catalog:",
+    "cjs-module-lexer": "catalog:",
+    "effect": "catalog:stack",
+    "fflate": "catalog:",
+    "publint": "catalog:",
+    "validate-npm-package-name": "catalog:",
+    "vite-plus": "catalog:stack"
+  },
+  "peerDependencies": {
+    "@effect/platform-node-shared": "^4.1.0",
+    "@effect/sql-sqlite-node": "^4.1.0",
+    "@r_masseater/oxlint-plugin-decision": "workspace:*",
+    "effect": "^4.1.0"
+  },
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}

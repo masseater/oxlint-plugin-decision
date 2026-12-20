@@ -5,9 +5,7 @@ import { Effect, Layer, Array as Arr, pipe } from "effect";
 import { REPORT_LOC, snippetNodeFor, resolveOptions } from "#/decision/index.ts";
 import type { AstNode, DecisionModel, DecisionRule } from "#/decision/index.ts";
 
-import { cloudflare } from "./providers/cloudflare/provider.ts";
-import { openrouter } from "./providers/openrouter/provider.ts";
-import { typesafe } from "./providers/typesafe/provider.ts";
+import { decisionProviders } from "./providers/index.ts";
 
 /** @hime5 oxlint-plugin-decision.test.options.signature-line */
 const SIGNATURE_LINE = 10;
@@ -40,7 +38,7 @@ const TIMEOUT_MS = 5;
 const rule: DecisionRule = { id: "a", target: "call", question: "Is it bad?", cutoff: 0.8 };
 
 /** @hime5 oxlint-plugin-decision.test.options.providers */
-const providers = { cloudflare, openrouter, typesafe };
+const providers = decisionProviders;
 
 /** @hime5 oxlint-plugin-decision.test.options.no-settings */
 const noSettings = { options: {} };

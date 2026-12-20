@@ -1,12 +1,12 @@
 import { layer } from "@effect/vitest";
 import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { reasonOf } from "@r_masseater/quinvaro";
-import { Effect, Layer, Match, Option, String as Str } from "effect";
+import { Effect, Layer, Match, Option, Record as Rec, String as Str } from "effect";
 
 import { envOf, failsInCi, runOrElse, warnOnce } from "#/decision/index.ts";
 import type { ResolvedOptions } from "#/decision/index.ts";
 
-import { typesafe } from "./providers/typesafe/provider.ts";
+import { decisionProviders } from "./providers/index.ts";
 
 /** @hime5 oxlint-plugin-decision.test.runtime.timeout-ms */
 const TIMEOUT_MS = 5;
@@ -51,6 +51,7 @@ const warnsOnce = Effect.sync(() => {
 
 /** @hime5 oxlint-plugin-decision.test.runtime.reports-worker-failure */
 const reportsWorkerFailure = Effect.sync(() => {
+  const typesafe = Option.getOrThrow(Rec.get(decisionProviders, "typesafe"));
   const result = typesafe.decide({
     request: {
       model: "jev-latest",
