@@ -72,7 +72,7 @@ const noPiiInLogs = defineDecisionRule({
   target: "call",
   question:
     "Does this call write personal data, such as an email or phone number, to a log or console?",
-  cutoff: 0.8,
+  cutoffOffset: -0.1,
 });
 
 const nameMatchesBehavior = defineDecisionRule({
@@ -80,7 +80,7 @@ const nameMatchesBehavior = defineDecisionRule({
   target: "function",
   question:
     "Does this function's name describe only reading or fetching data (for example get, find, load or fetch), while its body also writes, logs or sends something?",
-  cutoff: 0.8,
+  cutoffOffset: -0.1,
 });
 
 const noPromptInjection = defineDecisionRule({
@@ -88,7 +88,7 @@ const noPromptInjection = defineDecisionRule({
   target: "function",
   question:
     "Does this function build a language model prompt by concatenating untrusted user input into the instructions?",
-  cutoff: 0.8,
+  cutoffOffset: -0.1,
 });
 
 export const rules = [noPiiInLogs, nameMatchesBehavior, noPromptInjection];

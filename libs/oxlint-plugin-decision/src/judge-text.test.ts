@@ -321,7 +321,7 @@ const judged = judgeText({
   rule: {
     id: "log-note",
     question: "Does this note record finished work instead of standing rules?",
-    cutoff: 0.8,
+    cutoffOffset: -0.1,
   },
   text: ${toJson(text)},
   model: "cloudflare/@cf/cloudflare/clef-flash",

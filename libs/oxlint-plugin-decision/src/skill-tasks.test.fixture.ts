@@ -29,7 +29,7 @@ export default createDecisionPlugin({
       target: "call",
       question:
         "Does this call write personal data, such as an email or phone number, to a log or console?",
-      cutoff: 0.8,
+      cutoffOffset: -0.1,
     }),
   ],
 });
@@ -47,7 +47,7 @@ export default createDecisionPlugin({
       target: "call",
       question:
         "Does this call write personal data, such as an email or phone number, to a log or console?",
-      cutoff: 0.8,
+      cutoffOffset: -0.1,
     }),
   ],
 });
@@ -115,7 +115,7 @@ const judged = judgeText({
   rule: {
     id: "notes-are-rules",
     question: "Does this note record finished work instead of standing rules?",
-    cutoff: 0.8,
+    cutoffOffset: -0.1,
   },
   text: readFileSync("notes.md", "utf8"),
   model: "typesafe/jev-latest",
@@ -140,7 +140,7 @@ const judged = judgeText({
   rule: {
     id: "notes-are-rules",
     question: "Does this note record finished work instead of standing rules?",
-    cutoff: 0.8,
+    cutoffOffset: -0.1,
   },
   text: readFileSync("notes.md", "utf8"),
   model: "typesafe/jev-latest",
@@ -164,7 +164,7 @@ const judged = judgeText({
   rule: {
     id: "notes-are-rules",
     question: "Does this note record finished work instead of standing rules?",
-    cutoff: 0.8,
+    cutoffOffset: -0.1,
   },
   text: readFileSync("notes.md", "utf8"),
   model: "typesafe/jev-latest",

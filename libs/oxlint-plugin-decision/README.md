@@ -9,7 +9,7 @@ The default is [Clef](https://developers.cloudflare.com/workers-ai/models/clef-f
 Jev through the Typesafe System One API, and any decision model that [OpenRouter](https://openrouter.ai/docs/api-reference/decisions) serves, also work.
 It never asks a chat model.
 
-A rule is a question about a function, a call, a JSX element or a whole file. Each match is sent to one or more decision models with the question. The plugin reports an error when the answer the rule cares about clears its cutoff.
+A rule is a question about a function, a call, a JSX element or a whole file. Each match is sent to one or more decision models with the question. The plugin reports an error when the answer the rule cares about clears the cutoff, which is 0.9 for every rule unless the rule moves it by a signed `cutoffOffset`.
 
 Decision models do not write text. They return a probability for a yes/no question, or pick one of the options you list. That makes them fast and cheap enough to run over a codebase. It is also why every rule here is a question with a fixed set of answers.
 
@@ -55,14 +55,12 @@ export default createDecisionPlugin({
       target: "call",
       question:
         "Does this call write personal data, such as an email or phone number, to a log or console?",
-      cutoff: 0.8,
     }),
     defineDecisionRule({
       id: "name-matches-behavior",
       target: "function",
       question:
         "Does this function's name describe only reading or fetching data (for example get, find, load or fetch), while its body also writes, logs or sends something?",
-      cutoff: 0.8,
       context: { scope: "enclosing", kind: "class" },
     }),
   ],

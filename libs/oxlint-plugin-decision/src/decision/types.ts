@@ -38,6 +38,12 @@ export type ExplainSetting = typeof ExplainSettingSchema.Type;
 /** @hime5 oxlint-plugin-decision.types.rule-location */
 export interface RuleLocation {
   readonly question: string;
+  readonly cutoffOffset?: number;
+}
+
+/** @hime5 oxlint-plugin-decision.types.resolved-location */
+export interface ResolvedLocation {
+  readonly question: string;
   readonly cutoff: number;
 }
 
@@ -54,7 +60,7 @@ export interface DecisionRule {
   readonly id: string;
   readonly target: Target;
   readonly question: string;
-  readonly cutoff: number;
+  readonly cutoffOffset?: number;
   readonly message?: string;
   readonly select?: (node: SelectedNode, match: SelectMatch) => boolean;
   readonly location?: RuleLocation;
@@ -163,7 +169,9 @@ export interface ModelRef {
 }
 
 /** @hime5 oxlint-plugin-decision.types.resolved-rule */
-export interface ResolvedRule extends DecisionRule {
+export interface ResolvedRule extends Omit<DecisionRule, "cutoffOffset" | "location" | "answer"> {
+  readonly cutoff: number;
+  readonly location?: ResolvedLocation;
   readonly models: readonly ModelRef[];
   readonly answer: RuleAnswer;
 }

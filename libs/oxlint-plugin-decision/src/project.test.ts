@@ -127,7 +127,7 @@ const callRule: DecisionRule = {
   id: "any-call",
   target: "call",
   question: "Does this call write personal data to a log?",
-  cutoff: 0.8,
+  cutoffOffset: -0.1,
 };
 
 /** @hime5 oxlint-plugin-decision.test.project.question-schema */

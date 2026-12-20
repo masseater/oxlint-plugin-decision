@@ -518,8 +518,8 @@ const customPlugin = (
 export default createDecisionPlugin({
   name: "custom",
   rules: [
-    defineDecisionRule({ id: "code-rule", target: "call", question: "Does this call write personal data to a log?", cutoff: 0.8 }),
-    defineDecisionRule({ id: "off-rule", target: "file", question: "Is this a file?", cutoff: 0.8 }),
+    defineDecisionRule({ id: "code-rule", target: "call", question: "Does this call write personal data to a log?", cutoffOffset: -0.1 }),
+    defineDecisionRule({ id: "off-rule", target: "file", question: "Is this a file?", cutoffOffset: -0.1 }),
   ],
 });
 `;
@@ -567,31 +567,45 @@ const registersRules = Effect.scoped(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.config.below-confident */
-const BELOW_CONFIDENT = 0.79;
+/** @hime5 oxlint-plugin-decision.test.config.below-lowest */
+const BELOW_LOWEST = -0.41;
 
-/** @hime5 oxlint-plugin-decision.test.config.above-certain */
-const ABOVE_CERTAIN = 1.01;
+/** @hime5 oxlint-plugin-decision.test.config.above-highest */
+const ABOVE_HIGHEST = 0.11;
 
 /** @hime5 oxlint-plugin-decision.test.config.good-rule */
-const goodRule: DecisionRule = { id: "a", target: "call", question: "Is it bad?", cutoff: 0.8 };
+const goodRule: DecisionRule = {
+  id: "a",
+  target: "call",
+  question: "Is it bad?",
+  cutoffOffset: -0.1,
+};
 
-const fileRuleAt = (cutoff: number): DecisionRule => ({
+const fileRuleAt = (cutoffOffset: number): DecisionRule => ({
   ...goodRule,
   target: "file",
-  location: { question: "Where?", cutoff },
+  location: { question: "Where?", cutoffOffset },
 });
 
 /** @hime5 oxlint-plugin-decision.test.config.bad-configs */
 const badConfigs: readonly (readonly [string, DecisionPluginSetup, string])[] = [
   [
     "location is configured for a non-file rule",
-    { rules: [{ ...goodRule, location: { question: "Where?", cutoff: 0.8 } }] },
+    { rules: [{ ...goodRule, location: { question: "Where?", cutoffOffset: -0.1 } }] },
     "location is supported only for file rules",
   ],
-  ["a location cutoff is below 0.8", { rules: [fileRuleAt(BELOW_CONFIDENT)] }, "cutoff"],
-  ["a rule cutoff is below 0.8", { rules: [{ ...goodRule, cutoff: BELOW_CONFIDENT }] }, "cutoff"],
-  ["a location cutoff is above 1", { rules: [fileRuleAt(ABOVE_CERTAIN)] }, "cutoff"],
+  ["a location cutoffOffset is below -0.4", { rules: [fileRuleAt(BELOW_LOWEST)] }, "cutoffOffset"],
+  [
+    "a rule cutoffOffset is below -0.4",
+    { rules: [{ ...goodRule, cutoffOffset: BELOW_LOWEST }] },
+    "cutoffOffset",
+  ],
+  ["a location cutoffOffset is above 0.1", { rules: [fileRuleAt(ABOVE_HIGHEST)] }, "cutoffOffset"],
+  [
+    "a rule sets the absolute cutoff the offset replaced",
+    { rules: [{ ...goodRule, cutoff: 0.8 } as DecisionRule] },
+    "cutoff",
+  ],
   [
     "a plugin-level field is unknown",
     { rules: [goodRule], ...UNKNOWN_OPTION },

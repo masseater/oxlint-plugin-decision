@@ -35,7 +35,7 @@ const START = 0;
 const TIMEOUT_MS = 5;
 
 /** @hime5 oxlint-plugin-decision.test.options.rule */
-const rule: DecisionRule = { id: "a", target: "call", question: "Is it bad?", cutoff: 0.8 };
+const rule: DecisionRule = { id: "a", target: "call", question: "Is it bad?", cutoffOffset: -0.1 };
 
 /** @hime5 oxlint-plugin-decision.test.options.providers */
 const providers = decisionProviders;

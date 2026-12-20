@@ -5,6 +5,7 @@ import {
   BOOLEAN_ANSWER,
   buildRequest,
   CiBehaviorSchema,
+  cutoffOf,
   isReported,
   missingEnvOf,
   nowMs,
@@ -19,6 +20,7 @@ import type {
   DecisionProvider,
   Match,
   ModelRef,
+  ResolvedLocation,
   RuleLocation,
 } from "#/decision/index.ts";
 
@@ -32,7 +34,7 @@ const FIRST_MATCH = 0;
 const FILE_START: Location = { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } };
 
 /** @hime5 oxlint-plugin-decision.judge-text.default-location */
-const DEFAULT_LOCATION: RuleLocation = {
+const DEFAULT_LOCATION: ResolvedLocation = {
   question: "Select the line that holds the text which breaks the rule.",
   cutoff: 0.5,
 };
@@ -44,7 +46,7 @@ const DEFAULT_LOCATION: RuleLocation = {
 export interface TextRule {
   readonly id: string;
   readonly question: string;
-  readonly cutoff: number;
+  readonly cutoffOffset?: number;
   readonly location?: RuleLocation;
 }
 
@@ -71,13 +73,19 @@ export type JudgedText =
 
 const unknownBecause = (reason: string): JudgedText => ({ status: "unknown", reason });
 
+const resolvedLocation = (location: RuleLocation | undefined): ResolvedLocation =>
+  Option.match(Option.fromUndefinedOr(location), {
+    onNone: () => DEFAULT_LOCATION,
+    onSome: ({ question, cutoffOffset }) => ({ question, cutoff: cutoffOf(cutoffOffset) }),
+  });
+
 const matchOf = ({ rule, text }: JudgeTextInput, model: ModelRef): Match => ({
   rule: {
     id: rule.id,
     target: TargetSchema.enums.file,
     question: rule.question,
-    cutoff: rule.cutoff,
-    location: rule.location ?? DEFAULT_LOCATION,
+    cutoff: cutoffOf(rule.cutoffOffset),
+    location: resolvedLocation(rule.location),
     answer: BOOLEAN_ANSWER,
     models: [model],
   },
