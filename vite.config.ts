@@ -25,10 +25,5 @@ export default defineConfig({
       root: "skills",
       skills: ["effect-ts"],
     },
-    "philtzjp/skills": {
-      commit: "4a73f2709ee080c92db962f4e0c7e65b26541132",
-      root: ".agents/skills",
-      skills: ["conventions", "github", "japanese"],
-    },
   },
 });
