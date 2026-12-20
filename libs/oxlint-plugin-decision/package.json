@@ -13,14 +13,14 @@
     "tanstack-intent",
     "typesafe"
   ],
-  "homepage": "https://github.com/masseater/ecosystems/tree/main/libs/oxlint-plugin-decision#readme",
+  "homepage": "https://github.com/masseater/oxlint-plugin-decision/tree/main/libs/oxlint-plugin-decision#readme",
   "bugs": {
-    "url": "https://github.com/masseater/ecosystems/issues"
+    "url": "https://github.com/masseater/oxlint-plugin-decision/issues"
   },
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/masseater/ecosystems.git",
+    "url": "git+https://github.com/masseater/oxlint-plugin-decision.git",
     "directory": "libs/oxlint-plugin-decision"
   },
   "files": [
@@ -48,17 +48,23 @@
     "synckit": "catalog:"
   },
   "devDependencies": {
+    "@andrewbranch/untar.js": "catalog:",
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/tsgo": "catalog:stack",
     "@effect/vitest": "catalog:",
+    "@loaderkit/resolve": "catalog:",
     "@oxlint/plugins": "catalog:",
-    "@r_masseater/node-repo": "workspace:*",
-    "@r_masseater/quinvaro": "workspace:*",
+    "@r_masseater/node-repo": "catalog:",
+    "@r_masseater/quinvaro": "catalog:",
+    "@r_masseater/vite-plus-adopt": "catalog:",
     "@types/node": "catalog:",
+    "cjs-module-lexer": "catalog:",
     "effect": "catalog:stack",
+    "fflate": "catalog:",
     "oxlint": "catalog:",
+    "validate-npm-package-name": "catalog:",
     "vite-plus": "catalog:stack"
   },
   "peerDependencies": {
