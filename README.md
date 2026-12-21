@@ -67,4 +67,4 @@ This plugin is experimental, and a decision model can answer wrongly. Use it at 
 
 ## License
 
-MIT.
+[AGPL-3.0](LICENSE) for the repository. Each package states its own license in its own directory.
