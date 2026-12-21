@@ -24,21 +24,21 @@ catalog:
   "@effect/sql-sqlite-node": 4.2.1
   "@effect/vitest": 4.2.1
   "@types/node": 26.6.12
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
-  oxlint-tsgolint: 7.0.2009
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  oxlint-tsgolint: 7.1.2000
   publint: 0.3.25
-  oxlint: 1.97.0
-  "@oxlint/plugins": 1.97.0
+  oxlint: 1.98.0
+  "@oxlint/plugins": 1.98.0
   synckit: 0.12.3
 catalogs:
   stack:
-    "@effect/tsgo": 0.78.0
+    "@effect/tsgo": 0.79.0
     effect: 4.2.1
     fallow: 3.58.0
     fallow-type-aware: 3.58.0
-    tsrs: 7.1.0-rc.3
+    tsrs: 7.1.0
     typescript: 7.1.0-dev.20261129.1
-    vite-plus: 1.10.0
+    vite-plus: 1.11.1
 overrides:
   vite@*: "catalog:" # exit: unused
   glob@>=13.0.5 <=14.0.5: ^14.0.6 # exit: unused
@@ -61,8 +61,6 @@ permissions:
     skills: true
 audit:
   ignorePrune: true
-patchedDependencies:
-  oxlint@1.97.0: patches/oxlint@1.97.0.patch # exit: npm:oxlint@>1.97.0
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - "@r_masseater/*"
