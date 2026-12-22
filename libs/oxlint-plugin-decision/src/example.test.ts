@@ -1,9 +1,7 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
-import { layer } from "@effect/vitest";
-import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import { inSqliteStore } from "@r_masseater/node-repo/sqlite-store";
-import type { StoreUse } from "@r_masseater/node-repo/sqlite-store";
+import { assert, layer } from "@effect/vitest";
+import { localStore } from "@r_masseater/node-repo/local-state";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -25,6 +23,7 @@ import {
 import type { PlatformError, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
+import { KeyValueStore } from "effect/persistence";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
@@ -39,13 +38,16 @@ import {
   PASSED_ENV,
 } from "./example.test.fixture.ts";
 
-const inAnswerCache = <Value, Failure>(
-  cwd: string,
-  use: StoreUse<Value, Failure>,
-): Effect.Effect<Value> =>
-  inSqliteStore({ file: `${cwd}/node_modules/.cache/${PREFIX}/answers.db` }, use).pipe(
-    Effect.orDie,
-  );
+const inAnswers =
+  (cwd: string) =>
+  <Value, Failure>(
+    use: (store: KeyValueStore.KeyValueStore) => Effect.Effect<Value, Failure>,
+  ): Effect.Effect<Value> =>
+    KeyValueStore.KeyValueStore.pipe(
+      Effect.flatMap(use),
+      Effect.provide([localStore({ in: `${cwd}/node_modules/.cache/${PREFIX}`, name: "answers" })]),
+      Effect.orDie,
+    );
 
 /** @hime5 oxlint-plugin-decision.test.example.env */
 type Env = Readonly<Record<string, string>>;
@@ -521,16 +523,16 @@ const firstRun = Effect.gen(function* run() {
 /** @hime5 oxlint-plugin-decision.test.example.reports-yes */
 const reportsYes = Effect.gen(function* test() {
   const { run } = yield* firstRun;
-  strictEqual(run.status, FAILED, outputOf(run));
-  assertInclude(pipe(decisionLines(run), Arr.join("\n")), PII_LINE);
-  deepStrictEqual(
+  assert.strictEqual(run.status, FAILED, outputOf(run));
+  assert.include(pipe(decisionLines(run), Arr.join("\n")), PII_LINE);
+  assert.deepStrictEqual(
     pipe(
       RULE_IDS,
       Arr.filter((id) => !Str.includes(`[${id}]`)(run.stdout)),
     ),
     [],
   );
-  deepStrictEqual(
+  assert.deepStrictEqual(
     pipe(
       decisionLines(run),
       Arr.filter((line) => !Str.startsWith("fail.js")(line)),
@@ -543,14 +545,14 @@ const reportsYes = Effect.gen(function* test() {
 const oneRequestPerFile = Effect.gen(function* test() {
   yield* firstRun;
   const requests = yield* loggedRequests;
-  deepStrictEqual(
+  assert.deepStrictEqual(
     pipe(
       requests,
       Arr.map(({ authorization }) => authorization),
     ),
     ["Bearer test-key", "Bearer test-key"],
   );
-  deepStrictEqual(
+  assert.deepStrictEqual(
     pipe(
       requests,
       Arr.map((request) => modelOf(request)),
@@ -560,24 +562,26 @@ const oneRequestPerFile = Effect.gen(function* test() {
 });
 
 const corruptCache = (root: string): Effect.Effect<void> =>
-  Effect.gen(function* corrupt() {
-    const keys = yield* inAnswerCache(root, (store) => store.keys);
-    yield* Effect.forEach(keys, (key) => inAnswerCache(root, (store) => store.set(key, "{}")), {
-      concurrency: 1,
-      discard: true,
-    });
-  });
+  inAnswers(root)((store) =>
+    Effect.gen(function* corrupt() {
+      const keys = yield* store.keys;
+      yield* Effect.forEach(keys, (key) => store.set(key, "{}"), {
+        concurrency: 1,
+        discard: true,
+      });
+    }),
+  );
 
 /** @hime5 oxlint-plugin-decision.test.example.caches-answers */
 const cachesAnswers = Effect.gen(function* test() {
   const { root, env, run } = yield* firstRun;
   const cached = yield* lintExampleIn(root, env, "unix");
-  strictEqual((yield* loggedRequests).length, TWO);
-  deepStrictEqual(decisionLines(cached), decisionLines(run));
+  assert.strictEqual((yield* loggedRequests).length, TWO);
+  assert.deepStrictEqual(decisionLines(cached), decisionLines(run));
   yield* corruptCache(root);
   const reasked = yield* lintExampleIn(root, env, "unix");
-  strictEqual((yield* loggedRequests).length, FOUR);
-  deepStrictEqual(decisionLines(reasked), decisionLines(run));
+  assert.strictEqual((yield* loggedRequests).length, FOUR);
+  assert.deepStrictEqual(decisionLines(reasked), decisionLines(run));
 });
 
 const lengthOnLine = (
@@ -595,7 +599,7 @@ const underlines = Effect.gen(function* test() {
     diagnostics,
     Arr.map((diagnostic) => firstSpan(diagnostic)),
   );
-  deepStrictEqual(
+  assert.deepStrictEqual(
     [lengthOnLine(spans, SIGNATURE_LINE), lengthOnLine(spans, CALL_LINE)],
     [Option.some(SIGNATURE.length), Option.some(PII_CALL.length)],
   );
@@ -604,17 +608,17 @@ const underlines = Effect.gen(function* test() {
 /** @hime5 oxlint-plugin-decision.test.example.off-in-ci */
 const offInCi = Effect.gen(function* test() {
   const run = yield* lintExample({ CI: "1" }, "unix");
-  strictEqual(run.status, PASSED, outputOf(run));
-  assertInclude(run.stderr, OFF_IN_CI);
-  deepStrictEqual(decisionLines(run), []);
+  assert.strictEqual(run.status, PASSED, outputOf(run));
+  assert.include(run.stderr, OFF_IN_CI);
+  assert.deepStrictEqual(decisionLines(run), []);
 });
 
 /** @hime5 oxlint-plugin-decision.test.example.skips-outside-ci */
 const skipsOutsideCi = Effect.gen(function* test() {
   const run = yield* lintExample({}, "unix");
-  strictEqual(run.status, PASSED, outputOf(run));
-  assertInclude(run.stderr, "TYPESAFE_API_KEY is not set, skipping typesafe models");
-  deepStrictEqual(decisionLines(run), []);
+  assert.strictEqual(run.status, PASSED, outputOf(run));
+  assert.include(run.stderr, "TYPESAFE_API_KEY is not set, skipping typesafe models");
+  assert.deepStrictEqual(decisionLines(run), []);
 });
 
 layer(nodeServices, { excludeTestServices: true })("the example project", (it) => {

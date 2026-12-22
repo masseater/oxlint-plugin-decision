@@ -1,6 +1,6 @@
 import type { Plugin, RuleMeta } from "@oxlint/plugins";
-import { toJson } from "@r_masseater/node-repo/text";
-import { usageMeter } from "@r_masseater/node-repo/usage-meter";
+import { usageMeter } from "@r_masseater/node-repo/usage";
+import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Record as Rec, Struct, pipe } from "effect";
 
 import { PREFIX, checkRules, resolveOptions } from "#/decision/index.ts";

@@ -12,7 +12,7 @@
   ],
   "homepage": "https://github.com/masseater/oxlint-plugin-decision/tree/main/libs/oxlint-plugin-decision-preset#readme",
   "bugs": {
-    "url": "https://github.com/masseater/oxlint-plugin-decision/issues"
+    "url": "https://github.com/masseater/masseater.dev/issues"
   },
   "license": "MIT",
   "repository": {
@@ -45,19 +45,13 @@
     "provenance": true
   },
   "devDependencies": {
-    "@andrewbranch/untar.js": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@loaderkit/resolve": "catalog:",
     "@r_masseater/oxlint-plugin-decision": "workspace:*",
-    "@r_masseater/vite-plus-adopt": "catalog:",
     "@types/node": "catalog:",
-    "cjs-module-lexer": "catalog:",
     "effect": "catalog:stack",
-    "fflate": "catalog:",
     "publint": "catalog:",
-    "validate-npm-package-name": "catalog:",
     "vite-plus": "catalog:stack"
   },
   "peerDependencies": {

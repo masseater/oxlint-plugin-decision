@@ -10,15 +10,9 @@ fetchRetryMaxtimeout: 120000
 catalogMode: prefer
 
 catalog:
-  "@andrewbranch/untar.js": 1.0.4
-  "@loaderkit/resolve": 1.0.7
-  cjs-module-lexer: 2.3.0
-  fflate: 0.8.4
-  validate-npm-package-name: 8.0.0
-  "@r_masseater/msch": 0.195.0
-  "@r_masseater/node-repo": 0.17.0
-  "@r_masseater/quinvaro": 0.2.0
-  "@r_masseater/vite-plus-adopt": 0.54.1
+  "@r_masseater/msch": 0.199.1
+  "@r_masseater/node-repo": 0.20.0
+  "@r_masseater/quinvaro": 0.5.0
   "@effect/platform-node": 4.2.1
   "@effect/platform-node-shared": 4.2.1
   "@effect/sql-sqlite-node": 4.2.1
@@ -34,16 +28,14 @@ catalogs:
   stack:
     "@effect/tsgo": 0.79.0
     effect: 4.2.1
-    fallow: 3.58.0
-    fallow-type-aware: 3.58.0
+    fallow: 3.59.1
+    fallow-type-aware: 3.59.1
     tsrs: 7.1.0
     typescript: 7.1.0-dev.20261129.1
     vite-plus: 1.11.1
 overrides:
   vite@*: "catalog:" # exit: unused
   glob@>=13.0.5 <=14.0.5: ^14.0.6 # exit: unused
-allowBuilds:
-  "@r_masseater/vite-plus-adopt": true
 permissions:
   "@r_masseater/msch":
     skills: true
@@ -54,8 +46,6 @@ permissions:
   "@r_masseater/oxlint-plugin-decision-preset":
     skills: true
   "@r_masseater/quinvaro":
-    skills: true
-  "@r_masseater/vite-plus-adopt":
     skills: true
   fallow:
     skills: true

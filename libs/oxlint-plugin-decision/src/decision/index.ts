@@ -50,7 +50,6 @@ export type {
   Answer,
   Answers,
   AstNode,
-  ChoiceQuestion,
   CiBehavior,
   DecideInput,
   DecideResult,
@@ -61,29 +60,20 @@ export type {
   DecisionRequest,
   DecisionResponse,
   DecisionRule,
-  EnclosingKind,
   ExplainSetting,
-  Frozen,
   LineRange,
   Match,
   ModelRef,
-  ModelSpec,
-  NoulQuestion,
   Question,
   ResolvedLocation,
   ResolvedOptions,
   ResolvedRule,
-  RuleAnswer,
-  RuleContext,
   RuleLocation,
-  SelectMatch,
   SelectedNode,
-  Severity,
   Target,
   Verdict,
   Verdicts,
 } from "./types.ts";
 export { fileRequestsFor, mergeResponses, snippetRequestsFor } from "./wire.ts";
 export { CLEF_MODEL, JEV_MODEL, OPENROUTER_MODEL } from "./models.ts";
-export type { DecisionModel } from "./models.ts";
 export type { WireRequest } from "./wire.ts";

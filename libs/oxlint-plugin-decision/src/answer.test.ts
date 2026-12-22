@@ -2,7 +2,7 @@ import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { toJson } from "@r_masseater/node-repo/text";
+import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -29,7 +29,7 @@ import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
-import type { DecisionPluginSetup, DecisionRule, RuleAnswer } from "#/decision/index.ts";
+import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
 /** @hime5 oxlint-plugin-decision.test.answer.passed-env */
 const PASSED_ENV: readonly string[] = [
@@ -514,7 +514,7 @@ const withMock = <Value>(
 const SOURCE = "ok();\nconsole.log(user.email, user.phone);\n";
 
 const answered = (
-  answer: RuleAnswer,
+  answer: NonNullable<DecisionRule["answer"]>,
   expected: readonly string[],
 ): Effect.Effect<void, TestError, Services | MockTypesafe> =>
   Effect.gen(function* test() {

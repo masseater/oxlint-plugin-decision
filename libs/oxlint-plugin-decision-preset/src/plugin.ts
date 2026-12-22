@@ -5,4 +5,10 @@ import { presetRules } from "./index.ts";
 /** @hime5 oxlint-plugin-decision-preset.plugin.name */
 const NAME = "decision-preset";
 
-export default createDecisionPlugin({ name: NAME, rules: presetRules });
+/** @hime5 oxlint-plugin-decision-preset.plugin.plugin */
+const plugin: ReturnType<typeof createDecisionPlugin> = createDecisionPlugin({
+  name: NAME,
+  rules: presetRules,
+});
+
+export default plugin;

@@ -3,7 +3,7 @@ import { deepStrictEqual, strictEqual, throws } from "@effect/vitest/utils";
 import { Effect, Layer, Array as Arr, pipe } from "effect";
 
 import { REPORT_LOC, snippetNodeFor, resolveOptions } from "#/decision/index.ts";
-import type { AstNode, DecisionModel, DecisionRule } from "#/decision/index.ts";
+import type { AstNode, DecisionRule } from "#/decision/index.ts";
 
 import { decisionProviders } from "./providers/index.ts";
 
@@ -113,7 +113,7 @@ const refusesChatModels = Effect.sync(() => {
 });
 
 /** @hime5 oxlint-plugin-decision.test.options.openrouter-models */
-const OPENROUTER_MODELS: readonly DecisionModel[] = [
+const OPENROUTER_MODELS: readonly Extract<DecisionRule["model"], string>[] = [
   "openrouter/typesafe/jev-1.16",
   "openrouter/~google/gemini-decision-latest",
   "openrouter/perplexity/pplx-decider-v1.3:free",
