@@ -5,6 +5,11 @@ Rules for [@r_masseater/oxlint-plugin-decision](https://www.npmjs.com/package/@r
 > [!WARNING]
 > This package is experimental. Use at your own risk.
 
+## Core Concepts
+
+- **Preset rule**: a ready-written question worth asking in most projects.
+- **Plugin**: the rules load as `decision-preset`, or can be added to a plugin of your own.
+
 ## Rules
 
 - `exclusive-status` asks about a file. It reports one piece of state kept in several boolean flags or optional fields whose combinations can contradict each other, where a discriminated union with one status would do.
