@@ -1,5 +1,5 @@
 import type { Location } from "@oxlint/plugins";
-import { toJson } from "@r_masseater/node-repo/text";
+import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Boolean as Bool,

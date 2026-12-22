@@ -1,6 +1,7 @@
 import { defineDecisionRule } from "@r_masseater/oxlint-plugin-decision";
-import type { SelectedNode } from "@r_masseater/oxlint-plugin-decision";
 import { Option } from "effect";
+
+type SelectedNode = Parameters<NonNullable<Parameters<typeof defineDecisionRule>[0]["select"]>>[0];
 
 /** @hime5 oxlint-plugin-decision-preset.use-effect.hooks */
 const EFFECT_HOOKS: ReadonlySet<string> = new Set(["useEffect", "useLayoutEffect"]);

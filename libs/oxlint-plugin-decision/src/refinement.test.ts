@@ -1,10 +1,8 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
-import { layer } from "@effect/vitest";
-import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import { inSqliteStore } from "@r_masseater/node-repo/sqlite-store";
-import type { StoreUse } from "@r_masseater/node-repo/sqlite-store";
-import { toJson } from "@r_masseater/node-repo/text";
+import { assert, layer } from "@effect/vitest";
+import { localStore } from "@r_masseater/node-repo/local-state";
+import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -29,19 +27,23 @@ import {
 import type { PlatformError, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
+import { KeyValueStore } from "effect/persistence";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { PREFIX } from "#/decision/index.ts";
 import type { CiBehavior, DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
-const inAnswerCache = <Value, Failure>(
-  cwd: string,
-  use: StoreUse<Value, Failure>,
-): Effect.Effect<Value> =>
-  inSqliteStore({ file: `${cwd}/node_modules/.cache/${PREFIX}/answers.db` }, use).pipe(
-    Effect.orDie,
-  );
+const inAnswers =
+  (cwd: string) =>
+  <Value, Failure>(
+    use: (store: KeyValueStore.KeyValueStore) => Effect.Effect<Value, Failure>,
+  ): Effect.Effect<Value> =>
+    KeyValueStore.KeyValueStore.pipe(
+      Effect.flatMap(use),
+      Effect.provide([localStore({ in: `${cwd}/node_modules/.cache/${PREFIX}`, name: "answers" })]),
+      Effect.orDie,
+    );
 
 /** @hime5 oxlint-plugin-decision.test.refinement.passed-env */
 const PASSED_ENV: readonly string[] = [
@@ -731,16 +733,16 @@ const refines = Effect.scoped(
   Effect.gen(function* test() {
     const project = yield* locationProject({ text: LARGE_SOURCE });
     const first = yield* project.lint;
-    strictEqual(first.run.status, FAILED);
-    deepStrictEqual(lineOf(first.diagnostics), Option.some(REFINED_LINE));
+    assert.strictEqual(first.run.status, FAILED);
+    assert.deepStrictEqual(lineOf(first.diagnostics), Option.some(REFINED_LINE));
     const requests = yield* loggedRequests;
     const states = pipe(
       requests,
       Arr.map(({ body }) => toJson(body.state)),
     );
-    strictEqual(new Set(states).size, ONE);
-    deepStrictEqual((yield* project.lint).diagnostics, first.diagnostics);
-    strictEqual((yield* loggedRequests).length, TWO);
+    assert.strictEqual(new Set(states).size, ONE);
+    assert.deepStrictEqual((yield* project.lint).diagnostics, first.diagnostics);
+    assert.strictEqual((yield* loggedRequests).length, TWO);
   }),
 );
 
@@ -753,8 +755,8 @@ const keepsLaterFindings = Effect.scoped(
       token: "refinement-fails",
     });
     const { run, diagnostics } = yield* project.lint;
-    strictEqual(run.status, FAILED);
-    deepStrictEqual(
+    assert.strictEqual(run.status, FAILED);
+    assert.deepStrictEqual(
       pipe(
         diagnostics,
         Arr.map((diagnostic) => [
@@ -774,7 +776,7 @@ const keepsLaterFindings = Effect.scoped(
         ],
       ],
     );
-    strictEqual((yield* loggedRequests).length, TWO);
+    assert.strictEqual((yield* loggedRequests).length, TWO);
   }),
 );
 
@@ -819,11 +821,11 @@ const preservesFinding = ({ ci, token, reason, reported, timeoutMs }: FailedRefi
         token,
       });
       const { run, diagnostics } = yield* project.lint;
-      strictEqual(run.status, FAILED, outputOf(run));
-      deepStrictEqual(lineOf(diagnostics), Option.some(FIRST_LINE));
-      assertInclude(outputOf(run), reason);
-      strictEqual(diagnostics.length, reported);
-      strictEqual((yield* loggedRequests).length, TWO);
+      assert.strictEqual(run.status, FAILED, outputOf(run));
+      assert.deepStrictEqual(lineOf(diagnostics), Option.some(FIRST_LINE));
+      assert.include(outputOf(run), reason);
+      assert.strictEqual(diagnostics.length, reported);
+      assert.strictEqual((yield* loggedRequests).length, TWO);
     }),
   );
 
@@ -837,9 +839,9 @@ const retriesMalformed = ({ token, text, line, requests }: MissingOnce): MockTes
   Effect.scoped(
     Effect.gen(function* test() {
       const project = yield* locationProject({ text, token });
-      deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(FIRST_LINE));
-      deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(line));
-      strictEqual((yield* loggedRequests).length, requests);
+      assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(FIRST_LINE));
+      assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(line));
+      assert.strictEqual((yield* loggedRequests).length, requests);
     }),
   );
 
@@ -852,14 +854,14 @@ const corruptChoice =
   (cwd: string) =>
   (key: string): Effect.Effect<number> =>
     Effect.gen(function* corrupt() {
-      const raw = yield* inAnswerCache(cwd, (store) => store.get(key));
+      const raw = yield* inAnswers(cwd)((store) => store.get(key));
       const entry = yield* Schema.decodeEffect(CachedAnswer)(raw ?? "");
       if (entry.answer.type !== "choice") {
         return NONE;
       }
       const answer = { type: "choice", choice: "L999999" };
       const text = yield* Schema.encodeEffect(CachedAnswer)({ ...entry, answer });
-      yield* inAnswerCache(cwd, (store) => store.set(key, text));
+      yield* inAnswers(cwd)((store) => store.set(key, text));
       return ONE;
     }).pipe(Effect.orDie);
 
@@ -867,13 +869,13 @@ const corruptChoice =
 const retriesCorruptCache = Effect.scoped(
   Effect.gen(function* test() {
     const project = yield* locationProject({ text: LARGE_SOURCE });
-    deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
-    const entries = yield* inAnswerCache(project.cwd, (store) => store.keys);
+    assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
+    const entries = yield* inAnswers(project.cwd)((store) => store.keys);
     const corruptions = pipe(entries, Arr.map(corruptChoice(project.cwd)));
     const corrupted = yield* Effect.all(corruptions, { concurrency: 1 });
-    deepStrictEqual(Arr.sort(corrupted, Order.Number), [NONE, ONE, ONE]);
-    deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
-    strictEqual((yield* loggedRequests).length, FOUR);
+    assert.deepStrictEqual(Arr.sort(corrupted, Order.Number), [NONE, ONE, ONE]);
+    assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
+    assert.strictEqual((yield* loggedRequests).length, FOUR);
   }),
 );
 

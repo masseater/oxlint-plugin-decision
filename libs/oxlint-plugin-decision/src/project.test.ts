@@ -2,7 +2,7 @@ import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
-import { toJson } from "@r_masseater/node-repo/text";
+import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -30,7 +30,7 @@ import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
-import type { DecisionPluginSetup, DecisionRule, RuleContext } from "#/decision/index.ts";
+import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
 /** @hime5 oxlint-plugin-decision.test.project.passed-env */
 const PASSED_ENV: readonly string[] = [
@@ -616,7 +616,7 @@ const ruleModel = Effect.gen(function* test() {
 });
 
 const contextFor = (
-  context: RuleContext,
+  context: NonNullable<DecisionRule["context"]>,
   source = AROUND,
 ): Effect.Effect<Option.Option<string>, TestError, Services> =>
   withMock(
