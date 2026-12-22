@@ -22,5 +22,4 @@ The base stack is TypeScript 7, Effect and Vite+.
 
 - Build every check of the repository into msch. Do not create checks anywhere else.
 - Do not write the owner's email address in this repository.
-- Every deviation from an upstream package is temporary. Put it only in the root `pnpm-workspace.yaml` (`overrides`, `patchedDependencies`, `packageExtensions`) and end its line with `# exit: <condition>` that msch-exits can check.
 - The preset package takes the plugin package as a peer and never copies it.
