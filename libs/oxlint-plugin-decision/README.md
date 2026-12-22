@@ -15,6 +15,12 @@ Decision models do not write text. They return a probability for a yes/no questi
 
 This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugin-jev) by [Robert Soriano](https://github.com/wobsoriano). It asks Clef on Workers AI, Jev through the Typesafe System One API, or a decision model on OpenRouter.
 
+## Core Concepts
+
+- **Question rule**: a rule written in plain English about a function, a call, a JSX element or a file.
+- **Decision model**: a model that returns a probability or picks a listed option, never free text.
+- **Cutoff**: the probability an answer must reach to be reported, 0.9 unless `cutoffOffset` moves it.
+
 ## Install
 
 ```sh
