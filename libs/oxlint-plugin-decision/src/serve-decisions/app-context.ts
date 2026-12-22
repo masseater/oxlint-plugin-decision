@@ -12,7 +12,7 @@ import {
 import type { PlatformError } from "effect/PlatformError";
 
 /** @hime5 oxlint-plugin-decision.app-context.self */
-const SELF = "masseater/masseater.dev";
+const SELF = "masseater/oxlint-plugin-decision";
 
 /** @hime5 oxlint-plugin-decision.app-context.git-suffix */
 const GIT_SUFFIX = ".git";
