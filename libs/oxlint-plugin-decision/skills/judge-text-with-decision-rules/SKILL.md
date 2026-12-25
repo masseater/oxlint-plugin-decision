@@ -118,7 +118,7 @@ process.exitCode = failed ? 1 : 0;
 if (judgeText(input).status === "violation") process.exitCode = 1;
 ```
 
-Without credentials, or in CI without `ci`, every text is `unknown` and the check passes without asking anything. Handle `unknown` explicitly ([judge-text.test.ts](../../src/judge-text.test.ts)).
+Without credentials, or in CI without `ci`, every text is `unknown` and the check passes without asking anything. Handle `unknown` explicitly ([judge-text.boundary.test.ts](../../src/judge-text.boundary.test.ts)).
 
 ### HIGH: Leaving `ci` out of a CI check
 

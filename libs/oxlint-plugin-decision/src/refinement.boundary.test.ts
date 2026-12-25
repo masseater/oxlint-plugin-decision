@@ -1,7 +1,7 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
-import { layer } from "@effect/vitest";
-import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { assert, layer } from "@effect/vitest";
+import { localStore } from "@r_masseater/node-repo/local-state";
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
@@ -14,6 +14,7 @@ import {
   Layer,
   Number as Num,
   Option,
+  Order,
   Path,
   Predicate,
   Record as Rec,
@@ -23,16 +24,28 @@ import {
   String as Str,
   pipe,
 } from "effect";
-import type { Scope } from "effect";
+import type { PlatformError, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
-import type { PlatformError } from "effect/PlatformError";
+import { KeyValueStore } from "effect/persistence";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
+import { PREFIX } from "#/decision/index.ts";
 import type { CiBehavior, DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.test.locations.passed-env */
+const inAnswers =
+  (cwd: string) =>
+  <Value, Failure>(
+    use: (store: KeyValueStore.KeyValueStore) => Effect.Effect<Value, Failure>,
+  ): Effect.Effect<Value> =>
+    KeyValueStore.KeyValueStore.pipe(
+      Effect.flatMap(use),
+      Effect.provide([localStore({ in: `${cwd}/node_modules/.cache/${PREFIX}`, name: "answers" })]),
+      Effect.orDie,
+    );
+
+/** @hime5 oxlint-plugin-decision.test.refinement.passed-env */
 const PASSED_ENV: readonly string[] = [
   "PATH",
   "HOME",
@@ -46,105 +59,103 @@ const PASSED_ENV: readonly string[] = [
   "NODE_V8_COVERAGE",
 ];
 
-/** @hime5 oxlint-plugin-decision.test.locations.decision-plugins */
+/** @hime5 oxlint-plugin-decision.test.refinement.decision-plugins */
 const DECISION_PLUGINS: readonly string[] = ["decision", "team"];
 
-/** @hime5 oxlint-plugin-decision.test.locations.oxlint-run */
+/** @hime5 oxlint-plugin-decision.test.refinement.oxlint-run */
 interface OxlintRun {
   readonly status: number;
   readonly stdout: string;
   readonly stderr: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.locations.oxlint-call */
+/** @hime5 oxlint-plugin-decision.test.refinement.oxlint-call */
 interface OxlintCall {
   readonly cwd: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.locations.services */
+/** @hime5 oxlint-plugin-decision.test.refinement.services */
 type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 oxlint-plugin-decision.test.locations.test-error */
+/** @hime5 oxlint-plugin-decision.test.refinement.test-error */
 type TestError =
-  | PlatformError
+  | PlatformError.PlatformError
   | Schema.SchemaError
   | Config.ConfigError
   | HttpServerError.ServeError;
 
-/** @hime5 oxlint-plugin-decision.test.locations.data-first-arity */
+/** @hime5 oxlint-plugin-decision.test.refinement.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-/** @hime5 oxlint-plugin-decision.test.locations.data-first-arity-3 */
+/** @hime5 oxlint-plugin-decision.test.refinement.data-first-arity-3 */
 const DATA_FIRST_ARITY_3 = 3;
-/** @hime5 oxlint-plugin-decision.test.locations.timeout */
+/** @hime5 oxlint-plugin-decision.test.refinement.timeout */
 const TIMEOUT = 120_000;
-/** @hime5 oxlint-plugin-decision.test.locations.passed */
-const PASSED = 0;
-/** @hime5 oxlint-plugin-decision.test.locations.failed */
+/** @hime5 oxlint-plugin-decision.test.refinement.failed */
 const FAILED = 1;
-/** @hime5 oxlint-plugin-decision.test.locations.unauthorized-2 */
+/** @hime5 oxlint-plugin-decision.test.refinement.unauthorized-2 */
 const UNAUTHORIZED = 401;
-/** @hime5 oxlint-plugin-decision.test.locations.too-many-requests */
+/** @hime5 oxlint-plugin-decision.test.refinement.too-many-requests */
 const TOO_MANY_REQUESTS = 429;
-/** @hime5 oxlint-plugin-decision.test.locations.forbidden */
+/** @hime5 oxlint-plugin-decision.test.refinement.forbidden */
 const FORBIDDEN = 403;
-/** @hime5 oxlint-plugin-decision.test.locations.location-suffix */
+/** @hime5 oxlint-plugin-decision.test.refinement.location-suffix */
 const LOCATION_SUFFIX = "_location";
-/** @hime5 oxlint-plugin-decision.test.locations.pii-marker */
+/** @hime5 oxlint-plugin-decision.test.refinement.pii-marker */
 const PII_MARKER = "user.email, user.phone";
-/** @hime5 oxlint-plugin-decision.test.locations.marker-by-question */
+/** @hime5 oxlint-plugin-decision.test.refinement.marker-by-question */
 const MARKER_BY_QUESTION: Readonly<Record<string, string>> = {
   "personal data": PII_MARKER,
   "reading or fetching data": "loaded",
   "language model": String.raw`refunds.\n\n`,
 };
-/** @hime5 oxlint-plugin-decision.test.locations.yes */
+/** @hime5 oxlint-plugin-decision.test.refinement.yes */
 const YES = 0.95;
-/** @hime5 oxlint-plugin-decision.test.locations.no */
+/** @hime5 oxlint-plugin-decision.test.refinement.no */
 const NO = 0.05;
-/** @hime5 oxlint-plugin-decision.test.locations.sure */
+/** @hime5 oxlint-plugin-decision.test.refinement.sure */
 const SURE = 0.99;
-/** @hime5 oxlint-plugin-decision.test.locations.unsure */
+/** @hime5 oxlint-plugin-decision.test.refinement.unsure */
 const UNSURE = 0.6;
-/** @hime5 oxlint-plugin-decision.test.locations.no-hits */
+/** @hime5 oxlint-plugin-decision.test.refinement.no-hits */
 const NO_HITS = 0;
-/** @hime5 oxlint-plugin-decision.test.locations.first-hit */
+/** @hime5 oxlint-plugin-decision.test.refinement.first-hit */
 const FIRST_HIT = 1;
-/** @hime5 oxlint-plugin-decision.test.locations.second-hit */
+/** @hime5 oxlint-plugin-decision.test.refinement.second-hit */
 const SECOND_HIT = 2;
-/** @hime5 oxlint-plugin-decision.test.locations.unknown-choice */
+/** @hime5 oxlint-plugin-decision.test.refinement.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
-/** @hime5 oxlint-plugin-decision.test.locations.located-line */
+/** @hime5 oxlint-plugin-decision.test.refinement.located-line */
 const LOCATED_LINE = /^L(?<line>\d+)\|/u;
-/** @hime5 oxlint-plugin-decision.test.locations.range-key */
+/** @hime5 oxlint-plugin-decision.test.refinement.range-key */
 const RANGE_KEY = /^L(?<start>\d+)(?:-L(?<end>\d+))?$/u;
-/** @hime5 oxlint-plugin-decision.test.locations.function-key */
+/** @hime5 oxlint-plugin-decision.test.refinement.function-key */
 const FUNCTION_KEY = "\u0000function";
-/** @hime5 oxlint-plugin-decision.test.locations.serialized-function */
+/** @hime5 oxlint-plugin-decision.test.refinement.serialized-function */
 const SERIALIZED_FUNCTION = /\{"\\u0000function":(?<source>"(?:[^"\\]|\\.)*")\}/u;
-/** @hime5 oxlint-plugin-decision.test.locations.split-step */
+/** @hime5 oxlint-plugin-decision.test.refinement.split-step */
 const SPLIT_STEP = 2;
-/** @hime5 oxlint-plugin-decision.test.locations.text-part */
+/** @hime5 oxlint-plugin-decision.test.refinement.text-part */
 const TEXT_PART = 0;
-/** @hime5 oxlint-plugin-decision.test.locations.typesafe-default */
+/** @hime5 oxlint-plugin-decision.test.refinement.typesafe-default */
 const TYPESAFE_DEFAULT = "typesafe/jev-latest";
-/** @hime5 oxlint-plugin-decision.test.locations.padding-lines */
+/** @hime5 oxlint-plugin-decision.test.refinement.padding-lines */
 const PADDING_LINES = 600;
-/** @hime5 oxlint-plugin-decision.test.locations.max-snippet-chars */
+/** @hime5 oxlint-plugin-decision.test.refinement.max-snippet-chars */
 const MAX_SNIPPET_CHARS = 64_000;
 
-/** @hime5 oxlint-plugin-decision.test.locations.question-schema */
+/** @hime5 oxlint-plugin-decision.test.refinement.question-schema */
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
   criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
-/** @hime5 oxlint-plugin-decision.test.locations.text-record */
+/** @hime5 oxlint-plugin-decision.test.refinement.text-record */
 const TextRecord = Schema.Record(Schema.String, Schema.String);
 
-/** @hime5 oxlint-plugin-decision.test.locations.body-schema */
+/** @hime5 oxlint-plugin-decision.test.refinement.body-schema */
 const BodySchema = Schema.Struct({
   model: Schema.String,
   state: Schema.Struct({
@@ -157,25 +168,25 @@ const BodySchema = Schema.Struct({
 type Body = typeof BodySchema.Type;
 type Question = typeof QuestionSchema.Type;
 
-/** @hime5 oxlint-plugin-decision.test.locations.logged-request */
+/** @hime5 oxlint-plugin-decision.test.refinement.logged-request */
 interface LoggedRequest {
   readonly authorization: string;
   readonly body: Body;
 }
 
-/** @hime5 oxlint-plugin-decision.test.locations.mock-state */
+/** @hime5 oxlint-plugin-decision.test.refinement.mock-state */
 interface MockState {
   readonly log: Ref.Ref<readonly LoggedRequest[]>;
   readonly hits: Ref.Ref<Readonly<Record<string, number>>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.locations.mock-shape */
+/** @hime5 oxlint-plugin-decision.test.refinement.mock-shape */
 interface MockShape extends MockState {
   readonly baseURL: string;
 }
 
 class MockTypesafe extends Context.Service<MockTypesafe, MockShape>()(
-  "@r_masseater/oxlint-plugin-decision/locations.test/MockTypesafe",
+  "@r_masseater/oxlint-plugin-decision/refinement.boundary.test/MockTypesafe",
 ) {}
 
 type MockTest<Value = void> = Effect.Effect<Value, TestError, Services | MockTypesafe>;
@@ -286,7 +297,7 @@ const answerOf =
     return [[ref, choiceAnswer(body, ref, token)]];
   };
 
-const answer: {
+const mockAnswer: {
   (token: string, hits: number): (body: Body) => unknown;
   (body: Body, token: string, hits: number): unknown;
 } = Fn.dual(DATA_FIRST_ARITY_3, (body: Body, token: string, hits: number): unknown => {
@@ -307,13 +318,13 @@ const answer: {
   };
 });
 
-/** @hime5 oxlint-plugin-decision.test.locations.unauthorized */
+/** @hime5 oxlint-plugin-decision.test.refinement.unauthorized */
 const unauthorized = HttpServerResponse.jsonUnsafe(
   { detail: { message: "bad key" } },
   { status: UNAUTHORIZED },
 );
 
-/** @hime5 oxlint-plugin-decision.test.locations.out-of-budget */
+/** @hime5 oxlint-plugin-decision.test.refinement.out-of-budget */
 const outOfBudget = HttpServerResponse.jsonUnsafe(
   { detail: { message: "Workspace weekly budget of $5.00 exceeded." } },
   { status: FORBIDDEN },
@@ -342,7 +353,7 @@ const replyFor = (
       ),
     );
   }
-  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body, token, hits)));
+  return Effect.succeed(HttpServerResponse.jsonUnsafe(mockAnswer(body, token, hits)));
 };
 
 const countHit = (state: MockState, token: string): Effect.Effect<number> =>
@@ -371,7 +382,7 @@ const handler = (
     return yield* Effect.flatMap(countHit(state, token), (hits) => replyFor(body, token, hits));
   });
 
-/** @hime5 oxlint-plugin-decision.test.locations.mock-live */
+/** @hime5 oxlint-plugin-decision.test.refinement.mock-live */
 const MockLive = Layer.effect(
   MockTypesafe,
   Effect.gen(function* make() {
@@ -382,7 +393,7 @@ const MockLive = Layer.effect(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.locations.routes */
+/** @hime5 oxlint-plugin-decision.test.refinement.routes */
 const routes = Layer.unwrap(
   Effect.gen(function* serve() {
     const state = yield* MockTypesafe;
@@ -393,7 +404,7 @@ const routes = Layer.unwrap(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.locations.mock-typesafe-layer */
+/** @hime5 oxlint-plugin-decision.test.refinement.mock-typesafe-layer */
 const MockTypesafeLayer = routes.pipe(Layer.provideMerge(MockLive), Layer.provideMerge(layerTest));
 
 const loggedRequests: Effect.Effect<readonly LoggedRequest[], never, MockTypesafe> = Effect.gen(
@@ -409,7 +420,7 @@ const inPackage = (...segments: readonly string[]): Effect.Effect<string, never,
     return path.join(import.meta.dirname, "..", ...segments);
   });
 
-/** @hime5 oxlint-plugin-decision.test.locations.plugin-path */
+/** @hime5 oxlint-plugin-decision.test.refinement.plugin-path */
 const pluginPath = inPackage("dist", "index.mjs");
 
 const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
@@ -437,7 +448,7 @@ const runOxlint = ({
   cwd,
   args,
   env,
-}: OxlintCall): Effect.Effect<OxlintRun, PlatformError, Services> =>
+}: OxlintCall): Effect.Effect<OxlintRun, PlatformError.PlatformError, Services> =>
   Effect.scoped(
     Effect.gen(function* run() {
       const bin = yield* inPackage("node_modules", "oxlint", "bin", "oxlint");
@@ -457,7 +468,7 @@ const runOxlint = ({
 
 const writeProject = (
   files: Readonly<Record<string, string>>,
-): Effect.Effect<string, PlatformError, Services | Scope.Scope> =>
+): Effect.Effect<string, PlatformError.PlatformError, Services | Scope.Scope> =>
   Effect.gen(function* write() {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -544,7 +555,7 @@ const mockEnv = (
     Effect.map(({ baseURL }) => ({ TYPESAFE_API_KEY: token, TYPESAFE_BASE_URL: baseURL })),
   );
 
-/** @hime5 oxlint-plugin-decision.test.locations.span */
+/** @hime5 oxlint-plugin-decision.test.refinement.span */
 const Span = Schema.Struct({
   offset: Schema.Finite,
   line: Schema.Finite,
@@ -552,14 +563,14 @@ const Span = Schema.Struct({
   length: Schema.Finite,
 });
 
-/** @hime5 oxlint-plugin-decision.test.locations.diagnostic */
+/** @hime5 oxlint-plugin-decision.test.refinement.diagnostic */
 const Diagnostic = Schema.Struct({
   code: Schema.String,
   message: Schema.String,
   labels: Schema.Array(Schema.Struct({ span: Span })),
 });
 
-/** @hime5 oxlint-plugin-decision.test.locations.report */
+/** @hime5 oxlint-plugin-decision.test.refinement.report */
 const Report = Schema.fromJsonString(Schema.Struct({ diagnostics: Schema.Array(Diagnostic) }));
 
 type OxlintDiagnostic = typeof Diagnostic.Type;
@@ -594,15 +605,14 @@ const withMock = <Value>(
     Effect.scoped,
   );
 
-/** @hime5 oxlint-plugin-decision.test.locations.source */
+const outputOf = (run: OxlintRun): string => `${run.stdout}${run.stderr}`;
+
+/** @hime5 oxlint-plugin-decision.test.refinement.source */
 const SOURCE =
   "// Context 🐱\nexport function logUser(user) {\n\n\tconsole.log(user.email, user.phone);  \n}\n";
 
-/** @hime5 oxlint-plugin-decision.test.locations.large-source */
+/** @hime5 oxlint-plugin-decision.test.refinement.large-source */
 const LARGE_SOURCE = `${Str.repeat(PADDING_LINES)("// Context\n")}${SOURCE}`;
-
-/** @hime5 oxlint-plugin-decision.test.locations.log-call */
-const LOG_CALL = "console.log(user.email, user.phone);";
 
 const fileRule: DecisionRule = {
   id: "no-personal-data",
@@ -611,26 +621,26 @@ const fileRule: DecisionRule = {
   location: { question: "Select the call that logs personal data.", cutoffOffset: -0.1 },
 };
 
-/** @hime5 oxlint-plugin-decision.test.locations.linted */
+/** @hime5 oxlint-plugin-decision.test.refinement.linted */
 interface Linted {
   readonly run: OxlintRun;
   readonly diagnostics: readonly OxlintDiagnostic[];
 }
 
-/** @hime5 oxlint-plugin-decision.test.locations.location-project */
+/** @hime5 oxlint-plugin-decision.test.refinement.location-project */
 interface LocationProject {
   readonly cwd: string;
   readonly lint: Effect.Effect<Linted, TestError, Services>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.locations.project-setup */
+/** @hime5 oxlint-plugin-decision.test.refinement.project-setup */
 interface ProjectSetup {
   readonly text?: string;
   readonly options?: Partial<DecisionPluginSetup>;
   readonly token?: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.locations.args */
+/** @hime5 oxlint-plugin-decision.test.refinement.args */
 const ARGS = [
   "--threads=1",
   "--disable-nested-config",
@@ -646,7 +656,7 @@ const locationProject = ({
   token = "test-key",
 }: ProjectSetup): Effect.Effect<
   LocationProject,
-  PlatformError,
+  PlatformError.PlatformError,
   Services | MockTypesafe | Scope.Scope
 > =>
   Effect.gen(function* setup() {
@@ -671,195 +681,232 @@ const locationProject = ({
 const lineOf = (diagnostics: readonly OxlintDiagnostic[]): Option.Option<number> =>
   Arr.head(diagnostics).pipe(Option.map((diagnostic) => firstSpan(diagnostic).line));
 
-const spanOf = (diagnostics: readonly OxlintDiagnostic[]): Option.Option<OxlintSpan> =>
-  Arr.head(diagnostics).pipe(Option.map((diagnostic) => firstSpan(diagnostic)));
-
-/** @hime5 oxlint-plugin-decision.test.locations.first-line */
+/** @hime5 oxlint-plugin-decision.test.refinement.first-line */
 const FIRST_LINE = 1;
 
-/** @hime5 oxlint-plugin-decision.test.locations.call-line */
+/** @hime5 oxlint-plugin-decision.test.refinement.call-line */
 const CALL_LINE = 4;
 
-/** @hime5 oxlint-plugin-decision.test.locations.call-column */
-const CALL_COLUMN = 2;
+/** @hime5 oxlint-plugin-decision.test.refinement.refined-line */
+const REFINED_LINE = 604;
 
-/** @hime5 oxlint-plugin-decision.test.locations.truncate-after-call */
-const TRUNCATE_AFTER_CALL = 10;
+/** @hime5 oxlint-plugin-decision.test.refinement.none */
+const NONE = 0;
 
-/** @hime5 oxlint-plugin-decision.test.locations.one */
+/** @hime5 oxlint-plugin-decision.test.refinement.one */
 const ONE = 1;
 
-/** @hime5 oxlint-plugin-decision.test.locations.start */
-const START = 0;
+/** @hime5 oxlint-plugin-decision.test.refinement.two */
+const TWO = 2;
 
-/** @hime5 oxlint-plugin-decision.test.locations.line-separator-code */
-const LINE_SEPARATOR_CODE = 0x20_28;
+/** @hime5 oxlint-plugin-decision.test.refinement.three */
+const THREE = 3;
 
-/** @hime5 oxlint-plugin-decision.test.locations.paragraph-separator-code */
-const PARAGRAPH_SEPARATOR_CODE = 0x20_29;
+/** @hime5 oxlint-plugin-decision.test.refinement.four */
+const FOUR = 4;
 
-/** @hime5 oxlint-plugin-decision.test.locations.line-separator */
-const LINE_SEPARATOR = String.fromCodePoint(LINE_SEPARATOR_CODE);
+/** @hime5 oxlint-plugin-decision.test.refinement.short-timeout-ms */
+const SHORT_TIMEOUT_MS = 5000;
 
-/** @hime5 oxlint-plugin-decision.test.locations.paragraph-separator */
-const PARAGRAPH_SEPARATOR = String.fromCodePoint(PARAGRAPH_SEPARATOR_CODE);
+/** @hime5 oxlint-plugin-decision.test.refinement.long-timeout-ms */
+const LONG_TIMEOUT_MS = 60_000;
 
-/** @hime5 oxlint-plugin-decision.test.locations.truncation */
-interface Truncation {
+/** @hime5 oxlint-plugin-decision.test.refinement.failed-refinement */
+interface FailedRefinement {
   readonly ci: CiBehavior;
-  readonly maxSnippetChars: number;
+  readonly token: string;
+  readonly reason: string;
+  readonly reported: number;
+  readonly timeoutMs: number;
 }
 
-const byteOffset = (text: string): number => {
-  const end = Option.getOrElse(Str.indexOf("console")(text), () => START);
-  return new TextEncoder().encode(Str.slice(START, end)(text)).length;
-};
+/** @hime5 oxlint-plugin-decision.test.refinement.missing-once-type */
+interface MissingOnce {
+  readonly token: string;
+  readonly text: string;
+  readonly line: number;
+  readonly requests: number;
+}
 
-/** @hime5 oxlint-plugin-decision.test.locations.first-snippet */
-const firstSnippet = loggedRequests.pipe(
-  Effect.map((requests) =>
-    Arr.head(requests).pipe(
-      Option.flatMap(({ body }) => Option.fromUndefinedOr(body.state.snippets["s0"])),
-    ),
-  ),
-);
-
-/** @hime5 oxlint-plugin-decision.test.locations.question-ids */
-const questionIds = loggedRequests.pipe(
-  Effect.map((requests) =>
-    Arr.head(requests).pipe(Option.map(({ body }) => Rec.keys(body.questions))),
-  ),
-);
-
-const spanAcross = (newline: string): MockTest<readonly OxlintDiagnostic[]> =>
-  Effect.scoped(
-    Effect.gen(function* test() {
-      const text = Str.replaceAll("\n", newline)(SOURCE);
-      const { run, diagnostics } = yield* (yield* locationProject({ text })).lint;
-      strictEqual(run.status, FAILED, `${run.stdout}${run.stderr}`);
-      const span = spanOf(diagnostics).pipe(
-        Option.map(({ offset, length }) => ({ offset, length })),
-      );
-      deepStrictEqual(span, Option.some({ offset: byteOffset(text), length: LOG_CALL.length }));
-      strictEqual((yield* loggedRequests).length, ONE);
-      const snippet = yield* firstSnippet;
-      assertInclude(
-        Option.getOrElse(snippet, () => ""),
-        "L4| \tconsole.log",
-      );
-      return diagnostics;
-    }),
-  );
-
-const lineAndColumn = (newline: string): MockTest =>
+/** @hime5 oxlint-plugin-decision.test.refinement.refines */
+const refines = Effect.scoped(
   Effect.gen(function* test() {
-    const diagnostics = yield* spanAcross(newline);
-    deepStrictEqual(
-      spanOf(diagnostics).pipe(Option.map(({ line, column }) => ({ line, column }))),
-      Option.some({ line: CALL_LINE, column: CALL_COLUMN }),
+    const project = yield* locationProject({ text: LARGE_SOURCE });
+    const first = yield* project.lint;
+    assert.strictEqual(first.run.status, FAILED);
+    assert.deepStrictEqual(lineOf(first.diagnostics), Option.some(REFINED_LINE));
+    const requests = yield* loggedRequests;
+    const states = pipe(
+      requests,
+      Arr.map(({ body }) => toJson(body.state)),
     );
-  });
-
-/** @hime5 oxlint-plugin-decision.test.locations.without-location */
-const withoutLocation = Effect.scoped(
-  Effect.gen(function* test() {
-    const { location: _location, ...rule } = fileRule;
-    const { diagnostics } = yield* (yield* locationProject({ options: { rules: [rule] } })).lint;
-    deepStrictEqual(lineOf(diagnostics), Option.some(FIRST_LINE));
-    const snippet = yield* firstSnippet;
-    deepStrictEqual(snippet, Option.some(SOURCE));
-    const ids = yield* questionIds;
-    deepStrictEqual(ids, Option.some(["s0"]));
+    assert.strictEqual(new Set(states).size, ONE);
+    assert.deepStrictEqual((yield* project.lint).diagnostics, first.diagnostics);
+    assert.strictEqual((yield* loggedRequests).length, TWO);
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.locations.truncations */
-const truncations: readonly Truncation[] = pipe(
-  ["fail", "skip"] as const,
-  Arr.flatMap((ci) =>
-    pipe(
+/** @hime5 oxlint-plugin-decision.test.refinement.keeps-later-findings */
+const keepsLaterFindings = Effect.scoped(
+  Effect.gen(function* test() {
+    const project = yield* locationProject({
+      text: LARGE_SOURCE,
+      options: { rules: [fileRule, { ...fileRule, id: "another-file-rule" }] },
+      token: "refinement-fails",
+    });
+    const { run, diagnostics } = yield* project.lint;
+    assert.strictEqual(run.status, FAILED);
+    assert.deepStrictEqual(
+      pipe(
+        diagnostics,
+        Arr.map((diagnostic) => [
+          Str.replace(
+            /: http 401: .* while/u,
+            ": http 401 while",
+          )(pipe(Str.split(diagnostic.message, "]"), Arr.take(ONE), Arr.join(""))),
+          firstSpan(diagnostic).line,
+        ]),
+      ),
       [
-        Option.getOrElse(Str.indexOf("console")(SOURCE), () => START) + TRUNCATE_AFTER_CALL,
-        Option.getOrElse(Str.indexOf("\tconsole")(SOURCE), () => START),
-        SOURCE.length - ONE,
+        ["[no-personal-data", FIRST_LINE],
+        ["[another-file-rule", FIRST_LINE],
+        [
+          "oxlint-plugin-decision: http 401 while refining the location of [no-personal-data",
+          FIRST_LINE,
+        ],
       ],
-      Arr.map((maxSnippetChars) => ({ ci, maxSnippetChars })),
-    ),
-  ),
+    );
+    assert.strictEqual((yield* loggedRequests).length, TWO);
+  }),
 );
 
-const neverLocatesTruncated = ({ ci, maxSnippetChars }: Truncation): MockTest =>
+/** @hime5 oxlint-plugin-decision.test.refinement.failed-refinements */
+const failedRefinements: readonly FailedRefinement[] = [
+  {
+    ci: "fail",
+    token: "refinement-fails",
+    reason: "401",
+    reported: TWO,
+    timeoutMs: LONG_TIMEOUT_MS,
+  },
+  {
+    ci: "fail",
+    token: "refinement-slow",
+    reason: "timeout",
+    reported: TWO,
+    timeoutMs: SHORT_TIMEOUT_MS,
+  },
+  {
+    ci: "skip",
+    token: "refinement-fails",
+    reason: "401",
+    reported: ONE,
+    timeoutMs: LONG_TIMEOUT_MS,
+  },
+  {
+    ci: "skip",
+    token: "refinement-slow",
+    reason: "timeout",
+    reported: ONE,
+    timeoutMs: SHORT_TIMEOUT_MS,
+  },
+];
+
+const preservesFinding = ({ ci, token, reason, reported, timeoutMs }: FailedRefinement): MockTest =>
   Effect.scoped(
     Effect.gen(function* test() {
       const project = yield* locationProject({
-        options: { ci, maxSnippetChars },
-        token: "location-always-positive",
+        text: LARGE_SOURCE,
+        options: { ci, timeoutMs },
+        token,
       });
       const { run, diagnostics } = yield* project.lint;
-      strictEqual(run.status, FAILED, `${run.stdout}${run.stderr}`);
-      deepStrictEqual(diagnostics.length, ONE);
-      deepStrictEqual(lineOf(diagnostics), Option.some(FIRST_LINE));
-      const ids = yield* questionIds;
-      deepStrictEqual(ids, Option.some(["s0"]));
+      assert.strictEqual(run.status, FAILED, outputOf(run));
+      assert.deepStrictEqual(lineOf(diagnostics), Option.some(FIRST_LINE));
+      assert.include(outputOf(run), reason);
+      assert.strictEqual(diagnostics.length, reported);
+      assert.strictEqual((yield* loggedRequests).length, TWO);
     }),
   );
 
-const cachesUncertain = (token: string): MockTest =>
+/** @hime5 oxlint-plugin-decision.test.refinement.missing-once */
+const missingOnce: readonly MissingOnce[] = [
+  { token: "location-missing-once", text: SOURCE, line: CALL_LINE, requests: TWO },
+  { token: "refinement-missing-once", text: LARGE_SOURCE, line: REFINED_LINE, requests: THREE },
+];
+
+const retriesMalformed = ({ token, text, line, requests }: MissingOnce): MockTest =>
   Effect.scoped(
     Effect.gen(function* test() {
-      const project = yield* locationProject({ token });
-      const first = yield* project.lint;
-      deepStrictEqual(lineOf(first.diagnostics), Option.some(FIRST_LINE));
-      deepStrictEqual((yield* project.lint).diagnostics, first.diagnostics);
-      strictEqual((yield* loggedRequests).length, ONE);
+      const project = yield* locationProject({ text, token });
+      assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(FIRST_LINE));
+      assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(line));
+      assert.strictEqual((yield* loggedRequests).length, requests);
     }),
   );
 
-/** @hime5 oxlint-plugin-decision.test.locations.no-violation */
-const noViolation = Effect.scoped(
+/** @hime5 oxlint-plugin-decision.test.refinement.cached-answer-schema */
+const CachedAnswer = Schema.fromJsonString(
+  Schema.Struct({ model: Schema.String, answer: Schema.Struct({ type: Schema.String }) }),
+);
+
+const corruptChoice =
+  (cwd: string) =>
+  (key: string): Effect.Effect<number> =>
+    Effect.gen(function* corrupt() {
+      const raw = yield* inAnswers(cwd)((store) => store.get(key));
+      const entry = yield* Schema.decodeEffect(CachedAnswer)(raw ?? "");
+      if (entry.answer.type !== "choice") {
+        return NONE;
+      }
+      const answer = { type: "choice", choice: "L999999" };
+      const text = yield* Schema.encodeEffect(CachedAnswer)({ ...entry, answer });
+      yield* inAnswers(cwd)((store) => store.set(key, text));
+      return ONE;
+    }).pipe(Effect.orDie);
+
+/** @hime5 oxlint-plugin-decision.test.refinement.retries-corrupt-cache */
+const retriesCorruptCache = Effect.scoped(
   Effect.gen(function* test() {
-    const project = yield* locationProject({ text: LARGE_SOURCE, token: "location-no-violation" });
-    const { run, diagnostics } = yield* project.lint;
-    strictEqual(run.status, PASSED, `${run.stdout}${run.stderr}`);
-    deepStrictEqual(diagnostics, []);
-    strictEqual((yield* loggedRequests).length, ONE);
+    const project = yield* locationProject({ text: LARGE_SOURCE });
+    assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
+    const entries = yield* inAnswers(project.cwd)((store) => store.keys);
+    const corruptions = pipe(entries, Arr.map(corruptChoice(project.cwd)));
+    const corrupted = yield* Effect.all(corruptions, { concurrency: 1 });
+    assert.deepStrictEqual(Arr.sort(corrupted, Order.Number), [NONE, ONE, ONE]);
+    assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
+    assert.strictEqual((yield* loggedRequests).length, FOUR);
   }),
 );
 
-layer(nodeServices, { excludeTestServices: true })("locating a file rule's violation", (it) => {
-  it.effect.each(["\n", "\r\n", "\r"])(
-    "reports the source line across %j",
-    (newline) => withMock(lineAndColumn(newline)),
-    TIMEOUT,
-  );
-
-  it.effect.each([LINE_SEPARATOR, PARAGRAPH_SEPARATOR])(
-    "reports the source span across %j",
-    (newline) => spanAcross(newline).pipe(Effect.asVoid, withMock),
+layer(nodeServices, { excludeTestServices: true })("refining a large file's location", (it) => {
+  it.effect(
+    "narrows a range with full context and caches both requests",
+    () => withMock(refines),
     TIMEOUT,
   );
 
   it.effect(
-    "keeps the file-level report without a location question",
-    () => withMock(withoutLocation),
+    "keeps later findings when a refinement fails, without more requests",
+    () => withMock(keepsLaterFindings),
     TIMEOUT,
   );
 
-  it.effect.each(truncations)(
-    "never locates a truncated snippet (%o)",
-    (truncation) => withMock(neverLocatesTruncated(truncation)),
+  it.effect.each(failedRefinements)(
+    "keeps the finding when refinement fails (%o)",
+    (failure) => withMock(preservesFinding(failure)),
     TIMEOUT,
   );
 
-  it.effect.each(["location-uncertain", "location-unknown"])(
-    "caches an uncertain answer and reports at file level (%s)",
-    (token) => withMock(cachesUncertain(token)),
+  it.effect.each(missingOnce)(
+    "retries a malformed location answer on the next run (%o)",
+    (missing) => withMock(retriesMalformed(missing)),
     TIMEOUT,
   );
 
   it.effect(
-    "does not let a confident location create a violation",
-    () => withMock(noViolation),
+    "retries malformed refinement answers already on disk",
+    () => withMock(retriesCorruptCache),
     TIMEOUT,
   );
 });

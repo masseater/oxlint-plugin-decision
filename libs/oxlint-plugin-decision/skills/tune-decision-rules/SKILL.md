@@ -128,7 +128,7 @@ Rule options accept only `model`, so Oxlint stops before linting with `Unexpecte
 
 ## 出典
 
-- [explain.test.ts](../../src/explain.test.ts)
-- [failure.test.ts](../../src/failure.test.ts)
+- [explain.boundary.test.ts](../../src/explain.boundary.test.ts)
+- [failure.boundary.test.ts](../../src/failure.boundary.test.ts)
 - [locate.ts](../../src/judge-code/locate.ts)
 - [request.ts](../../src/decision/request.ts)

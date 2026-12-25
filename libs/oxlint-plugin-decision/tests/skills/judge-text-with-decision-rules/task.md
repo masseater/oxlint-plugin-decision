@@ -6,4 +6,4 @@ The task is done when, with `CI=true`, `node check-notes.mjs` exits 1 and prints
 
 ## Check
 
-The check is the `judge-text-with-decision-rules` cases of [skill-tasks.test.ts](../../../src/skill-tasks.test.ts). It rejects a script that leaves `ci` at its default and a script that treats an unknown result as a pass.
+The check is the `judge-text-with-decision-rules` cases of [skill-tasks.boundary.test.ts](../../../src/skill-tasks.boundary.test.ts). It rejects a script that leaves `ci` at its default and a script that treats an unknown result as a pass.

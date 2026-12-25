@@ -106,7 +106,7 @@ interface MockShape {
 }
 
 class MockCloudflare extends Context.Service<MockCloudflare, MockShape>()(
-  "@r_masseater/oxlint-plugin-decision/judge-text.test/MockCloudflare",
+  "@r_masseater/oxlint-plugin-decision/judge-text.boundary.test/MockCloudflare",
 ) {}
 
 const yesOf = (isYes: boolean): number =>

@@ -8,5 +8,5 @@ The task is done when the default export of `oxlint.config.ts` loads the ready-m
 
 ## Check
 
-The check is [skill-tasks.test.ts](../../../src/skill-tasks.test.ts). It loads `oxlint.config.ts` with Node.js and grades the plugin entry and the rule ids, and rejects the package root as a plugin and the `decision` prefix.
-Grade a consumer's file with `OXLINT_PLUGIN_DECISION_PRESET_CANDIDATE=<path to oxlint.config.ts> vp test run src/skill-tasks.test.ts` in this package.
+The check is [skill-tasks.boundary.test.ts](../../../src/skill-tasks.boundary.test.ts). It loads `oxlint.config.ts` with Node.js and grades the plugin entry and the rule ids, rejects the package root as a plugin and the `decision` prefix, and runs the expected solution in Oxlint.
+Grade a consumer's file with `OXLINT_PLUGIN_DECISION_PRESET_CANDIDATE=<path to oxlint.config.ts> vp test run src/skill-tasks.boundary.test.ts` in this package.

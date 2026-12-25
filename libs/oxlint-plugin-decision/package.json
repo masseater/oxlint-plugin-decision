@@ -57,8 +57,10 @@
     "@oxlint/plugins": "catalog:",
     "@r_masseater/node-repo": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
+    "@tanstack/oracles": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
+    "fast-check": "catalog:",
     "oxlint": "catalog:",
     "publint": "catalog:",
     "vite-plus": "catalog:stack"
