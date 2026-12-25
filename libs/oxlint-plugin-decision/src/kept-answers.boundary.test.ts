@@ -958,7 +958,7 @@ const EXPLAINED_SETUP = `{
       question: "Does this file log?",
       location: { question: "Select the line that logs." },
     },
-    { id: "calls", target: "call", question: "Does this call log?", model: "typesafe/jev-1.16" },
+    { id: "calls", target: "call", question: "Does this call log?", model: "typesafe/jev-1.16.0" },
   ],
 }`;
 
@@ -1009,7 +1009,7 @@ const FILE_ANSWERS = {
 /** @hime5 oxlint-plugin-decision.test.kept-answers.call-answers */
 const CALL_ANSWERS = {
   rule: "calls",
-  served: "typesafe/jev-1.16",
+  served: "typesafe/jev-1.16.0",
   line: 2,
   cached: false,
   questions: { s0: { yes: 0.95 } },

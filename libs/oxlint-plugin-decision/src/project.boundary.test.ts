@@ -5,7 +5,6 @@ import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/util
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
-  Boolean as Bool,
   Config,
   Context,
   Effect,
@@ -78,8 +77,6 @@ type TestError =
 
 /** @hime5 oxlint-plugin-decision.test.project.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-/** @hime5 oxlint-plugin-decision.test.project.data-first-arity-3 */
-const DATA_FIRST_ARITY_3 = 3;
 /** @hime5 oxlint-plugin-decision.test.project.timeout */
 const TIMEOUT = 120_000;
 /** @hime5 oxlint-plugin-decision.test.project.passed */
@@ -104,14 +101,10 @@ const MARKER_BY_QUESTION: Readonly<Record<string, string>> = {
 const YES = 0.95;
 /** @hime5 oxlint-plugin-decision.test.project.no */
 const NO = 0.05;
-/** @hime5 oxlint-plugin-decision.test.project.sure */
-const SURE = 0.99;
 /** @hime5 oxlint-plugin-decision.test.project.no-hits */
 const NO_HITS = 0;
 /** @hime5 oxlint-plugin-decision.test.project.first-hit */
 const FIRST_HIT = 1;
-/** @hime5 oxlint-plugin-decision.test.project.unknown-choice */
-const UNKNOWN_CHOICE = "unknown";
 /** @hime5 oxlint-plugin-decision.test.project.function-key */
 const FUNCTION_KEY = "\u0000function";
 /** @hime5 oxlint-plugin-decision.test.project.serialized-function */
@@ -134,7 +127,6 @@ const callRule: DecisionRule = {
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
-  criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
 /** @hime5 oxlint-plugin-decision.test.project.text-record */
@@ -151,7 +143,6 @@ const BodySchema = Schema.Struct({
 });
 
 type Body = typeof BodySchema.Type;
-type Question = typeof QuestionSchema.Type;
 
 /** @hime5 oxlint-plugin-decision.test.project.logged-request */
 interface LoggedRequest {
@@ -188,40 +179,16 @@ const scoreFor = (question: string, snippet: string): number =>
     Option.match({ onNone: () => NO, onSome: () => YES }),
   );
 
-const labelAnswer = (body: Body, ref: string, question: Question): unknown => {
-  const labels = Option.fromUndefinedOr(question.criteria).pipe(
-    Option.getOrElse(() => ({})),
-    Rec.keys,
-  );
-  const flagged = scoreFor(question.instructions, snippetOf(body, ref)) === YES;
-  const choice = Option.getOrElse(
-    Bool.match(flagged, { onTrue: () => Arr.last(labels), onFalse: () => Arr.head(labels) }),
-    () => UNKNOWN_CHOICE,
-  );
-  return { type: "choice", choice, probabilities: { [choice]: SURE } };
-};
-
-const answerOf =
-  (body: Body) =>
-  ([ref, question]: readonly [string, Body["questions"][string]]): readonly [string, unknown][] => {
-    if (question.type !== "choice") {
-      return [[ref, { type: "noul", noul: scoreFor(question.instructions, snippetOf(body, ref)) }]];
-    }
-    return [[ref, labelAnswer(body, ref, question)]];
-  };
-
-const answer: {
-  (token: string, hits: number): (body: Body) => unknown;
-  (body: Body, token: string, hits: number): unknown;
-} = Fn.dual(DATA_FIRST_ARITY_3, (body: Body, _token: string, _hits: number): unknown => {
-  const answers = Rec.fromEntries(
-    pipe(
-      Rec.toEntries(body.questions),
-      Arr.flatMap((entry) => answerOf(body)(entry)),
-    ),
+const answer = (body: Body): unknown => {
+  const answers = pipe(
+    body.questions,
+    Rec.map(({ instructions }, ref) => ({
+      type: "noul",
+      noul: scoreFor(instructions, snippetOf(body, ref)),
+    })),
   );
   let model = "mock-decider";
-  if (body.model === "jev-1.2") {
+  if (body.model === "jev-1.14.0") {
     model = "mock-second";
   }
   return {
@@ -229,7 +196,7 @@ const answer: {
     answers,
     usage: { input_tokens: NO_HITS, output_tokens: NO_HITS, cost: NO_HITS },
   };
-});
+};
 
 /** @hime5 oxlint-plugin-decision.test.project.unauthorized */
 const unauthorized = HttpServerResponse.jsonUnsafe(
@@ -265,7 +232,7 @@ const replyFor = (
       ),
     );
   }
-  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body, token, hits)));
+  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body)));
 };
 
 const countHit = (state: MockState, token: string): Effect.Effect<number> =>
@@ -589,11 +556,11 @@ const perModel = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
     files: { "log.js": LOG_LINE },
-    options: { model: ["typesafe/jev-latest", "typesafe/jev-1.2"], rules: [callRule] },
+    options: { model: ["typesafe/jev-latest", "typesafe/jev-1.14.0"], rules: [callRule] },
     env,
   });
   const requests = yield* loggedRequests;
-  deepStrictEqual(sortedModels(requests), ["jev-1.2", "jev-latest"]);
+  deepStrictEqual(sortedModels(requests), ["jev-1.14.0", "jev-latest"]);
   deepStrictEqual(
     pipe(
       decisionLines(run),
@@ -608,11 +575,14 @@ const ruleModel = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   yield* lintProject({
     files: { "log.js": LOG_LINE },
-    options: { model: "typesafe/jev-latest", rules: [{ ...callRule, model: "typesafe/jev-1.2" }] },
+    options: {
+      model: "typesafe/jev-latest",
+      rules: [{ ...callRule, model: "typesafe/jev-1.14.0" }],
+    },
     env,
   });
   const requests = yield* loggedRequests;
-  deepStrictEqual(sortedModels(requests), ["jev-1.2"]);
+  deepStrictEqual(sortedModels(requests), ["jev-1.14.0"]);
 });
 
 const contextFor = (

@@ -1,6 +1,6 @@
 ---
 name: tune-decision-rules
-description: Use when an Oxlint rule written with @r_masseater/oxlint-plugin-decision reports code it should not, misses code it should catch, reports nothing at all, reports on the wrong line, or fails or times out, and the author needs to see what the decision model was asked and what it answered for every match before changing the question, cutoff, context, selection or answer kind. Also use to print those answers as JSON for a CI log. For writing a new rule, use write-decision-rules.
+description: Use when an Oxlint rule written with @r_masseater/oxlint-plugin-decision reports code it should not, misses code it should catch, reports nothing at all, reports on the wrong line, or fails or times out, and the author needs to see what the decision model was asked and what it answered for every match before changing the question, cutoff, context or selection. Also use to print those answers as JSON for a CI log. For writing a new rule, use write-decision-rules.
 ---
 
 # tune-decision-rules
@@ -41,7 +41,7 @@ The output goes to stderr, so `--format json` on stdout stays parseable. Result:
 Text records look like this ([explain-text.ts](../../src/judge-code/explain-text.ts)):
 
 ```text
-oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-latest (served typesafe/jev-1.3) cached=no 812ms
+oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-latest (served typesafe/jev-1.16.0) cached=no 812ms
   state: 46 chars "console.log(\"loaded\", user.email, user.phone)"
   s0: yes=0.95
     Consider only snippet "s0" in state.snippets. Does this call write personal data, such as an email or phone number, to a log or console?
@@ -50,10 +50,10 @@ oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-la
 
 - The first line gives the place, the rule id, the model asked and the model that served it, whether every answer of the record came from the cache, and the time the questions of the whole file took.
 - `state` is the length and the start of the snippet sent. A snippet longer than `maxSnippetChars` (default 4000) ends in `/* ...truncated */`.
-- Each question line gives the probabilities returned; `s0_location` is the line question of a file rule with `location`.
-- `verdict` is the answer and probability compared with the cutoff, then `reported` or `not reported`; `error: <reason>` replaces it when the question got no answer.
+- Each question line gives the probabilities returned; `s0_location` is the line question of a file rule with `location`, which is asked only when the file breaks the rule.
+- `verdict` is the probability of yes compared with the cutoff, then `reported` or `not reported`; `error: <reason>` replaces it when the question got no answer.
 
-JSON records carry the same data as `file`, `line`, `column`, `rule`, `model`, `served`, `cutoff`, `cached`, `durationMs`, `state`, `questions` (`id`, `question`, `probabilities`), `verdict` (`answer`, `probability`), `reported` and `error`.
+JSON records carry the same data as `file`, `line`, `column`, `rule`, `model`, `cutoff`, `durationMs`, `state`, `questions` (`id`, `question`, `probabilities`) and `reported`. A question that was answered adds `served`, `cached` and `yes`, the probability compared with the cutoff; one that was not adds `error`.
 
 ### No record at all: nothing was asked
 
@@ -72,9 +72,9 @@ The question got no answer and nothing was reported for that match; the other ma
 - `http 401: ...` and similar reasons come from the provider; check the credentials.
 - `<model> refused to answer` or `<model> gave no valid answer`: the model answered the request but not this question.
 
-When the provider refuses the key, says the credit or budget is spent, or asks for a longer wait than the file has, the plugin sends it nothing for up to a minute, and the questions of the files in between fail for the same reason ([ask-provider.ts](../../src/serve-decisions/ask-provider.ts)).
+When the provider refuses the key, says the credit or budget is spent, or asks for a longer wait than the file has, the plugin sends it nothing for up to a minute, and the questions of the files in between fail for the same reason ([ask-provider.ts](../../src/serve-decisions/ask-provider.ts)). When two files in a row get no answer within `timeoutMs`, the plugin sends that provider nothing for ten minutes, and the questions of the files in between fail for the same reason ([stalls.ts](../../src/settle-asks/stalls.ts)).
 
-Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent ([report.ts](../../src/judge-code/report.ts)).
+Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent ([report.ts](../../src/judge-code/report.ts)). The warning names the first file only; the last lines of the run count the files for each reason, such as `oxlint-plugin-decision: 13 files have questions without an answer: timeout`.
 
 ### A false positive: reported with a high probability
 
@@ -90,7 +90,7 @@ Change one thing at a time and rerun on the same files:
 `cutoffOffset` cannot move the cutoff below 0.5, and the unstable range sits under 0.9, so a probability under 0.9 is fixed by the question, not the cutoff:
 
 - Add `context` so the model sees what the snippet refers to.
-- Split a broad question into narrower rules, or use `answer: { kind: "classify", labels, report }` with one label per case so the model chooses between described cases.
+- Split a broad question into narrower rules, one for each case.
 - If `state` shows a truncated snippet, raise `maxSnippetChars`.
 
 ### A file rule reports on line 1

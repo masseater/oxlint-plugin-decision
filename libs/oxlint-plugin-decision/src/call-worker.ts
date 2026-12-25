@@ -12,7 +12,13 @@ import {
 import { startWorkerThread } from "synckit";
 
 import { nowMs, runOrElse } from "#/decision/index.ts";
-import type { JobsMessage, Settled, WorkerMessage, WorkerReply } from "#/decision/index.ts";
+import type {
+  JobsMessage,
+  NoAnswer,
+  Settled,
+  WorkerMessage,
+  WorkerReply,
+} from "#/decision/index.ts";
 import { closeReaders } from "#/saved-answers/index.ts";
 
 /** @hime5 oxlint-plugin-decision.call-worker.data-first-arity */
@@ -42,9 +48,11 @@ interface Bridge {
   readonly answered: MutableRef.MutableRef<boolean>;
 }
 
+type Trouble = Pick<NoAnswer, "reason" | "late">;
+
 /** @hime5 oxlint-plugin-decision.call-worker.outage */
 interface Outage {
-  readonly reason: string;
+  readonly trouble: Trouble;
   readonly until: number;
 }
 
@@ -97,20 +105,20 @@ const bridgeFor = (backstop: number): Bridge =>
     return { call, answered: MutableRef.make(false) };
   });
 
-const reasonOf = (thrown: unknown): string => {
+const troubleOf = (thrown: unknown): Trouble => {
   const message = messageOf(thrown);
   if (message === SYNCKIT_TIMEOUT) {
-    return "timeout";
+    return { reason: "timeout", late: true };
   }
-  return `the worker failed: ${message}`;
+  return { reason: `the worker failed: ${message}`, late: false };
 };
 
-const unsettled = ({ jobs, leftMs }: JobsMessage, reason: string): WorkerReply => ({
+const unsettled = ({ jobs, leftMs }: JobsMessage, trouble: Trouble): WorkerReply => ({
   settled: Rec.fromEntries(
     pipe(
       jobs,
       Arr.flatMap(({ asks }) => asks),
-      Arr.map(({ key }): readonly [string, Settled] => [key, { ok: false, reason }]),
+      Arr.map(({ key }): readonly [string, Settled] => [key, { ok: false, ...trouble }]),
     ),
   ),
   troubles: [],
@@ -125,14 +133,14 @@ const hasAnswered = (backstop: number): boolean =>
 const lost =
   (message: JobsMessage, backstop: number) =>
   (thrown: unknown): WorkerReply => {
-    const reason = reasonOf(thrown);
-    if (messageOf(thrown) !== SYNCKIT_TIMEOUT) {
+    const trouble = troubleOf(thrown);
+    if (!trouble.late) {
       if (!hasAnswered(backstop)) {
-        outages.set(backstop, { reason, until: nowMs() + REST_MS });
+        outages.set(backstop, { trouble, until: nowMs() + REST_MS });
       }
       bridges.delete(backstop);
     }
-    return unsettled(message, reason);
+    return unsettled(message, trouble);
   };
 
 export const callWorker: {
@@ -144,7 +152,7 @@ export const callWorker: {
     Option.filter(({ until }) => nowMs() < until),
   );
   if (Option.isSome(outage)) {
-    return unsettled(message, outage.value.reason);
+    return unsettled(message, outage.value.trouble);
   }
   return runOrElse(
     Effect.sync(() => {

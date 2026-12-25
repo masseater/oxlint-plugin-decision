@@ -1,4 +1,3 @@
-import type { Location } from "@oxlint/plugins";
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
@@ -17,9 +16,9 @@ import type { ExplainSetting, Settled } from "#/decision/index.ts";
 import { probabilitiesOf as probabilitiesIn } from "#/read-answer.ts";
 
 import { asText } from "./explain-text.ts";
-import type { ExplainQuestion, Explanation } from "./explain-text.ts";
-import { verdictIn } from "./judge-matches.ts";
+import type { AskedMatch, ExplainQuestion, Explanation } from "./explain-text.ts";
 import type { AskedAbout, Judged } from "./judge-matches.ts";
+import type { Place } from "./locate.ts";
 
 type ExplainFormat = Extract<ExplainSetting, string>;
 
@@ -41,17 +40,8 @@ const START = 0;
 /** @hime5 oxlint-plugin-decision.explain.column-base */
 const COLUMN_BASE = 1;
 
-/** @hime5 oxlint-plugin-decision.explain.outcome */
-export interface Outcome {
-  readonly loc: Location;
-  readonly reported: boolean;
-}
-
 /** @hime5 oxlint-plugin-decision.explain.explainer */
-export interface Explainer {
-  readonly outcome: (judged: Judged, outcome: Outcome) => void;
-  readonly failure: (judged: Judged, reason: string) => void;
-}
+export type Explainer = (judged: Judged, place: Place) => void;
 
 /** @hime5 oxlint-plugin-decision.explain.explain-run */
 export interface ExplainRun {
@@ -115,42 +105,41 @@ const explained =
     };
   };
 
-const summaryOf = (text: string): Explanation["state"] => ({
+const summaryOf = (text: string): AskedMatch["state"] => ({
   chars: text.length,
   head: Str.slice(START, STATE_HEAD_CHARS)(Str.trim(Str.replaceAll(/\s+/gu, " ")(text))),
 });
 
-const askedAbout = ({ verdict, line }: Judged): readonly AskedAbout[] => [
-  verdict,
-  ...Option.toArray(line),
-];
+const isCached = ({ settled }: AskedAbout): boolean => settled.ok && settled.cached;
 
-type Base = Omit<Explanation, "served" | "cached" | "verdict" | "reported" | "error">;
-
-const baseOf = (run: ExplainRun, judged: Judged, loc: Location): Base => ({
-  file: relativeTo(run.cwd, run.filename),
-  line: loc.start.line,
-  column: loc.start.column + COLUMN_BASE,
-  rule: judged.match.rule.id,
-  model: judged.model.id,
-  cutoff: judged.match.rule.cutoff,
-  durationMs: run.durationMs,
-  state: summaryOf(judged.match.snippet),
-  questions: pipe(askedAbout(judged), Arr.map(explained(judged.index))),
-});
-
-const servedBy = ({ model, verdict: { settled } }: Judged): Pick<Explanation, "served"> => {
-  if (settled.ok) {
-    return { served: `${model.provider.name}/${settled.model}` };
+const explanationOf = (
+  run: ExplainRun,
+  { match, model, index, verdict, outcome }: Judged,
+  { loc, asked }: Place,
+): Explanation => {
+  const all = Arr.prepend(asked, verdict);
+  const about: AskedMatch = {
+    file: relativeTo(run.cwd, run.filename),
+    line: loc.start.line,
+    column: loc.start.column + COLUMN_BASE,
+    rule: match.rule.id,
+    model: model.id,
+    cutoff: match.rule.cutoff,
+    durationMs: run.durationMs,
+    state: summaryOf(match.snippet),
+    questions: pipe(all, Arr.map(explained(index))),
+  };
+  if (outcome.kind === "unanswered") {
+    return { ...about, error: outcome.reason, reported: false };
   }
-  return {};
+  return {
+    ...about,
+    served: outcome.served,
+    cached: pipe(all, Arr.every(isCached)),
+    yes: outcome.yes,
+    reported: outcome.kind === "violated",
+  };
 };
-
-const isCached = (judged: Judged): boolean =>
-  pipe(
-    askedAbout(judged),
-    Arr.every(({ settled }) => settled.ok && settled.cached),
-  );
 
 const printerFor =
   (mode: ExplainFormat) =>
@@ -164,30 +153,13 @@ const printerFor =
 
 const explaining = (run: ExplainRun, mode: ExplainFormat): Explainer => {
   const print = printerFor(mode);
-  return {
-    outcome: (judged, { loc, reported }): void => {
-      print({
-        ...baseOf(run, judged, loc),
-        ...servedBy(judged),
-        cached: isCached(judged),
-        ...Option.match(verdictIn(judged.verdict), {
-          onNone: () => ({}),
-          onSome: (verdict) => ({ verdict }),
-        }),
-        reported,
-      });
-    },
-    failure: (judged, reason): void => {
-      print({ ...baseOf(run, judged, judged.match.loc), reported: false, error: reason });
-    },
+  return (judged, place): void => {
+    print(explanationOf(run, judged, place));
   };
 };
 
-/** @hime5 oxlint-plugin-decision.explain.silent */
-const SILENT: Explainer = { outcome: Fn.constVoid, failure: Fn.constVoid };
-
 export const explainerFor = (run: ExplainRun): Explainer =>
   Match.value(explainModeOf(run.setting)).pipe(
-    Match.when("off", () => SILENT),
+    Match.when("off", (): Explainer => Fn.constVoid),
     Match.orElse((mode) => explaining(run, mode)),
   );

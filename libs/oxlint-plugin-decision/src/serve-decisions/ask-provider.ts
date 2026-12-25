@@ -7,7 +7,7 @@ import type { WireRequest } from "#/decision/index.ts";
 import { InFlight } from "./in-flight.ts";
 import type { SendServices } from "./in-flight.ts";
 import { makePauses } from "./pauses.ts";
-import { failedBecause } from "./send-failure.ts";
+import { failedBecause, tooLate } from "./send-failure.ts";
 import type { SendFailure } from "./send-failure.ts";
 import type { DecisionResponse } from "./system-one.ts";
 import type { Route, Transport } from "./transport.ts";
@@ -123,9 +123,13 @@ const sendAgain = (errand: Errand, { tries, last }: Attempts): Response => {
   const again = Effect.fnUntraced(function* again(failure: SendFailure) {
     MutableRef.set(last, failure);
     const wait = yield* waitAfter(failure, tries);
-    if (Option.isNone(wait) || nowMs() + wait.value >= errand.deadline) {
+    if (Option.isNone(wait)) {
       yield* pauseAfter(errand.endpoint, failure);
       return yield* Effect.fail(failure);
+    }
+    if (nowMs() + wait.value >= errand.deadline) {
+      yield* pauseAfter(errand.endpoint, failure);
+      return yield* Effect.fail(tooLate(failure));
     }
     yield* Effect.sleep(wait.value);
     return yield* sendAgain(errand, { tries: tries + WHOLE, last });
@@ -139,14 +143,14 @@ export const remainingMs = (deadline: number): number => Math.max(NO_TIME, deadl
 export const askProvider = (errand: Errand): Response =>
   Effect.suspend(() => {
     const timeMs = remainingMs(errand.deadline);
-    if (timeMs === NO_TIME) {
-      return Effect.fail(failedBecause(TIMED_OUT));
-    }
     const last = MutableRef.make(failedBecause(TIMED_OUT));
+    if (timeMs === NO_TIME) {
+      return last.pipe(MutableRef.get, tooLate, Effect.fail);
+    }
     return sendAgain(errand, { tries: FIRST_TRY, last }).pipe(
       Effect.timeoutOrElse({
         duration: timeMs,
-        orElse: () => Effect.fail({ ...MutableRef.get(last), kind: "final" as const }),
+        orElse: () => last.pipe(MutableRef.get, tooLate, Effect.fail),
       }),
     );
   });

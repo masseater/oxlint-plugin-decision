@@ -79,6 +79,18 @@ The ready-made plugin is named `decision-preset`, so `decision/exclusive-status`
 
 The preset has no credentials of its own. Without the variables of the model the plugin uses, the decision plugin warns once and reports nothing, which looks like clean code. Set them as the README of `@r_masseater/oxlint-plugin-decision` says.
 
+### MEDIUM: Expecting reports in CI
+
+When the `CI` environment variable is set, the plugin warns `CI is set, so no decision model is asked` and every rule passes. Turn the rules on in CI with the setting under the name of the plugin, and give the job the credentials.
+
+```ts
+export default defineConfig({
+  jsPlugins: ["@r_masseater/oxlint-plugin-decision-preset/plugin"],
+  settings: { "decision-preset": { ci: "fail" } },
+  rules: { "decision-preset/exclusive-status": "error" },
+});
+```
+
 ## Completion
 
 1. Run `oxlint` on a file with a `useEffect` that only copies a prop into state, with the credentials set. The output names `decision-preset(unnecessary-use-effect)`. A `Plugin 'decision-preset' not found` error means the `jsPlugins` entry or a rule key is wrong.

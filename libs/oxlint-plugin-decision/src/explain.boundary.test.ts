@@ -5,7 +5,6 @@ import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/util
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
-  Boolean as Bool,
   Config,
   Context,
   Effect,
@@ -78,8 +77,6 @@ type TestError =
 
 /** @hime5 oxlint-plugin-decision.test.explain.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-/** @hime5 oxlint-plugin-decision.test.explain.data-first-arity-3 */
-const DATA_FIRST_ARITY_3 = 3;
 /** @hime5 oxlint-plugin-decision.test.explain.timeout */
 const TIMEOUT = 120_000;
 /** @hime5 oxlint-plugin-decision.test.explain.unauthorized-2 */
@@ -100,14 +97,10 @@ const MARKER_BY_QUESTION: Readonly<Record<string, string>> = {
 const YES = 0.95;
 /** @hime5 oxlint-plugin-decision.test.explain.no */
 const NO = 0.05;
-/** @hime5 oxlint-plugin-decision.test.explain.sure */
-const SURE = 0.99;
 /** @hime5 oxlint-plugin-decision.test.explain.no-hits */
 const NO_HITS = 0;
 /** @hime5 oxlint-plugin-decision.test.explain.first-hit */
 const FIRST_HIT = 1;
-/** @hime5 oxlint-plugin-decision.test.explain.unknown-choice */
-const UNKNOWN_CHOICE = "unknown";
 /** @hime5 oxlint-plugin-decision.test.explain.function-key */
 const FUNCTION_KEY = "\u0000function";
 /** @hime5 oxlint-plugin-decision.test.explain.serialized-function */
@@ -130,7 +123,6 @@ const callRule: DecisionRule = {
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
-  criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
 /** @hime5 oxlint-plugin-decision.test.explain.text-record */
@@ -147,7 +139,6 @@ const BodySchema = Schema.Struct({
 });
 
 type Body = typeof BodySchema.Type;
-type Question = typeof QuestionSchema.Type;
 
 /** @hime5 oxlint-plugin-decision.test.explain.logged-request */
 interface LoggedRequest {
@@ -184,40 +175,16 @@ const scoreFor = (question: string, snippet: string): number =>
     Option.match({ onNone: () => NO, onSome: () => YES }),
   );
 
-const labelAnswer = (body: Body, ref: string, question: Question): unknown => {
-  const labels = Option.fromUndefinedOr(question.criteria).pipe(
-    Option.getOrElse(() => ({})),
-    Rec.keys,
-  );
-  const flagged = scoreFor(question.instructions, snippetOf(body, ref)) === YES;
-  const choice = Option.getOrElse(
-    Bool.match(flagged, { onTrue: () => Arr.last(labels), onFalse: () => Arr.head(labels) }),
-    () => UNKNOWN_CHOICE,
-  );
-  return { type: "choice", choice, probabilities: { [choice]: SURE } };
-};
-
-const answerOf =
-  (body: Body) =>
-  ([ref, question]: readonly [string, Body["questions"][string]]): readonly [string, unknown][] => {
-    if (question.type !== "choice") {
-      return [[ref, { type: "noul", noul: scoreFor(question.instructions, snippetOf(body, ref)) }]];
-    }
-    return [[ref, labelAnswer(body, ref, question)]];
-  };
-
-const answer: {
-  (token: string, hits: number): (body: Body) => unknown;
-  (body: Body, token: string, hits: number): unknown;
-} = Fn.dual(DATA_FIRST_ARITY_3, (body: Body, _token: string, _hits: number): unknown => {
-  const answers = Rec.fromEntries(
-    pipe(
-      Rec.toEntries(body.questions),
-      Arr.flatMap((entry) => answerOf(body)(entry)),
-    ),
+const answer = (body: Body): unknown => {
+  const answers = pipe(
+    body.questions,
+    Rec.map(({ instructions }, ref) => ({
+      type: "noul",
+      noul: scoreFor(instructions, snippetOf(body, ref)),
+    })),
   );
   let model = "mock-decider";
-  if (body.model === "jev-1.2") {
+  if (body.model === "jev-1.14.0") {
     model = "mock-second";
   }
   return {
@@ -225,7 +192,7 @@ const answer: {
     answers,
     usage: { input_tokens: NO_HITS, output_tokens: NO_HITS, cost: NO_HITS },
   };
-});
+};
 
 /** @hime5 oxlint-plugin-decision.test.explain.unauthorized */
 const unauthorized = HttpServerResponse.jsonUnsafe(
@@ -261,7 +228,7 @@ const replyFor = (
       ),
     );
   }
-  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body, token, hits)));
+  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body)));
 };
 
 const countHit = (state: MockState, token: string): Effect.Effect<number> =>
@@ -521,13 +488,6 @@ const HEAD = "console.log(user.email, user.phone)";
 /** @hime5 oxlint-plugin-decision.test.explain.leaks-line */
 const LEAKS_LINE = 2;
 
-/** @hime5 oxlint-plugin-decision.test.explain.leaks */
-const LEAKS = {
-  kind: "classify",
-  labels: { safe: "Logs nothing personal", leaks: "Logs personal data" },
-  report: ["leaks"],
-} as const;
-
 /** @hime5 oxlint-plugin-decision.test.explain.no-time */
 const NO_TIME = 0;
 
@@ -546,7 +506,7 @@ const ExplainedLine = Schema.Struct({
   questions: Schema.Array(
     Schema.Struct({ id: Schema.String, question: Schema.String, probabilities: Probabilities }),
   ),
-  verdict: Schema.optionalKey(Schema.Struct({ answer: Schema.String, probability: Schema.Finite })),
+  yes: Schema.optionalKey(Schema.Finite),
   reported: Schema.Boolean,
 });
 
@@ -598,7 +558,7 @@ const jsonFromEnv = Effect.gen(function* test() {
   const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
     files: { "log.js": SOURCE },
-    options: { rules: [{ ...callRule, answer: LEAKS }] },
+    options: { rules: [callRule] },
     env: { ...env, OXLINT_DECISION_EXPLAIN: "json" },
   });
   const records = recordsOf(run.stderr);
@@ -609,7 +569,7 @@ const jsonFromEnv = Effect.gen(function* test() {
       questions,
       Arr.map(({ id, probabilities }) => [id, probabilities]),
     ),
-    [["s1", { leaks: 0.99 }]],
+    [["s1", { yes: 0.95 }]],
   );
   assertInclude(
     pipe(
@@ -617,7 +577,7 @@ const jsonFromEnv = Effect.gen(function* test() {
       Arr.map(({ question }) => question),
       Arr.join("\n"),
     ),
-    "Select the label that fits best.",
+    callRule.question,
   );
   assertInclude(state.head, HEAD);
   deepStrictEqual(leaks, {
@@ -626,7 +586,7 @@ const jsonFromEnv = Effect.gen(function* test() {
     rule: "any-call",
     model: "typesafe/jev-latest",
     cached: false,
-    verdict: { answer: "leaks", probability: 0.99 },
+    yes: 0.95,
     reported: true,
   });
   strictEqual(recordAt(records, FIRST_LINE).reported, false);
@@ -642,7 +602,7 @@ const modelPerRule = Effect.gen(function* test() {
       model: "typesafe/jev-latest",
       rules: [callRule, { ...callRule, id: "other-call" }],
     },
-    ruleOptions: { "other-call": { model: "typesafe/jev-1.2" } },
+    ruleOptions: { "other-call": { model: "typesafe/jev-1.14.0" } },
     env,
   });
   deepStrictEqual(
@@ -651,7 +611,7 @@ const modelPerRule = Effect.gen(function* test() {
       Arr.map(({ rule, model }) => `${rule} ${model}`),
       (sorted) => Arr.sort(sorted, Order.String),
     ),
-    ["any-call typesafe/jev-latest", "other-call typesafe/jev-1.2"],
+    ["any-call typesafe/jev-latest", "other-call typesafe/jev-1.14.0"],
   );
 });
 

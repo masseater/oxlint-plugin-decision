@@ -1,11 +1,11 @@
 ---
 name: write-decision-rules
-description: Use when adding a lint rule to Oxlint that a pattern cannot express, such as "no personal data in logs" or "a function's name must match what it does", by writing the rule as a plain-English question with @r_masseater/oxlint-plugin-decision. Covers the plugin file, the oxlint.config.ts entries, choosing what code each rule asks about (functions, calls, JSX elements or whole files), the surrounding source the model sees, yes/no, label and severity answers, credentials, settings, per-rule models, and making the rules run in CI. For a rule that already runs but reports the wrong code or nothing, use tune-decision-rules; for checking Markdown or other text outside Oxlint, use judge-text-with-decision-rules.
+description: Use when adding a lint rule to Oxlint that a pattern cannot express, such as "no personal data in logs" or "a function's name must match what it does", by writing the rule as a plain-English question with @r_masseater/oxlint-plugin-decision. Covers the plugin file, the oxlint.config.ts entries, choosing what code each rule asks about (functions, calls, JSX elements or whole files), the surrounding source the model sees, credentials, settings, per-rule models, and making the rules run in CI. For a rule that already runs but reports the wrong code or nothing, use tune-decision-rules.
 ---
 
 # write-decision-rules
 
-The package ships no rules. You write each rule as a question in a plugin file of your own, register that file in `oxlint.config.ts`, and turn each rule on by name. Every match the rule selects is sent to a decision model with the question, and the rule reports when the answer it cares about reaches the cutoff, which is 0.9 unless the rule moves it with `cutoffOffset`.
+The package ships no rules. You write each rule as a question in a plugin file of your own, register that file in `oxlint.config.ts`, and turn each rule on by name. Every match the rule selects is sent to a decision model with the question, and the rule reports when the probability of yes reaches the cutoff, which is 0.9 unless the rule moves it with `cutoffOffset`.
 
 ## Setup
 
@@ -71,7 +71,7 @@ For a function stored in a variable, a property or a class member, the snippet i
 
 ### Write the question so that "yes" is the violation
 
-With the default answer, the rule reports when the model's probability of **yes** is at least the cutoff, which is 0.9. Ask about the problem, not about compliance: "Does this call write personal data to a log?" reports leaks, while "Is this call safe?" reports the safe calls. `cutoffOffset` moves the cutoff from 0.9 by a signed amount between -0.4 and 0.1, and a rule that needs no move leaves it out. `message` replaces the question in the diagnostic text when the question is long.
+The rule reports when the model's probability of **yes** is at least the cutoff, which is 0.9. A question that covers several problems becomes one rule for each problem. Ask about the problem, not about compliance: "Does this call write personal data to a log?" reports leaks, while "Is this call safe?" reports the safe calls. `cutoffOffset` moves the cutoff from 0.9 by a signed amount between -0.4 and 0.1, and a rule that needs no move leaves it out. `message` replaces the question in the diagnostic text when the question is long.
 
 ### Ask only about the code that matters with `select`
 
@@ -108,35 +108,9 @@ By default the model sees only the match. `context` adds surrounding source, whi
 - `{ scope: "file" }`: the whole file.
 - `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. Use it for rules that compare a comment with the code it describes.
 
-### Answer with labels or a severity instead of yes/no
-
-`answer` changes the question into a choice; the cutoff then applies to the probability of the chosen label.
-
-```js
-defineDecisionRule({
-  id: "log-content",
-  target: "call",
-  question: "What does this call write to the log?",
-  answer: {
-    kind: "classify",
-    labels: { safe: "Nothing personal", leaks: "Personal data such as an email or phone number" },
-    report: ["leaks"],
-  },
-});
-
-defineDecisionRule({
-  id: "risky-error-handling",
-  target: "function",
-  question: "Does this function swallow errors that its callers need to see?",
-  answer: { kind: "severity", minimum: "error" },
-});
-```
-
-`classify` needs at least two labels, and every label in `report` must be one of them. `severity` asks for `none`, `info`, `warn` or `error` and reports at `minimum` or above; `minimum` defaults to `warn`.
-
 ### Point a file rule at a line with `location`
 
-A `file` rule reports at line 1 unless it has `location: { question, cutoffOffset }`. The model is then asked which numbered line holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at line 1. `location` is refused on other targets, and a file longer than `maxSnippetChars` (default 4000) is cut and reported at line 1 without the location question.
+A `file` rule reports at line 1 unless it has `location: { question, cutoffOffset }`. When a file breaks the rule, a second request asks which numbered line holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at line 1. `location` is refused on other targets, and a file longer than `maxSnippetChars` (default 4000) is cut and reported at line 1 without the location question.
 
 ```js
 defineDecisionRule({
@@ -157,7 +131,7 @@ export default defineConfig({
   settings: { team: { ci: "fail", timeoutMs: 20000 } },
   rules: {
     "team/no-pii-in-logs": "error",
-    "team/log-content": ["error", { model: "<another model id from the README>" }],
+    "team/fetcher-is-read-only": ["error", { model: "<another model id from the README>" }],
   },
 });
 ```
@@ -171,7 +145,7 @@ When the `CI` variable is set to anything but `0`, `false`, `off` or `no`, the d
 - `ci: "fail"`: ask in CI, and fail the run when credentials are missing or a question gets no answer. The questions without an answer are a diagnostic of their own with the reason, next to the findings of the other questions. A provider answer that says the credit or budget is spent (HTTP 402, 403 or 429) only warns.
 - `ci: "skip"`: ask in CI, but only warn about missing credentials and failed requests, as outside CI.
 
-Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes ([runtime.ts](../../src/decision/runtime.ts), [report.ts](../../src/judge-code/report.ts)).
+Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes ([runtime.ts](../../src/decision/runtime.ts), [report.ts](../../src/judge-code/report.ts)). When requests failed and only warned, the run ends with a line for each reason that counts the files, such as `13 files have questions without an answer: timeout` ([unjudged.ts](../../src/judge-code/unjudged.ts)).
 
 ### Run a rule only where an environment variable is set
 
@@ -186,7 +160,7 @@ defineDecisionRule({
 });
 ```
 
-Set `OXLINT_PLUGIN_DECISION=off` to switch every rule of the plugin off at once: no decision model is asked, the plugin warns `OXLINT_PLUGIN_DECISION is off, so no decision model is asked`, and the run passes. `judgeText` returns `unknown` with the same reason ([runtime.ts](../../src/decision/runtime.ts)).
+Set `OXLINT_PLUGIN_DECISION=off` to switch every rule of the plugin off at once: no decision model is asked, the plugin warns `OXLINT_PLUGIN_DECISION is off, so no decision model is asked`, and the run passes ([runtime.ts](../../src/decision/runtime.ts)).
 
 ## Common Mistakes
 
@@ -220,7 +194,7 @@ The options reject unknown fields (`Expected no excess property`), and a key in 
 
 ### MEDIUM: Values the plugin refuses
 
-The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, `location` is set on a non-file rule, `context.scope` is unknown, a classify `report` names a label not in `labels`, or a model id is not one of the decision models in the README (`model must be a decision model`) ([options.ts](../../src/decision/options.ts)).
+The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, `location` is set on a non-file rule, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`) ([options.ts](../../src/decision/options.ts)).
 
 ### MEDIUM: Missing credentials look like a clean run
 
@@ -239,7 +213,6 @@ When a rule reports the wrong code or nothing, read <skill:@r_masseater/oxlint-p
 - [README](../../README.md)
 - [types.ts](../../src/decision/types.ts)
 - [schema.ts](../../src/decision/schema.ts)
-- [answer.ts](../../src/decision/answer.ts)
 - [visitor.ts](../../src/judge-code/visitor.ts)
 - [wire.ts](../../src/decision/wire.ts)
 - [override.ts](../../src/judge-code/override.ts)
