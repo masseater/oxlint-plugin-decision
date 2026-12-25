@@ -83,7 +83,7 @@ const askOf = ({ snippet, around, question, located }: PlannedAsk): Ask => ({
     Option.match({ onNone: () => ({}), onSome: (context) => ({ context }) }),
   ),
   about: Option.match(Option.liftPredicate(located, Boolean), {
-    onNone: () => ({ kind: "verdict", question, answer: { kind: "boolean" } }) as const,
+    onNone: () => ({ kind: "verdict", question }) as const,
     onSome: () => ({ kind: "line", question, place: "Which line?", candidates: {} }) as const,
   }),
 });

@@ -5,7 +5,6 @@ import { assert, layer } from "@effect/vitest";
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
-  Boolean as Bool,
   Config,
   Context,
   Effect,
@@ -30,7 +29,7 @@ import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { PREFIX } from "#/decision/index.ts";
-import type { CiBehavior, DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
+import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
 /** @hime5 oxlint-plugin-decision.test.refinement.passed-env */
 const PASSED_ENV: readonly string[] = [
@@ -111,6 +110,8 @@ const NO_HITS = 0;
 const FIRST_HIT = 1;
 /** @hime5 oxlint-plugin-decision.test.refinement.second-hit */
 const SECOND_HIT = 2;
+/** @hime5 oxlint-plugin-decision.test.refinement.third-hit */
+const THIRD_HIT = 3;
 /** @hime5 oxlint-plugin-decision.test.refinement.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
 /** @hime5 oxlint-plugin-decision.test.refinement.located-line */
@@ -153,7 +154,6 @@ const BodySchema = Schema.Struct({
 });
 
 type Body = typeof BodySchema.Type;
-type Question = typeof QuestionSchema.Type;
 
 /** @hime5 oxlint-plugin-decision.test.refinement.logged-request */
 interface LoggedRequest {
@@ -190,12 +190,6 @@ const scoreFor = (question: string, snippet: string): number =>
   Arr.findFirst(Rec.toEntries(MARKER_BY_QUESTION), ([topic]) => Str.includes(topic)(question)).pipe(
     Option.filter(([, marker]) => Str.includes(marker)(snippet)),
     Option.match({ onNone: () => NO, onSome: () => YES }),
-  );
-
-const isRefinement = (body: Body): boolean =>
-  pipe(
-    Rec.keys(body.questions),
-    Arr.every((ref) => Str.endsWith(LOCATION_SUFFIX)(ref)),
   );
 
 const markedLine = (snippet: string): number =>
@@ -252,22 +246,9 @@ const noulScore = (body: Body, ref: string, token: string): number => {
   return scoreFor(instructions, snippetOf(body, ref));
 };
 
-const skipsChoice = (body: Body, token: string, hits: number): boolean =>
-  (token === "location-missing-once" && hits === FIRST_HIT) ||
-  (token === "refinement-missing-once" && isRefinement(body) && hits === SECOND_HIT);
-
-const labelAnswer = (body: Body, ref: string, question: Question): unknown => {
-  const labels = Option.fromUndefinedOr(question.criteria).pipe(
-    Option.getOrElse(() => ({})),
-    Rec.keys,
-  );
-  const flagged = scoreFor(question.instructions, snippetOf(body, ref)) === YES;
-  const choice = Option.getOrElse(
-    Bool.match(flagged, { onTrue: () => Arr.last(labels), onFalse: () => Arr.head(labels) }),
-    () => UNKNOWN_CHOICE,
-  );
-  return { type: "choice", choice, probabilities: { [choice]: SURE } };
-};
+const skipsChoice = (token: string, hits: number): boolean =>
+  (token === "location-missing-once" && hits === SECOND_HIT) ||
+  (token === "refinement-missing-once" && hits === THIRD_HIT);
 
 const answerOf =
   (body: Body, token: string, hits: number) =>
@@ -275,10 +256,7 @@ const answerOf =
     if (question.type !== "choice") {
       return [[ref, { type: "noul", noul: noulScore(body, ref, token) }]];
     }
-    if (!Str.endsWith(LOCATION_SUFFIX)(ref)) {
-      return [[ref, labelAnswer(body, ref, question)]];
-    }
-    if (skipsChoice(body, token, hits)) {
+    if (skipsChoice(token, hits)) {
       return [];
     }
     return [[ref, choiceAnswer(body, ref, token)]];
@@ -295,7 +273,7 @@ const mockAnswer: {
     ),
   );
   let model = "mock-decider";
-  if (body.model === "jev-1.2") {
+  if (body.model === "jev-1.14.0") {
     model = "mock-second";
   }
   return {
@@ -317,16 +295,27 @@ const outOfBudget = HttpServerResponse.jsonUnsafe(
   { status: FORBIDDEN },
 );
 
+/** @hime5 oxlint-plugin-decision.test.refinement.hits-to-stall */
+const HITS_TO_STALL: Readonly<Record<string, number>> = {
+  "location-slow": SECOND_HIT,
+  "refinement-slow": THIRD_HIT,
+};
+
+/** @hime5 oxlint-plugin-decision.test.refinement.hits-to-refuse */
+const HITS_TO_REFUSE: Readonly<Record<string, number>> = {
+  "location-fails": SECOND_HIT,
+  "refinement-fails": THIRD_HIT,
+};
+
 const replyFor = (
   body: Body,
   token: string,
   hits: number,
 ): Effect.Effect<HttpServerResponse.HttpServerResponse> => {
-  const refinement = isRefinement(body);
-  if (token === "slow" || (refinement && token === "refinement-slow")) {
+  if (token === "slow" || HITS_TO_STALL[token] === hits) {
     return Effect.never;
   }
-  if (token === "unauthorized" || (refinement && token === "refinement-fails")) {
+  if (token === "unauthorized" || HITS_TO_REFUSE[token] === hits) {
     return Effect.succeed(unauthorized);
   }
   if (token === "out-of-budget") {
@@ -689,6 +678,9 @@ const THREE = 3;
 /** @hime5 oxlint-plugin-decision.test.refinement.four */
 const FOUR = 4;
 
+/** @hime5 oxlint-plugin-decision.test.refinement.five */
+const FIVE = 5;
+
 /** @hime5 oxlint-plugin-decision.test.refinement.short-timeout-ms */
 const SHORT_TIMEOUT_MS = 5000;
 
@@ -697,11 +689,12 @@ const LONG_TIMEOUT_MS = 60_000;
 
 /** @hime5 oxlint-plugin-decision.test.refinement.failed-refinement */
 interface FailedRefinement {
-  readonly ci: CiBehavior;
+  readonly ci: NonNullable<DecisionPluginSetup["ci"]>;
   readonly token: string;
   readonly reason: string;
   readonly reported: number;
   readonly timeoutMs: number;
+  readonly requests: number;
 }
 
 /** @hime5 oxlint-plugin-decision.test.refinement.missing-once-type */
@@ -726,7 +719,7 @@ const refines = Effect.scoped(
     );
     assert.strictEqual(new Set(states).size, ONE);
     assert.deepStrictEqual((yield* project.lint).diagnostics, first.diagnostics);
-    assert.strictEqual((yield* loggedRequests).length, TWO);
+    assert.strictEqual((yield* loggedRequests).length, THREE);
   }),
 );
 
@@ -754,49 +747,35 @@ const keepsLaterFindings = Effect.scoped(
       [
         ["[no-personal-data", FIRST_LINE],
         ["[another-file-rule", FIRST_LINE],
-        [
-          "oxlint-plugin-decision: http 401 while refining the location of [no-personal-data",
-          FIRST_LINE,
-        ],
+        ["oxlint-plugin-decision: http 401 while locating [no-personal-data", FIRST_LINE],
       ],
     );
-    assert.strictEqual((yield* loggedRequests).length, TWO);
+    assert.strictEqual((yield* loggedRequests).length, THREE);
   }),
 );
 
 /** @hime5 oxlint-plugin-decision.test.refinement.failed-refinements */
-const failedRefinements: readonly FailedRefinement[] = [
-  {
-    ci: "fail",
-    token: "refinement-fails",
-    reason: "401",
-    reported: TWO,
-    timeoutMs: LONG_TIMEOUT_MS,
-  },
-  {
-    ci: "fail",
-    token: "refinement-slow",
-    reason: "timeout",
-    reported: TWO,
-    timeoutMs: SHORT_TIMEOUT_MS,
-  },
-  {
-    ci: "skip",
-    token: "refinement-fails",
-    reason: "401",
-    reported: ONE,
-    timeoutMs: LONG_TIMEOUT_MS,
-  },
-  {
-    ci: "skip",
-    token: "refinement-slow",
-    reason: "timeout",
-    reported: ONE,
-    timeoutMs: SHORT_TIMEOUT_MS,
-  },
-];
+const failedRefinements: readonly FailedRefinement[] = pipe(
+  [
+    { token: "location-fails", reason: "401", timeoutMs: LONG_TIMEOUT_MS, requests: TWO },
+    { token: "location-slow", reason: "timeout", timeoutMs: SHORT_TIMEOUT_MS, requests: TWO },
+    { token: "refinement-fails", reason: "401", timeoutMs: LONG_TIMEOUT_MS, requests: THREE },
+    { token: "refinement-slow", reason: "timeout", timeoutMs: SHORT_TIMEOUT_MS, requests: THREE },
+  ],
+  Arr.flatMap((failure): readonly FailedRefinement[] => [
+    { ...failure, ci: "fail", reported: TWO },
+    { ...failure, ci: "skip", reported: ONE },
+  ]),
+);
 
-const preservesFinding = ({ ci, token, reason, reported, timeoutMs }: FailedRefinement): MockTest =>
+const preservesFinding = ({
+  ci,
+  token,
+  reason,
+  reported,
+  timeoutMs,
+  requests,
+}: FailedRefinement): MockTest =>
   Effect.scoped(
     Effect.gen(function* test() {
       const project = yield* locationProject({
@@ -809,14 +788,14 @@ const preservesFinding = ({ ci, token, reason, reported, timeoutMs }: FailedRefi
       assert.deepStrictEqual(lineOf(diagnostics), Option.some(FIRST_LINE));
       assert.include(outputOf(run), reason);
       assert.strictEqual(diagnostics.length, reported);
-      assert.strictEqual((yield* loggedRequests).length, TWO);
+      assert.strictEqual((yield* loggedRequests).length, requests);
     }),
   );
 
 /** @hime5 oxlint-plugin-decision.test.refinement.missing-once */
 const missingOnce: readonly MissingOnce[] = [
-  { token: "location-missing-once", text: SOURCE, line: CALL_LINE, requests: TWO },
-  { token: "refinement-missing-once", text: LARGE_SOURCE, line: REFINED_LINE, requests: THREE },
+  { token: "location-missing-once", text: SOURCE, line: CALL_LINE, requests: THREE },
+  { token: "refinement-missing-once", text: LARGE_SOURCE, line: REFINED_LINE, requests: FOUR },
 ];
 
 const retriesMalformed = ({ token, text, line, requests }: MissingOnce): MockTest =>
@@ -850,13 +829,13 @@ const retriesCorruptCache = Effect.scoped(
     const corrupted = yield* corruptChoices(project.cwd);
     assert.strictEqual(corrupted, TWO);
     assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
-    assert.strictEqual((yield* loggedRequests).length, FOUR);
+    assert.strictEqual((yield* loggedRequests).length, FIVE);
   }),
 );
 
 layer(nodeServices, { excludeTestServices: true })("refining a large file's location", (it) => {
   it.effect(
-    "narrows a range with full context and caches both requests",
+    "narrows a range with full context and caches every request",
     () => withMock(refines),
     TIMEOUT,
   );

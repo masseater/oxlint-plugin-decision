@@ -5,7 +5,6 @@ import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/util
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
-  Boolean as Bool,
   Config,
   Context,
   Effect,
@@ -77,8 +76,6 @@ type TestError =
 
 /** @hime5 oxlint-plugin-decision.test.failure.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-/** @hime5 oxlint-plugin-decision.test.failure.data-first-arity-3 */
-const DATA_FIRST_ARITY_3 = 3;
 /** @hime5 oxlint-plugin-decision.test.failure.timeout */
 const TIMEOUT = 120_000;
 /** @hime5 oxlint-plugin-decision.test.failure.passed */
@@ -103,14 +100,10 @@ const MARKER_BY_QUESTION: Readonly<Record<string, string>> = {
 const YES = 0.95;
 /** @hime5 oxlint-plugin-decision.test.failure.no */
 const NO = 0.05;
-/** @hime5 oxlint-plugin-decision.test.failure.sure */
-const SURE = 0.99;
 /** @hime5 oxlint-plugin-decision.test.failure.no-hits */
 const NO_HITS = 0;
 /** @hime5 oxlint-plugin-decision.test.failure.first-hit */
 const FIRST_HIT = 1;
-/** @hime5 oxlint-plugin-decision.test.failure.unknown-choice */
-const UNKNOWN_CHOICE = "unknown";
 /** @hime5 oxlint-plugin-decision.test.failure.function-key */
 const FUNCTION_KEY = "\u0000function";
 /** @hime5 oxlint-plugin-decision.test.failure.serialized-function */
@@ -133,7 +126,6 @@ const callRule: DecisionRule = {
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
-  criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
 /** @hime5 oxlint-plugin-decision.test.failure.text-record */
@@ -150,7 +142,6 @@ const BodySchema = Schema.Struct({
 });
 
 type Body = typeof BodySchema.Type;
-type Question = typeof QuestionSchema.Type;
 
 /** @hime5 oxlint-plugin-decision.test.failure.logged-request */
 interface LoggedRequest {
@@ -187,40 +178,16 @@ const scoreFor = (question: string, snippet: string): number =>
     Option.match({ onNone: () => NO, onSome: () => YES }),
   );
 
-const labelAnswer = (body: Body, ref: string, question: Question): unknown => {
-  const labels = Option.fromUndefinedOr(question.criteria).pipe(
-    Option.getOrElse(() => ({})),
-    Rec.keys,
-  );
-  const flagged = scoreFor(question.instructions, snippetOf(body, ref)) === YES;
-  const choice = Option.getOrElse(
-    Bool.match(flagged, { onTrue: () => Arr.last(labels), onFalse: () => Arr.head(labels) }),
-    () => UNKNOWN_CHOICE,
-  );
-  return { type: "choice", choice, probabilities: { [choice]: SURE } };
-};
-
-const answerOf =
-  (body: Body) =>
-  ([ref, question]: readonly [string, Body["questions"][string]]): readonly [string, unknown][] => {
-    if (question.type !== "choice") {
-      return [[ref, { type: "noul", noul: scoreFor(question.instructions, snippetOf(body, ref)) }]];
-    }
-    return [[ref, labelAnswer(body, ref, question)]];
-  };
-
-const answer: {
-  (token: string, hits: number): (body: Body) => unknown;
-  (body: Body, token: string, hits: number): unknown;
-} = Fn.dual(DATA_FIRST_ARITY_3, (body: Body, _token: string, _hits: number): unknown => {
-  const answers = Rec.fromEntries(
-    pipe(
-      Rec.toEntries(body.questions),
-      Arr.flatMap((entry) => answerOf(body)(entry)),
-    ),
+const answer = (body: Body): unknown => {
+  const answers = pipe(
+    body.questions,
+    Rec.map(({ instructions }, ref) => ({
+      type: "noul",
+      noul: scoreFor(instructions, snippetOf(body, ref)),
+    })),
   );
   let model = "mock-decider";
-  if (body.model === "jev-1.2") {
+  if (body.model === "jev-1.14.0") {
     model = "mock-second";
   }
   return {
@@ -228,7 +195,7 @@ const answer: {
     answers,
     usage: { input_tokens: NO_HITS, output_tokens: NO_HITS, cost: NO_HITS },
   };
-});
+};
 
 /** @hime5 oxlint-plugin-decision.test.failure.unauthorized */
 const unauthorized = HttpServerResponse.jsonUnsafe(
@@ -264,7 +231,7 @@ const replyFor = (
       ),
     );
   }
-  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body, token, hits)));
+  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body)));
 };
 
 const countHit = (state: MockState, token: string): Effect.Effect<number> =>
@@ -317,6 +284,13 @@ const routes = Layer.unwrap(
 
 /** @hime5 oxlint-plugin-decision.test.failure.mock-typesafe-layer */
 const MockTypesafeLayer = routes.pipe(Layer.provideMerge(MockLive), Layer.provideMerge(layerTest));
+
+const loggedRequests: Effect.Effect<readonly LoggedRequest[], never, MockTypesafe> = Effect.gen(
+  function* logged() {
+    const { log } = yield* MockTypesafe;
+    return yield* Ref.get(log);
+  },
+);
 
 const inPackage = (...segments: readonly string[]): Effect.Effect<string, never, Path.Path> =>
   Effect.gen(function* resolve() {
@@ -515,8 +489,20 @@ const SOURCE = "console.log(user.email, user.phone);\n";
 /** @hime5 oxlint-plugin-decision.test.failure.reason */
 const REASON = "http 401: bad key";
 
-/** @hime5 oxlint-plugin-decision.test.failure.around-one-warning */
-const AROUND_ONE_WARNING = 2;
+/** @hime5 oxlint-plugin-decision.test.failure.warnings */
+const WARNINGS = 2;
+
+/** @hime5 oxlint-plugin-decision.test.failure.short-timeout-ms */
+const SHORT_TIMEOUT_MS = 1000;
+
+/** @hime5 oxlint-plugin-decision.test.failure.late-files */
+const LATE_FILES = 2;
+
+/** @hime5 oxlint-plugin-decision.test.failure.files */
+const FILES = 5;
+
+const linesWith = (run: OxlintRun, text: string): readonly string[] =>
+  pipe(Str.split(run.stderr, "\n"), Arr.filter(Str.includes(text)));
 
 /** @hime5 oxlint-plugin-decision.test.failure.warns-once-and-passes */
 const warnsOnceAndPasses = Effect.gen(function* test() {
@@ -528,7 +514,32 @@ const warnsOnceAndPasses = Effect.gen(function* test() {
   });
   strictEqual(run.status, PASSED, outputOf(run));
   deepStrictEqual(decisionLines(run), []);
-  strictEqual(Str.split(run.stderr, REASON).length, AROUND_ONE_WARNING, run.stderr);
+  const warnings = linesWith(run, REASON);
+  strictEqual(warnings.length, WARNINGS, run.stderr);
+  deepStrictEqual(
+    Arr.last(warnings),
+    Option.some(`oxlint-plugin-decision: 2 files have questions without an answer: ${REASON}`),
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.failure.stops-asking */
+const stopsAsking = Effect.gen(function* test() {
+  const env = yield* mockEnv("slow");
+  const files = Arr.makeBy(FILES, (index) => {
+    const name = String(index);
+    return [`${name}.js`, `console.log(user.email, user.phone, ${name});\n`] as const;
+  });
+  const run = yield* lintProject({
+    files: Rec.fromEntries(files),
+    options: { timeoutMs: SHORT_TIMEOUT_MS, rules: [callRule] },
+    env,
+  });
+  strictEqual(run.status, PASSED, outputOf(run));
+  strictEqual((yield* loggedRequests).length, LATE_FILES, outputOf(run));
+  assertInclude(
+    run.stderr,
+    "oxlint-plugin-decision: 5 files have questions without an answer: timeout",
+  );
 });
 
 /** @hime5 oxlint-plugin-decision.test.failure.fails-in-ci */
@@ -643,6 +654,12 @@ layer(nodeServices, { excludeTestServices: true })("a failed decision request", 
   it.effect(
     "warns once for every file and lets the run pass",
     () => withMock(warnsOnceAndPasses),
+    TIMEOUT,
+  );
+
+  it.effect(
+    "asks nothing more after two files in a row got no answer in time",
+    () => withMock(stopsAsking),
     TIMEOUT,
   );
 

@@ -34,7 +34,7 @@ import type {
   SelectedNode,
   Target,
 } from "#/decision/index.ts";
-import { startAsking } from "#/settle-asks/index.ts";
+import { finishAsking, startAsking } from "#/settle-asks/index.ts";
 
 import type { ModelPass } from "./judge-matches.ts";
 import { failForUnanswered, reportModels } from "./report.ts";
@@ -175,13 +175,15 @@ const reportBatch = (batch: FileBatch): void => {
   if (Predicate.isUndefined(first) || Arr.isReadonlyArrayEmpty(passes)) {
     return;
   }
+  const asking = startAsking({ cwd: first.cwd, timeoutMs: batch.options.timeoutMs });
   const run = {
     contextOf: (match: Match): Context => contextOfRule(batch, match.rule.id),
     filename: first.filename,
     options: batch.options,
-    asking: startAsking({ cwd: first.cwd, timeoutMs: batch.options.timeoutMs }),
+    asking,
   };
   reportModels(run, passes);
+  finishAsking(asking);
 };
 
 const ruleIn = (batch: FileBatch, id: string): ResolvedRule =>

@@ -5,11 +5,13 @@ import {
   Number as Num,
   Option,
   Predicate,
+  Record as Rec,
   String as Str,
   pipe,
 } from "effect";
 
-import { questionFor, verdictOf } from "./answer.ts";
+import { choiceOf, noulOf, probabilityOfChoice } from "#/read-answer.ts";
+
 import { locates, locationQuestion, numberedLines } from "./location.ts";
 import type { LocatedMatch } from "./location.ts";
 import type { Answer, Ask, LineRange, Question, RequestMatch } from "./types.ts";
@@ -76,7 +78,7 @@ const sourceOf = (match: RequestMatch): Pick<Ask, "snippet" | "context"> => {
 
 export const verdictAsk = (match: RequestMatch): Ask => ({
   ...sourceOf(match),
-  about: { kind: "verdict", question: match.rule.question, answer: match.rule.answer },
+  about: { kind: "verdict", question: match.rule.question },
 });
 
 export const lineAsk: {
@@ -110,10 +112,10 @@ export const questionAt: {
   if (about.kind === "line") {
     return locationQuestion(about, refs.snippet);
   }
-  return questionFor(
-    about.answer,
-    `Consider only snippet "${refs.snippet}" in state.snippets.${contextNote(ask, refs.context)} ${about.question}`,
-  );
+  return {
+    type: "noul",
+    instructions: `Consider only snippet "${refs.snippet}" in state.snippets.${contextNote(ask, refs.context)} ${about.question}`,
+  };
 });
 
 /** @hime5 oxlint-plugin-decision.asks.alone */
@@ -122,6 +124,14 @@ export const ALONE: Refs = { snippet: "s0", context: "c0" };
 export const fits: {
   (answer: Answer): (ask: Ask) => boolean;
   (ask: Ask, answer: Answer): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (ask: Ask, answer: Answer): boolean =>
-  Option.isSome(verdictOf(questionAt(ask, ALONE), answer)),
-);
+} = Fn.dual(DATA_FIRST_ARITY, (ask: Ask, answer: Answer): boolean => {
+  const question = questionAt(ask, ALONE);
+  if (question.type === "noul") {
+    return Option.isSome(noulOf(answer));
+  }
+  return Option.exists(
+    choiceOf(answer),
+    (chosen) =>
+      Rec.has(question.criteria, chosen.choice) && Option.isSome(probabilityOfChoice(chosen)),
+  );
+});

@@ -5,7 +5,6 @@ import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/util
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
-  Boolean as Bool,
   Config,
   Context,
   Effect,
@@ -30,7 +29,7 @@ import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
-import type { CiBehavior, DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
+import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
 /** @hime5 oxlint-plugin-decision.test.locations.passed-env */
 const PASSED_ENV: readonly string[] = [
@@ -75,8 +74,6 @@ type TestError =
 
 /** @hime5 oxlint-plugin-decision.test.locations.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-/** @hime5 oxlint-plugin-decision.test.locations.data-first-arity-3 */
-const DATA_FIRST_ARITY_3 = 3;
 /** @hime5 oxlint-plugin-decision.test.locations.timeout */
 const TIMEOUT = 120_000;
 /** @hime5 oxlint-plugin-decision.test.locations.passed */
@@ -111,8 +108,6 @@ const UNSURE = 0.6;
 const NO_HITS = 0;
 /** @hime5 oxlint-plugin-decision.test.locations.first-hit */
 const FIRST_HIT = 1;
-/** @hime5 oxlint-plugin-decision.test.locations.second-hit */
-const SECOND_HIT = 2;
 /** @hime5 oxlint-plugin-decision.test.locations.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
 /** @hime5 oxlint-plugin-decision.test.locations.located-line */
@@ -155,7 +150,6 @@ const BodySchema = Schema.Struct({
 });
 
 type Body = typeof BodySchema.Type;
-type Question = typeof QuestionSchema.Type;
 
 /** @hime5 oxlint-plugin-decision.test.locations.logged-request */
 interface LoggedRequest {
@@ -192,12 +186,6 @@ const scoreFor = (question: string, snippet: string): number =>
   Arr.findFirst(Rec.toEntries(MARKER_BY_QUESTION), ([topic]) => Str.includes(topic)(question)).pipe(
     Option.filter(([, marker]) => Str.includes(marker)(snippet)),
     Option.match({ onNone: () => NO, onSome: () => YES }),
-  );
-
-const isRefinement = (body: Body): boolean =>
-  pipe(
-    Rec.keys(body.questions),
-    Arr.every((ref) => Str.endsWith(LOCATION_SUFFIX)(ref)),
   );
 
 const markedLine = (snippet: string): number =>
@@ -254,50 +242,22 @@ const noulScore = (body: Body, ref: string, token: string): number => {
   return scoreFor(instructions, snippetOf(body, ref));
 };
 
-const skipsChoice = (body: Body, token: string, hits: number): boolean =>
-  (token === "location-missing-once" && hits === FIRST_HIT) ||
-  (token === "refinement-missing-once" && isRefinement(body) && hits === SECOND_HIT);
-
-const labelAnswer = (body: Body, ref: string, question: Question): unknown => {
-  const labels = Option.fromUndefinedOr(question.criteria).pipe(
-    Option.getOrElse(() => ({})),
-    Rec.keys,
-  );
-  const flagged = scoreFor(question.instructions, snippetOf(body, ref)) === YES;
-  const choice = Option.getOrElse(
-    Bool.match(flagged, { onTrue: () => Arr.last(labels), onFalse: () => Arr.head(labels) }),
-    () => UNKNOWN_CHOICE,
-  );
-  return { type: "choice", choice, probabilities: { [choice]: SURE } };
-};
-
 const answerOf =
-  (body: Body, token: string, hits: number) =>
-  ([ref, question]: readonly [string, Body["questions"][string]]): readonly [string, unknown][] => {
-    if (question.type !== "choice") {
-      return [[ref, { type: "noul", noul: noulScore(body, ref, token) }]];
+  (body: Body, token: string) =>
+  ({ type }: Body["questions"][string], ref: string): unknown => {
+    if (type !== "choice") {
+      return { type: "noul", noul: noulScore(body, ref, token) };
     }
-    if (!Str.endsWith(LOCATION_SUFFIX)(ref)) {
-      return [[ref, labelAnswer(body, ref, question)]];
-    }
-    if (skipsChoice(body, token, hits)) {
-      return [];
-    }
-    return [[ref, choiceAnswer(body, ref, token)]];
+    return choiceAnswer(body, ref, token);
   };
 
 const answer: {
-  (token: string, hits: number): (body: Body) => unknown;
-  (body: Body, token: string, hits: number): unknown;
-} = Fn.dual(DATA_FIRST_ARITY_3, (body: Body, token: string, hits: number): unknown => {
-  const answers = Rec.fromEntries(
-    pipe(
-      Rec.toEntries(body.questions),
-      Arr.flatMap((entry) => answerOf(body, token, hits)(entry)),
-    ),
-  );
+  (token: string): (body: Body) => unknown;
+  (body: Body, token: string): unknown;
+} = Fn.dual(DATA_FIRST_ARITY, (body: Body, token: string): unknown => {
+  const answers = pipe(body.questions, Rec.map(answerOf(body, token)));
   let model = "mock-decider";
-  if (body.model === "jev-1.2") {
+  if (body.model === "jev-1.14.0") {
     model = "mock-second";
   }
   return {
@@ -324,11 +284,10 @@ const replyFor = (
   token: string,
   hits: number,
 ): Effect.Effect<HttpServerResponse.HttpServerResponse> => {
-  const refinement = isRefinement(body);
-  if (token === "slow" || (refinement && token === "refinement-slow")) {
+  if (token === "slow") {
     return Effect.never;
   }
-  if (token === "unauthorized" || (refinement && token === "refinement-fails")) {
+  if (token === "unauthorized") {
     return Effect.succeed(unauthorized);
   }
   if (token === "out-of-budget") {
@@ -342,7 +301,7 @@ const replyFor = (
       ),
     );
   }
-  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body, token, hits)));
+  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body, token)));
 };
 
 const countHit = (state: MockState, token: string): Effect.Effect<number> =>
@@ -706,7 +665,7 @@ const PARAGRAPH_SEPARATOR = String.fromCodePoint(PARAGRAPH_SEPARATOR_CODE);
 
 /** @hime5 oxlint-plugin-decision.test.locations.truncation */
 interface Truncation {
-  readonly ci: CiBehavior;
+  readonly ci: NonNullable<DecisionPluginSetup["ci"]>;
   readonly maxSnippetChars: number;
 }
 
@@ -726,10 +685,14 @@ const firstSnippet = loggedRequests.pipe(
 
 /** @hime5 oxlint-plugin-decision.test.locations.question-ids */
 const questionIds = loggedRequests.pipe(
-  Effect.map((requests) =>
-    Arr.head(requests).pipe(Option.map(({ body }) => Rec.keys(body.questions))),
-  ),
+  Effect.map(Arr.map(({ body }) => Rec.keys(body.questions))),
 );
+
+/** @hime5 oxlint-plugin-decision.test.locations.only-the-rule */
+const ONLY_THE_RULE: readonly (readonly string[])[] = [["s0"]];
+
+/** @hime5 oxlint-plugin-decision.test.locations.rule-then-line */
+const RULE_THEN_LINE: readonly (readonly string[])[] = [["s0"], ["s0_location"]];
 
 const spanAcross = (newline: string): MockTest<readonly OxlintDiagnostic[]> =>
   Effect.scoped(
@@ -741,7 +704,8 @@ const spanAcross = (newline: string): MockTest<readonly OxlintDiagnostic[]> =>
         Option.map(({ offset, length }) => ({ offset, length })),
       );
       deepStrictEqual(span, Option.some({ offset: byteOffset(text), length: LOG_CALL.length }));
-      strictEqual((yield* loggedRequests).length, ONE);
+      const ids = yield* questionIds;
+      deepStrictEqual(ids, RULE_THEN_LINE);
       const snippet = yield* firstSnippet;
       assertInclude(
         Option.getOrElse(snippet, () => ""),
@@ -769,7 +733,7 @@ const withoutLocation = Effect.scoped(
     const snippet = yield* firstSnippet;
     deepStrictEqual(snippet, Option.some(SOURCE));
     const ids = yield* questionIds;
-    deepStrictEqual(ids, Option.some(["s0"]));
+    deepStrictEqual(ids, ONLY_THE_RULE);
   }),
 );
 
@@ -800,7 +764,7 @@ const neverLocatesTruncated = ({ ci, maxSnippetChars }: Truncation): MockTest =>
       deepStrictEqual(diagnostics.length, ONE);
       deepStrictEqual(lineOf(diagnostics), Option.some(FIRST_LINE));
       const ids = yield* questionIds;
-      deepStrictEqual(ids, Option.some(["s0"]));
+      deepStrictEqual(ids, ONLY_THE_RULE);
     }),
   );
 
@@ -811,7 +775,8 @@ const cachesUncertain = (token: string): MockTest =>
       const first = yield* project.lint;
       deepStrictEqual(lineOf(first.diagnostics), Option.some(FIRST_LINE));
       deepStrictEqual((yield* project.lint).diagnostics, first.diagnostics);
-      strictEqual((yield* loggedRequests).length, ONE);
+      const ids = yield* questionIds;
+      deepStrictEqual(ids, RULE_THEN_LINE);
     }),
   );
 
@@ -822,7 +787,8 @@ const noViolation = Effect.scoped(
     const { run, diagnostics } = yield* project.lint;
     strictEqual(run.status, PASSED, `${run.stdout}${run.stderr}`);
     deepStrictEqual(diagnostics, []);
-    strictEqual((yield* loggedRequests).length, ONE);
+    const ids = yield* questionIds;
+    deepStrictEqual(ids, ONLY_THE_RULE);
   }),
 );
 
@@ -857,9 +823,5 @@ layer(nodeServices, { excludeTestServices: true })("locating a file rule's viola
     TIMEOUT,
   );
 
-  it.effect(
-    "does not let a confident location create a violation",
-    () => withMock(noViolation),
-    TIMEOUT,
-  );
+  it.effect("asks for no line when the rule is not broken", () => withMock(noViolation), TIMEOUT);
 });

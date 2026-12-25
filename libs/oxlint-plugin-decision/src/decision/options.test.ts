@@ -44,7 +44,8 @@ const DEFAULT_SNIPPET_CHARS = 4000;
 const DECISION_MODELS: readonly string[] = [
   "cloudflare/@cf/cloudflare/clef-flash",
   "typesafe/jev-latest",
-  "typesafe/jev-1.3",
+  "typesafe/jev-1.13.0",
+  "cloudflare/@cf/cloudflare/clef-2",
   "openrouter/typesafe/jev-1.16",
   "openrouter/~google/gemini-decision-latest",
   "openrouter/perplexity/pplx-decider-v1.3:free",
@@ -53,7 +54,9 @@ const DECISION_MODELS: readonly string[] = [
 /** @hime5 oxlint-plugin-decision.test.options.other-models */
 const OTHER_MODELS: readonly string[] = [
   "cloudflare/@cf/qwen/qwen3.8-27b",
+  "cloudflare/@cf/cloudflare/clef-3",
   "typesafe/gpt-4o",
+  "typesafe/jev-1.13",
   "openrouter/gpt-4o",
   "openrouter/",
   "openrouter//jev",
@@ -84,7 +87,7 @@ interface Plan {
 interface Expected {
   readonly timeoutMs: number;
   readonly maxSnippetChars: number;
-  readonly rules: readonly (readonly [id: string, models: readonly string[], answer: string])[];
+  readonly rules: readonly (readonly [id: string, models: readonly string[]])[];
 }
 
 /** @hime5 oxlint-plugin-decision.test.options.refused */
@@ -118,13 +121,12 @@ const viewOf = ({ timeoutMs, maxSnippetChars, rules }: ResolvedOptions): Expecte
   maxSnippetChars,
   rules: pipe(
     rules,
-    Arr.map(({ id, models, answer }) => [
+    Arr.map(({ id, models }) => [
       id,
       pipe(
         models,
         Arr.map((model) => model.id),
       ),
-      answer.kind,
     ]),
   ),
 });
@@ -186,7 +188,7 @@ oracleProperty<Plan, Expected | typeof REFUSED>({
   owns: ["src/decision/options.ts#resolveOptions"],
   law: {
     statement:
-      "An option comes from the settings, else from the code, else from the documented default. The model of a rule wins over the model of the plugin, every listed model is asked once in the listed order, and a rule that names no answer gets a yes or no answer. A plugin without rules, two rules with one id and a model that is not a decision model are refused.",
+      "An option comes from the settings, else from the code, else from the documented default. The model of a rule wins over the model of the plugin, and every listed model is asked once in the listed order. A plugin without rules, two rules with one id and a model that is not a decision model are refused.",
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "Up to three rules, up to three models in a list and the models listed in this file.",
   },
@@ -213,7 +215,7 @@ oracleProperty<Plan, Expected | typeof REFUSED>({
       maxSnippetChars: settings.maxSnippetChars ?? code.maxSnippetChars ?? DEFAULT_SNIPPET_CHARS,
       rules: pipe(
         rules,
-        Arr.map(({ id, model }) => [id, onceEach(model ?? shared), "boolean"] as const),
+        Arr.map(({ id, model }) => [id, onceEach(model ?? shared)] as const),
       ),
     };
   },

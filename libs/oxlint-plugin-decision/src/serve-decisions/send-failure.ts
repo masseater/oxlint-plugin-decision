@@ -29,7 +29,7 @@ const TOO_LONG_MARKS: readonly string[] = [
 ];
 
 /** @hime5 oxlint-plugin-decision.send-failure.kind */
-export type FailureKind = "network" | "transient" | "too-long" | "shut-out" | "final";
+export type FailureKind = "network" | "transient" | "too-long" | "shut-out" | "late" | "final";
 
 /**
  * @hime5 oxlint-plugin-decision.send-failure.send-failure
@@ -47,6 +47,9 @@ export const failedBecause = (reason: string): SendFailure => ({
   reason,
   retryAfterMs: Option.none(),
 });
+
+/** @internal */
+export const tooLate = (failure: SendFailure): SendFailure => ({ ...failure, kind: "late" });
 
 /** @internal */
 export const networkFailure = ({ message }: Readonly<{ message: string }>): SendFailure => ({

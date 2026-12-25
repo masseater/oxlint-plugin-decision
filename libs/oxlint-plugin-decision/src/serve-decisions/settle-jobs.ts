@@ -2,7 +2,15 @@ import { reasonOf } from "@r_masseater/quinvaro";
 import { Array as Arr, Cause, Effect, Option, Record as Rec, Result, pipe } from "effect";
 
 import { fits, nowMs } from "#/decision/index.ts";
-import type { Job, JobsMessage, KeyedAsk, Settled, Wire, WorkerReply } from "#/decision/index.ts";
+import type {
+  Job,
+  JobsMessage,
+  KeyedAsk,
+  NoAnswer,
+  Settled,
+  Wire,
+  WorkerReply,
+} from "#/decision/index.ts";
 import { answerOf, isRefusal } from "#/read-answer.ts";
 
 import { AnswerStore } from "./answer-store.ts";
@@ -38,11 +46,14 @@ type Settling = Effect.Effect<SettledByKey, never, Services>;
 /** @hime5 oxlint-plugin-decision.serve-decisions.settle-jobs.settle */
 type Settle = (asks: readonly KeyedAsk[]) => Settling;
 
-const failedAll = (asks: readonly KeyedAsk[], reason: string): SettledByKey =>
+const failedAll = (
+  asks: readonly KeyedAsk[],
+  { reason, late = false }: Pick<NoAnswer, "reason"> & Partial<Pick<NoAnswer, "late">>,
+): SettledByKey =>
   Rec.fromEntries(
     pipe(
       asks,
-      Arr.map(({ key }): readonly [string, Settled] => [key, { ok: false, reason }]),
+      Arr.map(({ key }): readonly [string, Settled] => [key, { ok: false, reason, late }]),
     ),
   );
 
@@ -63,12 +74,16 @@ const readOne =
   ([id, ask]: readonly [string, KeyedAsk]): readonly [string, Settled] => {
     const value = answers[id];
     if (isRefusal(value)) {
-      return [ask.key, { ok: false, reason: `${model} refused to answer` }];
+      return [ask.key, { ok: false, reason: `${model} refused to answer`, late: false }];
     }
     return answerOf(value).pipe(
       Option.filter((answer) => fits(ask, answer)),
       Option.match({
-        onNone: (): Settled => ({ ok: false, reason: `${model} gave no valid answer` }),
+        onNone: (): Settled => ({
+          ok: false,
+          reason: `${model} gave no valid answer`,
+          late: false,
+        }),
         onSome: (answer): Settled => ({ ok: true, answer, model, cached: false }),
       }),
       (settled) => [ask.key, settled],
@@ -114,7 +129,7 @@ const giveUp =
     return Effect.gen(function* giveBack() {
       const store = yield* AnswerStore;
       yield* store.save({ cwd, answers: {}, done: keysOf(asks) });
-      return failedAll(asks, reason);
+      return failedAll(asks, { reason, late: kind === "late" });
     });
   };
 
@@ -137,7 +152,7 @@ const lookAgain = (task: Task, asks: readonly KeyedAsk[], settle: Settle): Settl
     return Effect.succeed({});
   }
   if (remainingMs(task.deadline) === NO_TIME) {
-    return Effect.succeed(failedAll(asks, TIMED_OUT));
+    return Effect.succeed(failedAll(asks, { reason: TIMED_OUT, late: true }));
   }
   return Effect.andThen(Effect.sleep(LOOK_AGAIN_EVERY), settle(asks));
 };
@@ -158,13 +173,14 @@ type Limits = Pick<Task, "cwd" | "deadline" | "holdMs">;
 const broken =
   (asks: readonly KeyedAsk[]) =>
   (cause: Cause.Cause<never>): Settling =>
-    Effect.succeed(failedAll(asks, cause.pipe(Cause.squash, reasonOf)));
+    Effect.succeed(failedAll(asks, { reason: cause.pipe(Cause.squash, reasonOf) }));
 
 const settleJob =
   (transports: Readonly<Record<string, Transport>>, limits: Limits) =>
   ({ provider, endpoint, model, asks }: Job): Settling =>
     Option.match(Rec.get(transports, provider), {
-      onNone: () => Effect.succeed(failedAll(asks, `the worker knows no provider ${provider}`)),
+      onNone: () =>
+        Effect.succeed(failedAll(asks, { reason: `the worker knows no provider ${provider}` })),
       onSome: (transport) =>
         settleAll({ ...limits, transport, endpoint, model }, asks).pipe(
           Effect.catchCause(broken(asks)),

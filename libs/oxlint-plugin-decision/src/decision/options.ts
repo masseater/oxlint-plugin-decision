@@ -10,7 +10,6 @@ import {
   Function as Fn,
 } from "effect";
 
-import { BOOLEAN_ANSWER, decodeRuleAnswer } from "./answer.ts";
 import { DecisionModelSchema } from "./models.ts";
 import type { DecisionModel } from "./models.ts";
 import {
@@ -30,7 +29,6 @@ import type {
   ResolvedOptions,
   ResolvedLocation,
   ResolvedRule,
-  RuleAnswer,
   RuleLocation,
 } from "./types.ts";
 
@@ -110,7 +108,6 @@ const RuleSchema = Schema.Struct({
   location: Schema.optionalKey(LocationSchema),
   model: Schema.optionalKey(ModelSpecSchema),
   context: Schema.optionalKey(RuleContextSchema),
-  answer: Schema.optionalKey(Schema.Unknown),
 });
 
 /** @hime5 oxlint-plugin-decision.options.strict */
@@ -183,15 +180,6 @@ const duplicateIdOf = (rules: readonly DecisionRule[]): Option.Option<string> =>
     ([, same]) => same.length > ONE_RULE,
   ).pipe(Option.map(([id]) => id));
 
-const answerOf = (rule: DecisionRule): RuleAnswer => {
-  if (Predicate.isUndefined(rule.answer)) {
-    return BOOLEAN_ANSWER;
-  }
-  return Result.getOrThrowWith(decodeRuleAnswer(rule.answer), (issue) =>
-    optionsError(`rule "${rule.id}" has an invalid answer: ${issue}`),
-  );
-};
-
 export type Decode<Value> = (input: unknown) => Result.Result<Value, Schema.SchemaError>;
 
 export const checked: {
@@ -210,7 +198,6 @@ const checkRule = (rule: DecisionRule): DecisionRule => {
   if (Predicate.isNotUndefined(rule.location) && rule.target !== TargetSchema.enums.file) {
     throw optionsError("location is supported only for file rules");
   }
-  answerOf(rule);
   return rule;
 };
 
@@ -243,7 +230,6 @@ const resolveRule =
     ...rule,
     cutoff: cutoffOf(cutoffOffset),
     ...resolvedLocationOf(location),
-    answer: answerOf(rule),
     models: pipe(
       modelIdsOf(rule.model ?? fallback),
       Arr.map((id) => resolveModel(id, providers)),

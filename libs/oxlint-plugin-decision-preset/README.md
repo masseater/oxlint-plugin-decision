@@ -50,7 +50,7 @@ export default createDecisionPlugin({
 });
 ```
 
-The credentials and the models are the ones of the plugin; see its README.
+The credentials and the models are the ones of the plugin; see its README. When the `CI` environment variable is set, the rules ask no model and pass; add `settings: { "decision-preset": { ci: "fail" } }` to `oxlint.config.ts` to ask in CI too.
 
 ## Agent skills
 

@@ -11,7 +11,6 @@ import {
   Effect,
   FileSystem,
   Layer,
-  Number as Num,
   Option,
   Path,
   Record as Rec,
@@ -35,15 +34,10 @@ import {
   EXPLAIN_SETTINGS_CONFIG,
   EXPLAIN_TEXT_CONFIG,
   FAIL_SOURCE,
-  FINISHED_NOTE,
-  JUDGE_SCRIPT,
-  JUDGE_SCRIPT_DEFAULT_CI,
-  JUDGE_SCRIPT_VIOLATION_ONLY,
   NOT_ENABLED_CONFIG,
   PACKAGE_NAME,
   PASSED_ENV,
   PASS_SOURCE,
-  RULE_NOTE,
 } from "./skill-tasks.test.fixture.ts";
 
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.services */
@@ -77,22 +71,14 @@ type Check = readonly [passed: boolean, problem: string];
 
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.timeout */
 const TIMEOUT = 120_000;
-/** @hime5 oxlint-plugin-decision.test.skill-tasks.passed */
-const PASSED = 0;
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.failed */
 const FAILED = 1;
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.yes */
 const YES = 0.95;
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.no */
 const NO = 0.05;
-/** @hime5 oxlint-plugin-decision.test.skill-tasks.sure */
-const SURE = 0.99;
-/** @hime5 oxlint-plugin-decision.test.skill-tasks.first-line */
-const FIRST_LINE = 1;
-/** @hime5 oxlint-plugin-decision.test.skill-tasks.violation-markers */
-const VIOLATION_MARKERS: readonly string[] = ["user.email", "Done:"];
-/** @hime5 oxlint-plugin-decision.test.skill-tasks.unknown-choice */
-const UNKNOWN_CHOICE = "unknown";
+/** @hime5 oxlint-plugin-decision.test.skill-tasks.violation-marker */
+const VIOLATION_MARKER = "user.email";
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.rule-code */
 const RULE_CODE = "team(no-pii-in-logs)";
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.task-key */
@@ -104,7 +90,6 @@ const IN_CI: Env = { CI: "true" };
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
-  criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.body-schema */
@@ -115,57 +100,15 @@ const BodySchema = Schema.Struct({
 });
 
 type Body = typeof BodySchema.Type;
-type Question = typeof QuestionSchema.Type;
 
 class MockTypesafe extends Context.Service<MockTypesafe, { readonly baseURL: string }>()(
   "@r_masseater/oxlint-plugin-decision/skill-tasks.boundary.test/MockTypesafe",
 ) {}
 
-const violates = (text: string): boolean =>
-  pipe(
-    VIOLATION_MARKERS,
-    Arr.some((marker) => Str.includes(marker)(text)),
-  );
-
-const markedLine = (snippet: string): Option.Option<number> =>
-  pipe(
-    Str.split(snippet, "\n"),
-    Arr.findFirstIndex(violates),
-    Option.map((index) => index + FIRST_LINE),
-  );
-
-const holds = (key: string, line: number): boolean => {
-  const bounds = pipe(
-    Str.split(key, "-"),
-    Arr.map((bound) => Number(Str.slice(FIRST_LINE)(bound))),
-  );
-  return Num.between(line, {
-    minimum: Arr.headNonEmpty(bounds),
-    maximum: Arr.lastNonEmpty(bounds),
-  });
-};
-
-const choiceFor = (snippet: string, question: Question): unknown => {
-  const keys = Rec.keys(
-    Option.fromUndefinedOr(question.criteria).pipe(Option.getOrElse(() => ({}))),
-  );
-  const choice = markedLine(snippet).pipe(
-    Option.flatMap((line) => Arr.findFirst(keys, (key) => holds(key, line))),
-    Option.getOrElse(() => UNKNOWN_CHOICE),
-  );
-  return { type: "choice", choice, probabilities: { [choice]: SURE } };
-};
-
-const answerTo = (body: Body, ref: string, question: Question): unknown => {
-  const snippetRef = Arr.headNonEmpty(Str.split(ref, "_"));
-  const snippet = Option.getOrElse(Rec.get(body.state.snippets, snippetRef), () => "");
-  if (question.type === "choice") {
-    return choiceFor(snippet, question);
-  }
-  return {
-    type: "noul",
-    noul: Bool.match(violates(snippet), { onTrue: () => YES, onFalse: () => NO }),
-  };
+const answerTo = (body: Body, ref: string): unknown => {
+  const snippet = Option.getOrElse(Rec.get(body.state.snippets, ref), () => "");
+  const violates = Str.includes(VIOLATION_MARKER)(snippet);
+  return { type: "noul", noul: Bool.match(violates, { onTrue: () => YES, onFalse: () => NO }) };
 };
 
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.handler */
@@ -179,7 +122,7 @@ const handler: Effect.Effect<
   const body = yield* Schema.decodeUnknownEffect(BodySchema)(json);
   const answers = pipe(
     body.questions,
-    Rec.map((question, ref) => answerTo(body, ref, question)),
+    Rec.map((_question, ref) => answerTo(body, ref)),
   );
   return HttpServerResponse.jsonUnsafe({ model: "mock-decider", answers });
 });
@@ -329,7 +272,7 @@ const gradeWriteRules = (
 const ExplainedRecord = Schema.Struct({
   file: Schema.String,
   reported: Schema.Boolean,
-  verdict: Schema.Struct({ answer: Schema.String, probability: Schema.Finite }),
+  yes: Schema.Finite,
 });
 
 const decodeRecord = Schema.decodeUnknownOption(Schema.fromJsonString(ExplainedRecord));
@@ -353,34 +296,6 @@ const gradeExplain = (
       [run.status === FAILED, `the lint run exited ${String(run.status)}`],
       [explained("fail.js", true), "no JSON verdict for the reported match in fail.js"],
       [explained("pass.js", false), "no JSON verdict for an unreported match in pass.js"],
-    ]);
-  });
-
-const judge = (
-  script: string,
-  note: string,
-  env: Env,
-): Effect.Effect<Run, PlatformError, Services | Scope.Scope> =>
-  Effect.gen(function* run() {
-    const cwd = yield* writeProject({ "check-notes.mjs": script, "notes.md": note });
-    return yield* runIn(cwd, { bin: process.execPath, args: ["check-notes.mjs"], env });
-  });
-
-const gradeJudge = (
-  script: string,
-): Effect.Effect<readonly string[], TestError, MockTypesafe | Services | Scope.Scope> =>
-  Effect.gen(function* grade() {
-    const env = { ...(yield* keyEnv), ...IN_CI };
-    const finished = yield* judge(script, FINISHED_NOTE, env);
-    const rule = yield* judge(script, RULE_NOTE, env);
-    const keyless = yield* judge(script, RULE_NOTE, IN_CI);
-    return problemsOf([
-      [
-        finished.status === FAILED && Str.includes("notes.md:3:")(finished.stderr),
-        `the finished-work note gave ${String(finished.status)}: ${finished.stderr}`,
-      ],
-      [rule.status === PASSED, `the rule note gave ${String(rule.status)}: ${rule.stderr}`],
-      [keyless.status === FAILED, "a run without credentials passed"],
     ]);
   });
 
@@ -445,26 +360,3 @@ layer(nodeServices, { excludeTestServices: true })("skill task: tune-decision-ru
     TIMEOUT,
   );
 });
-
-layer(nodeServices, { excludeTestServices: true })(
-  "skill task: judge-text-with-decision-rules",
-  (it) => {
-    it.effect(
-      "the script reports the line and fails on unknown",
-      () => accepted(gradeJudge(JUDGE_SCRIPT)),
-      TIMEOUT,
-    );
-
-    it.effect(
-      "the grader rejects a script without ci",
-      () => rejected(gradeJudge(JUDGE_SCRIPT_DEFAULT_CI)),
-      TIMEOUT,
-    );
-
-    it.effect(
-      "the grader rejects a script that passes on unknown",
-      () => rejected(gradeJudge(JUDGE_SCRIPT_VIOLATION_ONLY)),
-      TIMEOUT,
-    );
-  },
-);

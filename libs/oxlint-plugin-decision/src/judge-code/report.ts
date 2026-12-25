@@ -1,15 +1,17 @@
 import type { Context, Location } from "@oxlint/plugins";
 import { Array as Arr, Option, Record as Rec, pipe, Function as Fn } from "effect";
 
-import { OUT_OF_BUDGET, failsInCi, isReported, warnOnce } from "#/decision/index.ts";
-import type { Match, ResolvedOptions, Verdict } from "#/decision/index.ts";
+import { OUT_OF_BUDGET, failsInCi, warnOnce } from "#/decision/index.ts";
+import type { Match, ResolvedOptions } from "#/decision/index.ts";
 import type { Asking } from "#/settle-asks/index.ts";
 
 import { explainerFor } from "./explain.ts";
 import type { Explainer } from "./explain.ts";
-import { judgeMatches, verdictIn } from "./judge-matches.ts";
-import type { Judged, ModelPass } from "./judge-matches.ts";
-import { locateMatch } from "./locate.ts";
+import { judgeMatches } from "./judge-matches.ts";
+import type { Judged, ModelPass, Violation } from "./judge-matches.ts";
+import { placesOf } from "./locate.ts";
+import type { Place, Places } from "./locate.ts";
+import { countUnjudged } from "./unjudged.ts";
 
 /** @hime5 oxlint-plugin-decision.report.data-first-arity */
 const DATA_FIRST_ARITY = 2;
@@ -48,67 +50,53 @@ export const failForUnanswered = ({ context, loc, reason, questions }: Unanswere
   globalThis.process.exitCode = FAILED;
 };
 
-/** @hime5 oxlint-plugin-decision.report.finding */
-interface Finding {
-  readonly judged: Judged;
-  readonly verdict: Verdict;
-  readonly served: string;
-  readonly loc: Location;
-}
+const isViolation = (judged: Judged): judged is Violation => judged.outcome.kind === "violated";
 
-const reportFinding = (run: FileRun, { judged, verdict, served, loc }: Finding): void => {
-  const { rule } = judged.match;
-  run.contextOf(judged.match).report({
+const reportViolation = (run: FileRun, { match, outcome }: Violation, loc: Location): void => {
+  const { rule } = match;
+  run.contextOf(match).report({
     loc,
     messageId: "yes",
     data: {
       id: rule.id,
-      model: `${judged.model.provider.name}/${served}`,
-      answer: verdict.answer,
-      score: verdict.probability.toFixed(DECIMALS),
+      model: outcome.served,
+      score: outcome.yes.toFixed(DECIMALS),
       cutoff: rule.cutoff.toFixed(DECIMALS),
       question: rule.message ?? rule.question,
     },
   });
 };
 
-const reportYes = (
-  run: FileRun,
-  explainer: Explainer,
-  found: Omit<Finding, "loc">,
-): readonly Failure[] => {
-  const { judged } = found;
-  const { loc, failure } = locateMatch(run.asking, judged);
-  explainer.outcome(judged, { loc, reported: true });
-  reportFinding(run, { ...found, loc });
-  return pipe(
-    Option.toArray(failure),
-    Arr.map((reason): Failure => ({ messageId: "unlocated", match: judged.match, reason })),
-  );
+const failureOf = (
+  { match, outcome }: Judged,
+  { failure }: Pick<Place, "failure">,
+): Option.Option<Failure> => {
+  if (outcome.kind === "unanswered") {
+    return Option.some({ messageId: "unanswered", match, reason: outcome.reason });
+  }
+  return failure.pipe(Option.map((reason) => ({ messageId: "unlocated", match, reason })));
 };
 
+/** @hime5 oxlint-plugin-decision.report.reporting */
+interface Reporting {
+  readonly run: FileRun;
+  readonly places: Places;
+  readonly explain: Explainer;
+}
+
 const reportJudged =
-  (run: FileRun, explainer: Explainer) =>
-  (judged: Judged): readonly Failure[] => {
-    const { match, verdict } = judged;
-    if (!verdict.settled.ok) {
-      const { reason } = verdict.settled;
-      explainer.failure(judged, reason);
-      return [{ messageId: "unanswered", match, reason }];
+  ({ run, places, explain }: Reporting) =>
+  (judged: Judged): Option.Option<Failure> => {
+    const place = Option.getOrElse(Option.fromUndefinedOr(places.get(judged)), (): Place => ({
+      loc: judged.match.loc,
+      asked: [],
+      failure: Option.none(),
+    }));
+    explain(judged, place);
+    if (isViolation(judged)) {
+      reportViolation(run, judged, place.loc);
     }
-    const found = pipe(
-      verdictIn(verdict),
-      Option.filter((one) => isReported(match.rule, one)),
-    );
-    if (Option.isNone(found)) {
-      explainer.outcome(judged, { loc: match.loc, reported: false });
-      return [];
-    }
-    return reportYes(run, explainer, {
-      judged,
-      verdict: found.value,
-      served: verdict.settled.model,
-    });
+    return failureOf(judged, place);
   };
 
 const failInCi = (
@@ -125,6 +113,13 @@ const failInCi = (
   context.report({ loc: match.loc, messageId, data: { id: match.rule.id, reason } });
 };
 
+const warnAbout = ({ filename }: FileRun, { messageId, reason }: Failure): void => {
+  warnOnce(reason, `${reason} (${filename})`);
+  if (messageId === "unanswered") {
+    countUnjudged(reason, filename);
+  }
+};
+
 const reportFailures = (run: FileRun, failures: readonly Failure[]): void => {
   const bySameReason = Arr.groupBy(failures, ({ messageId, reason }) => `${messageId} ${reason}`);
   for (const same of Rec.values(bySameReason)) {
@@ -132,7 +127,7 @@ const reportFailures = (run: FileRun, failures: readonly Failure[]): void => {
     if (failsInCi(run.options) && !OUT_OF_BUDGET.test(first.reason)) {
       failInCi(run, first, same);
     } else {
-      warnOnce(first.reason, `${first.reason} (${run.filename})`);
+      warnAbout(run, first);
     }
   }
 };
@@ -143,12 +138,13 @@ export const reportModels: {
 } = Fn.dual(DATA_FIRST_ARITY, (run: FileRun, passes: readonly ModelPass[]): void => {
   const started = performance.now();
   const judged = judgeMatches(run.asking, passes);
-  const explainer = explainerFor({
+  const places = placesOf(run.asking, pipe(judged, Arr.filter(isViolation)));
+  const explain = explainerFor({
     setting: run.options.explain,
     cwd: run.asking.cwd,
     filename: run.filename,
     durationMs: Math.round(performance.now() - started),
   });
-  const failures = pipe(judged, Arr.flatMap(reportJudged(run, explainer)));
+  const failures = pipe(judged, Arr.map(reportJudged({ run, places, explain })), Arr.getSomes);
   reportFailures(run, failures);
 });

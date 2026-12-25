@@ -6,9 +6,7 @@ import type {
   CiBehaviorSchema,
   EnclosingKindSchema,
   ExplainSettingSchema,
-  RuleAnswerSchema,
   RuleContextSchema,
-  SeveritySchema,
   TargetSchema,
 } from "./schema.ts";
 
@@ -52,10 +50,6 @@ export type EnclosingKind = typeof EnclosingKindSchema.Type;
 
 export type RuleContext = typeof RuleContextSchema.Type;
 
-export type Severity = typeof SeveritySchema.Type;
-
-export type RuleAnswer = typeof RuleAnswerSchema.Type;
-
 /** @hime5 oxlint-plugin-decision.types.decision-rule */
 export interface DecisionRule {
   readonly id: string;
@@ -68,7 +62,6 @@ export interface DecisionRule {
   readonly location?: RuleLocation;
   readonly model?: ModelSpec;
   readonly context?: RuleContext;
-  readonly answer?: RuleAnswer;
 }
 
 /** @hime5 oxlint-plugin-decision.types.decision-options */
@@ -100,7 +93,6 @@ export type Question = NoulQuestion | ChoiceQuestion;
 export interface AskedVerdict {
   readonly kind: "verdict";
   readonly question: string;
-  readonly answer: RuleAnswer;
 }
 
 /** @hime5 oxlint-plugin-decision.types.asked-line */
@@ -142,8 +134,15 @@ export interface Answered {
   readonly cached: boolean;
 }
 
+/** @hime5 oxlint-plugin-decision.types.no-answer */
+export interface NoAnswer {
+  readonly ok: false;
+  readonly reason: string;
+  readonly late: boolean;
+}
+
 /** @hime5 oxlint-plugin-decision.types.settled */
-export type Settled = Answered | { readonly ok: false; readonly reason: string };
+export type Settled = Answered | NoAnswer;
 
 /** @hime5 oxlint-plugin-decision.types.keyed-ask */
 export interface KeyedAsk extends Ask {
@@ -205,11 +204,10 @@ export interface ModelRef {
 }
 
 /** @hime5 oxlint-plugin-decision.types.resolved-rule */
-export interface ResolvedRule extends Omit<DecisionRule, "cutoffOffset" | "location" | "answer"> {
+export interface ResolvedRule extends Omit<DecisionRule, "cutoffOffset" | "location"> {
   readonly cutoff: number;
   readonly location?: ResolvedLocation;
   readonly models: readonly ModelRef[];
-  readonly answer: RuleAnswer;
 }
 
 /** @hime5 oxlint-plugin-decision.types.resolved-options */
@@ -223,7 +221,7 @@ export interface ResolvedOptions {
 
 /** @hime5 oxlint-plugin-decision.types.request-match */
 export interface RequestMatch {
-  readonly rule: Pick<ResolvedRule, "question" | "location" | "answer">;
+  readonly rule: Pick<ResolvedRule, "question" | "location">;
   readonly snippet: string;
   readonly truncated: boolean;
   readonly context?: string;
@@ -233,12 +231,6 @@ export interface RequestMatch {
 export interface Match extends RequestMatch {
   readonly rule: ResolvedRule;
   readonly loc: Location;
-}
-
-/** @hime5 oxlint-plugin-decision.types.verdict */
-export interface Verdict {
-  readonly answer: string;
-  readonly probability: number;
 }
 
 /** @hime5 oxlint-plugin-decision.types.line-range */

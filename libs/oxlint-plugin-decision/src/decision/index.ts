@@ -1,4 +1,3 @@
-export { BOOLEAN_ANSWER, isReported, verdictOf } from "./answer.ts";
 export { ALONE, fits, lineAsk, questionAt, truncateSnippet, verdictAsk } from "./asks.ts";
 export { OUT_OF_BUDGET } from "./budget.ts";
 export { contextOf, snippetTextOf } from "./context.ts";
@@ -14,10 +13,8 @@ export type { LocatedMatch } from "./location.ts";
 export { isSelected } from "./name.ts";
 export { REPORT_LOC, TARGET_NODE_TYPES } from "./nodes.ts";
 export {
-  LocationSchema,
   ModelSpecSchema,
   PREFIX,
-  PositiveInt,
   STRICT,
   checkRules,
   checked,
@@ -26,7 +23,6 @@ export {
   resolveModel,
   resolveOptions,
 } from "./options.ts";
-export { CiBehaviorSchema, CutoffOffset, cutoffOf, TargetSchema } from "./schema.ts";
 export {
   envOf,
   failsInCi,
@@ -45,7 +41,6 @@ export type {
   Answer,
   Ask,
   AstNode,
-  CiBehavior,
   DecisionOptions,
   DecisionPlugin,
   DecisionPluginSetup,
@@ -58,14 +53,12 @@ export type {
   LineRange,
   Match,
   ModelRef,
-  ResolvedLocation,
+  NoAnswer,
   ResolvedOptions,
   ResolvedRule,
-  RuleLocation,
   SelectedNode,
   Settled,
   Target,
-  Verdict,
   WorkerMessage,
   WorkerReply,
 } from "./types.ts";

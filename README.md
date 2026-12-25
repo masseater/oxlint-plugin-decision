@@ -37,7 +37,7 @@ export default defineConfig({
 });
 ```
 
-Running `oxlint` now sends each matching file or call to the model and reports the ones it flags. Answers are saved in the project, so the next run asks only about code that changed.
+Running `oxlint` now sends each matching file or call to the model and reports the ones it flags. Answers are saved in the project, so the next run asks only about code that changed. When the `CI` environment variable is set, no model is asked and every rule passes; add `settings: { "decision-preset": { ci: "fail" } }` to ask in CI too.
 
 ## Write your own rules
 
@@ -59,7 +59,7 @@ export default createDecisionPlugin({
 });
 ```
 
-Load that file with `jsPlugins: ["./decision-plugin.mjs"]` and turn the rule on as `"team/no-pii-in-logs": "error"`. Models other than Clef, rules that run only when an environment variable is set, and checking text outside Oxlint, such as Markdown, are covered in the README of `@r_masseater/oxlint-plugin-decision` on [npm](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision).
+Load that file with `jsPlugins: ["./decision-plugin.mjs"]` and turn the rule on as `"team/no-pii-in-logs": "error"`. Models other than Clef and rules that run only when an environment variable is set are covered in the README of `@r_masseater/oxlint-plugin-decision` on [npm](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision).
 
 The reports of the preset rules are written in Japanese; spread a rule and give it another `message` to change one.
 

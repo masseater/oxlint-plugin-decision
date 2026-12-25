@@ -19,7 +19,7 @@ const SERVED = "the worker knows no provider nowhere";
 const ASK: KeyedAsk = {
   key: "one",
   snippet: "ok();",
-  about: { kind: "verdict", question: "Is it bad?", answer: { kind: "boolean" } },
+  about: { kind: "verdict", question: "Is it bad?" },
 };
 
 /** @hime5 oxlint-plugin-decision.test.call-worker.uncloneable */
