@@ -118,7 +118,7 @@ type Body = typeof BodySchema.Type;
 type Question = typeof QuestionSchema.Type;
 
 class MockTypesafe extends Context.Service<MockTypesafe, { readonly baseURL: string }>()(
-  "@r_masseater/oxlint-plugin-decision/skill-tasks.test/MockTypesafe",
+  "@r_masseater/oxlint-plugin-decision/skill-tasks.boundary.test/MockTypesafe",
 ) {}
 
 const violates = (text: string): boolean =>

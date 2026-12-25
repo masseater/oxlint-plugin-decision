@@ -1,7 +1,7 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
@@ -13,6 +13,7 @@ import {
   Function as Fn,
   Layer,
   Option,
+  Order,
   Path,
   Predicate,
   Record as Rec,
@@ -31,7 +32,7 @@ import type { ChildProcessSpawner } from "effect/process";
 
 import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.test.answer.passed-env */
+/** @hime5 oxlint-plugin-decision.test.selection.passed-env */
 const PASSED_ENV: readonly string[] = [
   "PATH",
   "HOME",
@@ -45,77 +46,79 @@ const PASSED_ENV: readonly string[] = [
   "NODE_V8_COVERAGE",
 ];
 
-/** @hime5 oxlint-plugin-decision.test.answer.decision-plugins */
+/** @hime5 oxlint-plugin-decision.test.selection.decision-plugins */
 const DECISION_PLUGINS: readonly string[] = ["decision", "team"];
 
-/** @hime5 oxlint-plugin-decision.test.answer.env */
+/** @hime5 oxlint-plugin-decision.test.selection.env */
 type Env = Readonly<Record<string, string>>;
 
-/** @hime5 oxlint-plugin-decision.test.answer.oxlint-run */
+/** @hime5 oxlint-plugin-decision.test.selection.oxlint-run */
 interface OxlintRun {
   readonly status: number;
   readonly stdout: string;
   readonly stderr: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.answer.oxlint-call */
+/** @hime5 oxlint-plugin-decision.test.selection.oxlint-call */
 interface OxlintCall {
   readonly cwd: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.answer.services */
+/** @hime5 oxlint-plugin-decision.test.selection.services */
 type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 oxlint-plugin-decision.test.answer.test-error */
+/** @hime5 oxlint-plugin-decision.test.selection.test-error */
 type TestError =
   | PlatformError
   | Schema.SchemaError
   | Config.ConfigError
   | HttpServerError.ServeError;
 
-/** @hime5 oxlint-plugin-decision.test.answer.data-first-arity */
+/** @hime5 oxlint-plugin-decision.test.selection.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-/** @hime5 oxlint-plugin-decision.test.answer.data-first-arity-3 */
+/** @hime5 oxlint-plugin-decision.test.selection.data-first-arity-3 */
 const DATA_FIRST_ARITY_3 = 3;
-/** @hime5 oxlint-plugin-decision.test.answer.timeout */
+/** @hime5 oxlint-plugin-decision.test.selection.timeout */
 const TIMEOUT = 120_000;
-/** @hime5 oxlint-plugin-decision.test.answer.unauthorized-2 */
+/** @hime5 oxlint-plugin-decision.test.selection.passed */
+const PASSED = 0;
+/** @hime5 oxlint-plugin-decision.test.selection.unauthorized-2 */
 const UNAUTHORIZED = 401;
-/** @hime5 oxlint-plugin-decision.test.answer.too-many-requests */
+/** @hime5 oxlint-plugin-decision.test.selection.too-many-requests */
 const TOO_MANY_REQUESTS = 429;
-/** @hime5 oxlint-plugin-decision.test.answer.forbidden */
+/** @hime5 oxlint-plugin-decision.test.selection.forbidden */
 const FORBIDDEN = 403;
-/** @hime5 oxlint-plugin-decision.test.answer.pii-marker */
+/** @hime5 oxlint-plugin-decision.test.selection.pii-marker */
 const PII_MARKER = "user.email, user.phone";
-/** @hime5 oxlint-plugin-decision.test.answer.marker-by-question */
+/** @hime5 oxlint-plugin-decision.test.selection.marker-by-question */
 const MARKER_BY_QUESTION: Readonly<Record<string, string>> = {
   "personal data": PII_MARKER,
   "reading or fetching data": "loaded",
   "language model": String.raw`refunds.\n\n`,
 };
-/** @hime5 oxlint-plugin-decision.test.answer.yes */
+/** @hime5 oxlint-plugin-decision.test.selection.yes */
 const YES = 0.95;
-/** @hime5 oxlint-plugin-decision.test.answer.no */
+/** @hime5 oxlint-plugin-decision.test.selection.no */
 const NO = 0.05;
-/** @hime5 oxlint-plugin-decision.test.answer.sure */
+/** @hime5 oxlint-plugin-decision.test.selection.sure */
 const SURE = 0.99;
-/** @hime5 oxlint-plugin-decision.test.answer.no-hits */
+/** @hime5 oxlint-plugin-decision.test.selection.no-hits */
 const NO_HITS = 0;
-/** @hime5 oxlint-plugin-decision.test.answer.first-hit */
+/** @hime5 oxlint-plugin-decision.test.selection.first-hit */
 const FIRST_HIT = 1;
-/** @hime5 oxlint-plugin-decision.test.answer.unknown-choice */
+/** @hime5 oxlint-plugin-decision.test.selection.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
-/** @hime5 oxlint-plugin-decision.test.answer.function-key */
+/** @hime5 oxlint-plugin-decision.test.selection.function-key */
 const FUNCTION_KEY = "\u0000function";
-/** @hime5 oxlint-plugin-decision.test.answer.serialized-function */
+/** @hime5 oxlint-plugin-decision.test.selection.serialized-function */
 const SERIALIZED_FUNCTION = /\{"\\u0000function":(?<source>"(?:[^"\\]|\\.)*")\}/u;
-/** @hime5 oxlint-plugin-decision.test.answer.split-step */
+/** @hime5 oxlint-plugin-decision.test.selection.split-step */
 const SPLIT_STEP = 2;
-/** @hime5 oxlint-plugin-decision.test.answer.text-part */
+/** @hime5 oxlint-plugin-decision.test.selection.text-part */
 const TEXT_PART = 0;
-/** @hime5 oxlint-plugin-decision.test.answer.typesafe-default */
+/** @hime5 oxlint-plugin-decision.test.selection.typesafe-default */
 const TYPESAFE_DEFAULT = "typesafe/jev-latest";
 
 const callRule: DecisionRule = {
@@ -125,17 +128,17 @@ const callRule: DecisionRule = {
   cutoffOffset: -0.1,
 };
 
-/** @hime5 oxlint-plugin-decision.test.answer.question-schema */
+/** @hime5 oxlint-plugin-decision.test.selection.question-schema */
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
   criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
-/** @hime5 oxlint-plugin-decision.test.answer.text-record */
+/** @hime5 oxlint-plugin-decision.test.selection.text-record */
 const TextRecord = Schema.Record(Schema.String, Schema.String);
 
-/** @hime5 oxlint-plugin-decision.test.answer.body-schema */
+/** @hime5 oxlint-plugin-decision.test.selection.body-schema */
 const BodySchema = Schema.Struct({
   model: Schema.String,
   state: Schema.Struct({
@@ -148,25 +151,25 @@ const BodySchema = Schema.Struct({
 type Body = typeof BodySchema.Type;
 type Question = typeof QuestionSchema.Type;
 
-/** @hime5 oxlint-plugin-decision.test.answer.logged-request */
+/** @hime5 oxlint-plugin-decision.test.selection.logged-request */
 interface LoggedRequest {
   readonly authorization: string;
   readonly body: Body;
 }
 
-/** @hime5 oxlint-plugin-decision.test.answer.mock-state */
+/** @hime5 oxlint-plugin-decision.test.selection.mock-state */
 interface MockState {
   readonly log: Ref.Ref<readonly LoggedRequest[]>;
   readonly hits: Ref.Ref<Readonly<Record<string, number>>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.answer.mock-shape */
+/** @hime5 oxlint-plugin-decision.test.selection.mock-shape */
 interface MockShape extends MockState {
   readonly baseURL: string;
 }
 
 class MockTypesafe extends Context.Service<MockTypesafe, MockShape>()(
-  "@r_masseater/oxlint-plugin-decision/answer.test/MockTypesafe",
+  "@r_masseater/oxlint-plugin-decision/selection.boundary.test/MockTypesafe",
 ) {}
 
 const lookup = <Value>(
@@ -205,7 +208,7 @@ const answerOf =
     return [[ref, labelAnswer(body, ref, question)]];
   };
 
-const mockAnswer: {
+const answer: {
   (token: string, hits: number): (body: Body) => unknown;
   (body: Body, token: string, hits: number): unknown;
 } = Fn.dual(DATA_FIRST_ARITY_3, (body: Body, _token: string, _hits: number): unknown => {
@@ -226,13 +229,13 @@ const mockAnswer: {
   };
 });
 
-/** @hime5 oxlint-plugin-decision.test.answer.unauthorized */
+/** @hime5 oxlint-plugin-decision.test.selection.unauthorized */
 const unauthorized = HttpServerResponse.jsonUnsafe(
   { detail: { message: "bad key" } },
   { status: UNAUTHORIZED },
 );
 
-/** @hime5 oxlint-plugin-decision.test.answer.out-of-budget */
+/** @hime5 oxlint-plugin-decision.test.selection.out-of-budget */
 const outOfBudget = HttpServerResponse.jsonUnsafe(
   { detail: { message: "Workspace weekly budget of $5.00 exceeded." } },
   { status: FORBIDDEN },
@@ -260,7 +263,7 @@ const replyFor = (
       ),
     );
   }
-  return Effect.succeed(HttpServerResponse.jsonUnsafe(mockAnswer(body, token, hits)));
+  return Effect.succeed(HttpServerResponse.jsonUnsafe(answer(body, token, hits)));
 };
 
 const countHit = (state: MockState, token: string): Effect.Effect<number> =>
@@ -289,7 +292,7 @@ const handler = (
     return yield* Effect.flatMap(countHit(state, token), (hits) => replyFor(body, token, hits));
   });
 
-/** @hime5 oxlint-plugin-decision.test.answer.mock-live */
+/** @hime5 oxlint-plugin-decision.test.selection.mock-live */
 const MockLive = Layer.effect(
   MockTypesafe,
   Effect.gen(function* make() {
@@ -300,7 +303,7 @@ const MockLive = Layer.effect(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.answer.routes */
+/** @hime5 oxlint-plugin-decision.test.selection.routes */
 const routes = Layer.unwrap(
   Effect.gen(function* serve() {
     const state = yield* MockTypesafe;
@@ -311,7 +314,7 @@ const routes = Layer.unwrap(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.answer.mock-typesafe-layer */
+/** @hime5 oxlint-plugin-decision.test.selection.mock-typesafe-layer */
 const MockTypesafeLayer = routes.pipe(Layer.provideMerge(MockLive), Layer.provideMerge(layerTest));
 
 const loggedRequests: Effect.Effect<readonly LoggedRequest[], never, MockTypesafe> = Effect.gen(
@@ -327,7 +330,7 @@ const inPackage = (...segments: readonly string[]): Effect.Effect<string, never,
     return path.join(import.meta.dirname, "..", ...segments);
   });
 
-/** @hime5 oxlint-plugin-decision.test.answer.plugin-path */
+/** @hime5 oxlint-plugin-decision.test.selection.plugin-path */
 const pluginPath = inPackage("dist", "index.mjs");
 
 const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
@@ -473,7 +476,7 @@ const decisionLines = (run: OxlintRun): readonly string[] =>
     ),
   );
 
-/** @hime5 oxlint-plugin-decision.test.answer.project-run */
+/** @hime5 oxlint-plugin-decision.test.selection.project-run */
 interface ProjectRun {
   readonly files: Env;
   readonly options: DecisionPluginSetup;
@@ -510,85 +513,187 @@ const withMock = <Value>(
     Effect.scoped,
   );
 
-/** @hime5 oxlint-plugin-decision.test.answer.source */
-const SOURCE = "ok();\nconsole.log(user.email, user.phone);\n";
+const outputOf = (run: OxlintRun): string => `${run.stdout}${run.stderr}`;
 
-const answered = (
-  answer: NonNullable<DecisionRule["answer"]>,
-  expected: readonly string[],
-): Effect.Effect<void, TestError, Services | MockTypesafe> =>
-  Effect.gen(function* test() {
-    const env = yield* mockEnv("test-key");
-    const run = yield* lintProject({
-      files: { "log.js": SOURCE },
-      options: { rules: [{ ...callRule, answer }] },
-      env,
-    });
-    deepStrictEqual(decisionLines(run), expected);
-  });
+/** @hime5 oxlint-plugin-decision.test.selection.string-select */
+const STRING_SELECT: object = { select: "console" };
 
-/** @hime5 oxlint-plugin-decision.test.answer.classify */
-const classify = answered(
-  {
-    kind: "classify",
-    labels: { safe: "Logs nothing personal", leaks: "Logs personal data" },
-    report: ["leaks"],
-  },
+/** @hime5 oxlint-plugin-decision.test.selection.function-rule */
+const functionRule: DecisionRule = {
+  id: "any-function",
+  target: "function",
+  question: "Does this function log personal data?",
+  cutoffOffset: -0.1,
+};
+
+/** @hime5 oxlint-plugin-decision.test.selection.named-source */
+const NAMED = pipe(
   [
-    "log.js:2:1: [any-call] typesafe/mock-decider answered leaks (0.99 >= 0.80): Does this call write personal data to a log? [Error/decision(any-call)]",
+    "function computeTotal() { return 1; }",
+    "const computeTax = () => 2;",
+    "const handlers = { computeFee() { return 3; } };",
+    "class Cart { computeSum() { return 4; } }",
+    "function save() { return 5; }",
+    "[1].map(() => 6);",
+    "",
   ],
+  Arr.join("\n"),
 );
 
-/** @hime5 oxlint-plugin-decision.test.answer.severity */
-const severity = answered({ kind: "severity" }, [
-  "log.js:2:1: [any-call] typesafe/mock-decider answered error (0.99 >= 0.80): Does this call write personal data to a log? [Error/decision(any-call)]",
-]);
+/** @hime5 oxlint-plugin-decision.test.selection.commented-source */
+const COMMENTED = pipe(
+  [
+    "/** Logs the user. */",
+    "export function first() { console.log(user.email, user.phone); }",
+    "",
+    "function second() { return 2; }",
+    "// Adds one.",
+    "// Always.",
+    "const third = (x) => x + 1;",
+    "",
+  ],
+  Arr.join("\n"),
+);
 
-/** @hime5 oxlint-plugin-decision.test.answer.severity-above-error */
-const severityAboveError = answered({ kind: "severity", minimum: "error" }, [
-  "log.js:2:1: [any-call] typesafe/mock-decider answered error (0.99 >= 0.80): Does this call write personal data to a log? [Error/decision(any-call)]",
-]);
+/** @hime5 oxlint-plugin-decision.test.selection.sent-snippets */
+const sentSnippets = loggedRequests.pipe(
+  Effect.map((requests) =>
+    pipe(
+      requests,
+      Arr.flatMap(({ body }) => Rec.values(body.state.snippets)),
+      (sorted) => Arr.sort(sorted, Order.String),
+    ),
+  ),
+);
 
-/** @hime5 oxlint-plugin-decision.test.answer.asks-choice */
-const asksChoice = Effect.gen(function* test() {
-  yield* severity;
-  const requests = yield* loggedRequests;
-  const question = Arr.head(requests).pipe(
-    Option.flatMap(({ body }) => Option.fromUndefinedOr(body.questions["s0"])),
-    Option.map(({ type, criteria }) => ({ type, criteria })),
-  );
+/** @hime5 oxlint-plugin-decision.test.selection.by-name */
+const byName = Effect.gen(function* test() {
+  const env = yield* mockEnv("test-key");
+  const run = yield* lintProject({
+    files: { "names.js": NAMED },
+    options: {
+      rules: [
+        {
+          ...functionRule,
+          select: (_node, { name = "" }): boolean => /\bcompute/u.test(name),
+        },
+      ],
+    },
+    env,
+  });
+  strictEqual(run.status, PASSED, outputOf(run));
+  const snippets = yield* sentSnippets;
+  deepStrictEqual(snippets, [
+    "computeFee() { return 3; }",
+    "computeSum() { return 4; }",
+    "computeTax = () => 2",
+    "function computeTotal() { return 1; }",
+  ]);
+});
+
+/** @hime5 oxlint-plugin-decision.test.selection.by-callee */
+const byCallee = Effect.gen(function* test() {
+  const env = yield* mockEnv("test-key");
+  yield* lintProject({
+    files: { "calls.js": "console.log(user.email, user.phone);\nlogger.log(1);\nrun();\n" },
+    options: {
+      rules: [
+        {
+          ...callRule,
+          select: (node): boolean =>
+            node.type === "CallExpression" &&
+            node.callee.type === "MemberExpression" &&
+            node.callee.object.type === "Identifier" &&
+            node.callee.object.name === "console",
+        },
+      ],
+    },
+    env,
+  });
+  const snippets = yield* sentSnippets;
+  deepStrictEqual(snippets, ["console.log(user.email, user.phone)"]);
+});
+
+/** @hime5 oxlint-plugin-decision.test.selection.by-element */
+const byElement = Effect.gen(function* test() {
+  const env = yield* mockEnv("test-key");
+  yield* lintProject({
+    files: { "view.jsx": "const a = <Button>Hi</Button>;\nconst b = <div>Hi</div>;\n" },
+    options: {
+      rules: [
+        {
+          ...callRule,
+          target: "jsx",
+          select: (_node, { name = "" }): boolean => /[A-Z]/u.test(name),
+        },
+      ],
+    },
+    env,
+  });
+  const snippets = yield* sentSnippets;
+  deepStrictEqual(snippets, ["<Button>Hi</Button>"]);
+});
+
+/** @hime5 oxlint-plugin-decision.test.selection.with-comment */
+const withComment = Effect.gen(function* test() {
+  const env = yield* mockEnv("test-key");
+  const run = yield* lintProject({
+    files: { "commented.js": COMMENTED },
+    options: {
+      rules: [{ ...functionRule, context: { scope: "comment" }, message: "Short message." }],
+    },
+    env,
+  });
+  const snippets = yield* sentSnippets;
+  deepStrictEqual(snippets, [
+    "/** Logs the user. */\nexport function first() { console.log(user.email, user.phone); }",
+    "// Adds one.\n// Always.\nconst third = (x) => x + 1",
+  ]);
   deepStrictEqual(
-    question,
-    Option.some({
-      type: "choice",
-      criteria: {
-        none: "No problem",
-        info: "Worth noting, but not a problem",
-        warn: "Likely a problem",
-        error: "Clearly a problem",
-      },
-    }),
+    pipe(
+      decisionLines(run),
+      Arr.map((line) => Str.replace(/^.*\): /u, "")(line)),
+    ),
+    ["Short message. [Error/decision(any-function)]"],
   );
 });
 
-layer(nodeServices, { excludeTestServices: true })("answer kinds", (it) => {
+/** @hime5 oxlint-plugin-decision.test.selection.refuses-non-function */
+const refusesNonFunction = Effect.gen(function* test() {
+  const run = yield* lintProject({
+    files: { "pass.js": "ok();\n" },
+    options: { rules: [{ ...callRule, ...STRING_SELECT }] },
+    env: {},
+    format: "default",
+  });
+  strictEqual(run.status === PASSED, false);
+  assertInclude(outputOf(run), "select");
+});
+
+layer(nodeServices, { excludeTestServices: true })("choosing what to ask about", (it) => {
   it.effect(
-    "reports a classify rule only for the labels it lists",
-    () => withMock(classify),
+    "asks only about functions the selector picks by name",
+    () => withMock(byName),
     TIMEOUT,
   );
 
   it.effect(
-    "reports a severity rule at or above warn by default",
-    () => withMock(severity),
+    "asks only about calls the selector picks from the AST",
+    () => withMock(byCallee),
     TIMEOUT,
   );
-
-  it.effect("honours a severity rule's minimum", () => withMock(severityAboveError), TIMEOUT);
 
   it.effect(
-    "asks a severity rule as a choice between the four levels",
-    () => withMock(asksChoice),
+    "asks only about elements the selector picks by tag",
+    () => withMock(byElement),
     TIMEOUT,
   );
+
+  it.effect(
+    "sends the comment above a match and skips matches without one",
+    () => withMock(withComment),
+    TIMEOUT,
+  );
+
+  it.effect("refuses a select that is not a function", () => refusesNonFunction, TIMEOUT);
 });

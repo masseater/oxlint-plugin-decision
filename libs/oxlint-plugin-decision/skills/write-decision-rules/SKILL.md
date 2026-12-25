@@ -200,7 +200,7 @@ Under `CI` this asks nothing and passes every file. Set `ci: "fail"` in the plug
 
 ### HIGH: The rule is defined but not turned on
 
-A rule listed in `rules` of the plugin but missing from `rules` of `oxlint.config.ts` sends no request and reports nothing. Add `"<plugin name>/<rule id>": "error"` for every rule ([config.test.ts](../../src/config.test.ts)).
+A rule listed in `rules` of the plugin but missing from `rules` of `oxlint.config.ts` sends no request and reports nothing. Add `"<plugin name>/<rule id>": "error"` for every rule ([config.boundary.test.ts](../../src/config.boundary.test.ts)).
 
 ### HIGH: The question asks whether the code is fine
 

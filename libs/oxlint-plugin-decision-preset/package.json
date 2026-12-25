@@ -45,12 +45,15 @@
     "provenance": true
   },
   "devDependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@r_masseater/oxlint-plugin-decision": "workspace:*",
+    "@r_masseater/quinvaro": "catalog:",
     "@types/node": "catalog:",
     "effect": "catalog:stack",
+    "oxlint": "catalog:",
     "publint": "catalog:",
     "vite-plus": "catalog:stack"
   },

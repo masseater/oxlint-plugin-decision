@@ -1,107 +1,232 @@
-import { layer as nodeServices } from "@effect/platform-node/NodeServices";
-import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
+import { differs, oracleProperty, pass } from "@tanstack/oracles";
+import type { Observation } from "@tanstack/oracles";
+import { Array as Arr, Option, Predicate, Record as Rec, String as Str, pipe } from "effect";
+import { array, boolean, record, string } from "fast-check";
 
-import type { DecisionRequest, Question } from "./types.ts";
+import type { DecisionRequest, DecisionResponse, Question } from "./types.ts";
 import { fileRequestsFor, mergeResponses, snippetRequestsFor } from "./wire.ts";
+import type { WireRequest } from "./wire.ts";
 
-/** @hime5 oxlint-plugin-decision.test.wire.timeout */
-const TIMEOUT = 120_000;
+/** @hime5 oxlint-plugin-decision.test.wire.runs */
+const RUNS = 200;
+
+/** @hime5 oxlint-plugin-decision.test.wire.one */
+const ONE = 1;
+
+/** @hime5 oxlint-plugin-decision.test.wire.fixed-seeds */
+const FIXED_SEEDS: readonly number[] = [ONE];
 
 /** @hime5 oxlint-plugin-decision.test.wire.model */
-const MODEL = "@cf/cloudflare/clef-flash";
+const MODEL = "jev-latest";
 
 /** @hime5 oxlint-plugin-decision.test.wire.max-questions */
 const MAX_QUESTIONS = 64;
 
-/** @hime5 oxlint-plugin-decision.test.wire.over-limit */
-const OVER_LIMIT = 65;
+/** @hime5 oxlint-plugin-decision.test.wire.most-snippets */
+const MOST_SNIPPETS = 80;
 
 /** @hime5 oxlint-plugin-decision.test.wire.yes-probability */
 const YES = 0.9;
 
-/** @hime5 oxlint-plugin-decision.test.wire.first-ref */
-const FIRST = 1;
+/** @hime5 oxlint-plugin-decision.test.wire.location-suffix */
+const LOCATION_SUFFIX = "_location";
 
-/** @hime5 oxlint-plugin-decision.test.wire.rest */
-const REST = 1;
+/** @hime5 oxlint-plugin-decision.test.wire.sent-snippet */
+interface SentSnippet {
+  readonly text: string;
+  readonly around?: string;
+  readonly located: boolean;
+}
 
-const noul = (instructions: string): Question => ({ type: "noul", instructions });
+/** @hime5 oxlint-plugin-decision.test.wire.plan */
+interface Plan {
+  readonly snippets: readonly SentSnippet[];
+  readonly perSnippet: boolean;
+}
 
-const refsUpTo = (count: number): readonly string[] =>
-  pipe(
-    Arr.range(FIRST, count),
-    Arr.map((index) => `s${String(index)}`),
+/** @hime5 oxlint-plugin-decision.test.wire.expected */
+interface Expected {
+  readonly asked: readonly (readonly [string, string, string | undefined])[];
+  readonly carried: readonly (readonly string[])[];
+  readonly requests: number;
+}
+
+const refAt = (index: number): string => `s${String(index)}`;
+
+const refOf = (id: string): string => Str.replace(LOCATION_SUFFIX, "")(id);
+
+const idsAt = ({ located }: SentSnippet, index: number): readonly string[] => {
+  if (located) {
+    return [refAt(index), `${refAt(index)}${LOCATION_SUFFIX}`];
+  }
+  return [refAt(index)];
+};
+
+const questionOf = (id: string): Question => ({ type: "noul", instructions: `Is ${id} risky?` });
+
+const contextsOf = (snippets: readonly SentSnippet[]): Readonly<Record<string, string>> =>
+  Rec.fromEntries(
+    pipe(
+      snippets,
+      Arr.flatMap(({ around }, index) => {
+        if (Predicate.isUndefined(around)) {
+          return [];
+        }
+        return [[refAt(index), around] as const];
+      }),
+    ),
   );
 
-const manySnippets = (count: number): DecisionRequest => ({
+const requestOf = (snippets: readonly SentSnippet[]): DecisionRequest => ({
   model: MODEL,
   state: {
     snippets: Rec.fromEntries(
       pipe(
-        refsUpTo(count),
-        Arr.map((ref) => [ref, "f()"]),
+        snippets,
+        Arr.map(({ text }, index) => [refAt(index), text]),
       ),
     ),
+    contexts: contextsOf(snippets),
   },
   questions: Rec.fromEntries(
     pipe(
-      refsUpTo(count),
-      Arr.map((ref) => [ref, noul("Is f risky?")]),
+      snippets,
+      Arr.flatMap(idsAt),
+      Arr.map((id) => [id, questionOf(id)]),
     ),
   ),
 });
 
-/** @hime5 oxlint-plugin-decision.test.wire.two-snippets */
-const twoSnippets: DecisionRequest = {
-  model: MODEL,
-  state: { snippets: { s0: "f()", s1: "g()" }, contexts: { s0: "file a", s1: "file b" } },
-  questions: { s0: noul("Is f risky?"), s1: noul("Is g risky?") },
+const askedIn = ({
+  state: { snippets, contexts = {} },
+  questions,
+}: WireRequest): readonly (readonly [string, string | undefined, string | undefined])[] =>
+  pipe(
+    Rec.keys(questions),
+    Arr.map((id) => [id, snippets[refOf(id)], contexts[refOf(id)]] as const),
+  );
+
+const carriedIn = (
+  { perSnippet }: Plan,
+  wires: readonly WireRequest[],
+): readonly (readonly string[])[] => {
+  if (!perSnippet) {
+    return [];
+  }
+  return pipe(
+    wires,
+    Arr.map(({ state: { snippets, contexts = {} } }) => [
+      ...Rec.keys(snippets),
+      ...Rec.keys(contexts),
+    ]),
+  );
 };
 
-/** @hime5 oxlint-plugin-decision.test.wire.splits-by-snippet */
-const splitsBySnippet = Effect.sync(() => {
-  deepStrictEqual(snippetRequestsFor(twoSnippets), [
-    {
-      model: MODEL,
-      state: { snippets: { s0: "f()" }, contexts: { s0: "file a" } },
-      questions: { s0: noul("Is f risky?") },
-    },
-    {
-      model: MODEL,
-      state: { snippets: { s1: "g()" }, contexts: { s1: "file b" } },
-      questions: { s1: noul("Is g risky?") },
-    },
-  ]);
+const wiresOf = ({ snippets, perSnippet }: Plan): Arr.NonEmptyReadonlyArray<WireRequest> => {
+  if (perSnippet) {
+    return snippetRequestsFor(requestOf(snippets));
+  }
+  return fileRequestsFor(requestOf(snippets));
+};
+
+const answersTo = ({ questions }: WireRequest): DecisionResponse => ({
+  model: MODEL,
+  answers: pipe(
+    questions,
+    Rec.map(() => ({ type: "noul", noul: YES }) as const),
+  ),
 });
 
-/** @hime5 oxlint-plugin-decision.test.wire.chunks-large-requests */
-const chunksLargeRequests = Effect.sync(() => {
-  const wires = fileRequestsFor(manySnippets(OVER_LIMIT));
-  const sizes = pipe(
-    wires,
-    Arr.map(({ questions }) => Rec.size(questions)),
+const requestsFor = ({ snippets, perSnippet }: Plan, questions: number): number => {
+  if (perSnippet) {
+    return Math.max(ONE, snippets.length);
+  }
+  return Math.max(ONE, Math.ceil(questions / MAX_QUESTIONS));
+};
+
+const contextRefOf = ({ around }: SentSnippet, ref: string): readonly string[] => {
+  if (Predicate.isUndefined(around)) {
+    return [];
+  }
+  return [ref];
+};
+
+const carriedBy = ({ snippets, perSnippet }: Plan): readonly (readonly string[])[] => {
+  if (!perSnippet) {
+    return [];
+  }
+  return Arr.match(snippets, {
+    onEmpty: () => [[]],
+    onNonEmpty: Arr.map((snippet, index) => [refAt(index), ...contextRefOf(snippet, refAt(index))]),
+  });
+};
+
+const valueAt = (observations: readonly Observation[], checkpoint: string): unknown =>
+  pipe(
+    observations,
+    Arr.findFirst((observation) => observation.checkpoint === checkpoint),
+    Option.map(({ value }) => value),
+    Option.getOrUndefined,
   );
-  deepStrictEqual(sizes, [MAX_QUESTIONS, REST]);
-});
 
-/** @hime5 oxlint-plugin-decision.test.wire.yes-answer */
-const yes = { type: "noul", noul: YES } as const;
+/** @hime5 oxlint-plugin-decision.test.wire.snippet-arbitrary */
+const snippetArbitrary = record(
+  { text: string(), around: string(), located: boolean() },
+  { requiredKeys: ["text", "located"] },
+);
 
-/** @hime5 oxlint-plugin-decision.test.wire.merges-answers */
-const mergesAnswers = Effect.sync(() => {
-  const merged = mergeResponses([
-    { model: MODEL, answers: { s0: yes } },
-    { model: MODEL, answers: { s1: yes } },
-  ]);
-  deepStrictEqual(merged, { model: MODEL, answers: { s0: yes, s1: yes } });
-});
-
-layer(nodeServices, { excludeTestServices: true })("wire requests", (it) => {
-  it.effect("sends one request per snippet", () => splitsBySnippet, TIMEOUT);
-
-  it.effect("splits a file with more than 64 questions", () => chunksLargeRequests, TIMEOUT);
-
-  it.effect("merges the answers of every request", () => mergesAnswers, TIMEOUT);
+oracleProperty<Plan, Expected>({
+  id: "oxlint-plugin-decision.wire.requests",
+  owns: [
+    "src/decision/wire.ts#snippetRequestsFor",
+    "src/decision/wire.ts#fileRequestsFor",
+    "src/decision/wire.ts#mergeResponses",
+  ],
+  law: {
+    statement:
+      "Every question of a file is sent once and in its order, next to the snippet and the context it asks about. A request for one snippet holds the questions of that snippet and carries no other snippet or context, a request for a file holds at most 64 questions, and no request is sent that these limits do not need. The merged answers hold the answer to every question.",
+    authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
+    limits: "Up to eighty snippets with one or two questions each.",
+  },
+  histories: {
+    arbitrary: record({
+      snippets: array(snippetArbitrary, { maxLength: MOST_SNIPPETS, size: "max" }),
+      perSnippet: boolean(),
+    }),
+    runs: RUNS,
+    fixedSeeds: FIXED_SEEDS,
+  },
+  model: (plan) => {
+    const asked = pipe(
+      plan.snippets,
+      Arr.flatMap((snippet, index) =>
+        pipe(
+          idsAt(snippet, index),
+          Arr.map((id) => [id, snippet.text, snippet.around] as const),
+        ),
+      ),
+    );
+    return { asked, carried: carriedBy(plan), requests: requestsFor(plan, asked.length) };
+  },
+  driver: (plan, observe) => {
+    const wires = wiresOf(plan);
+    observe("asked", pipe(wires, Arr.flatMap(askedIn)));
+    observe("requests", wires.length);
+    observe("carried", carriedIn(plan, wires));
+    const merged = pipe(wires, Arr.map(answersTo), mergeResponses);
+    observe("answered", Rec.keys(merged.answers));
+  },
+  check: (_plan, observations, { asked, carried, requests }) => {
+    const ids = pipe(
+      asked,
+      Arr.map(([id]) => id),
+    );
+    return (
+      differs("asked", "every question once", valueAt(observations, "asked"), asked) ??
+      differs("requests", "no needless request", valueAt(observations, "requests"), requests) ??
+      differs("carried", "only its own snippet", valueAt(observations, "carried"), carried) ??
+      differs("answered", "every answer", valueAt(observations, "answered"), ids) ??
+      pass
+    );
+  },
 });

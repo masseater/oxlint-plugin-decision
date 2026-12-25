@@ -8,4 +8,4 @@ The task is done when `oxlint -c oxlint.config.ts fail.js pass.js`, run with `CI
 
 ## Check
 
-The check is the `write-decision-rules` cases of [skill-tasks.test.ts](../../../src/skill-tasks.test.ts), with the fixtures in [skill-tasks.test.fixture.ts](../../../src/skill-tasks.test.fixture.ts). It runs Oxlint against a mock System One server and rejects the plugin left on the default `ci` and the rule left out of `oxlint.config.ts`.
+The check is the `write-decision-rules` cases of [skill-tasks.boundary.test.ts](../../../src/skill-tasks.boundary.test.ts), with the fixtures in [skill-tasks.test.fixture.ts](../../../src/skill-tasks.test.fixture.ts). It runs Oxlint against a mock System One server and rejects the plugin left on the default `ci` and the rule left out of `oxlint.config.ts`.

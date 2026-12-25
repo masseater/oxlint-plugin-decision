@@ -13,6 +13,7 @@ import {
   Function as Fn,
   Layer,
   Option,
+  Order,
   Path,
   Predicate,
   Record as Rec,
@@ -31,7 +32,7 @@ import type { ChildProcessSpawner } from "effect/process";
 
 import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.test.failure.passed-env */
+/** @hime5 oxlint-plugin-decision.test.rule-options.passed-env */
 const PASSED_ENV: readonly string[] = [
   "PATH",
   "HOME",
@@ -45,81 +46,79 @@ const PASSED_ENV: readonly string[] = [
   "NODE_V8_COVERAGE",
 ];
 
-/** @hime5 oxlint-plugin-decision.test.failure.decision-plugins */
+/** @hime5 oxlint-plugin-decision.test.rule-options.decision-plugins */
 const DECISION_PLUGINS: readonly string[] = ["decision", "team"];
 
-/** @hime5 oxlint-plugin-decision.test.failure.env */
+/** @hime5 oxlint-plugin-decision.test.rule-options.env */
 type Env = Readonly<Record<string, string>>;
 
-/** @hime5 oxlint-plugin-decision.test.failure.oxlint-run */
+/** @hime5 oxlint-plugin-decision.test.rule-options.oxlint-run */
 interface OxlintRun {
   readonly status: number;
   readonly stdout: string;
   readonly stderr: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.failure.oxlint-call */
+/** @hime5 oxlint-plugin-decision.test.rule-options.oxlint-call */
 interface OxlintCall {
   readonly cwd: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.failure.services */
+/** @hime5 oxlint-plugin-decision.test.rule-options.services */
 type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 oxlint-plugin-decision.test.failure.test-error */
+/** @hime5 oxlint-plugin-decision.test.rule-options.test-error */
 type TestError =
   | PlatformError
   | Schema.SchemaError
   | Config.ConfigError
   | HttpServerError.ServeError;
 
-/** @hime5 oxlint-plugin-decision.test.failure.data-first-arity */
+/** @hime5 oxlint-plugin-decision.test.rule-options.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-/** @hime5 oxlint-plugin-decision.test.failure.data-first-arity-3 */
+/** @hime5 oxlint-plugin-decision.test.rule-options.data-first-arity-3 */
 const DATA_FIRST_ARITY_3 = 3;
-/** @hime5 oxlint-plugin-decision.test.failure.timeout */
+/** @hime5 oxlint-plugin-decision.test.rule-options.timeout */
 const TIMEOUT = 120_000;
-/** @hime5 oxlint-plugin-decision.test.failure.passed */
+/** @hime5 oxlint-plugin-decision.test.rule-options.passed */
 const PASSED = 0;
-/** @hime5 oxlint-plugin-decision.test.failure.failed */
-const FAILED = 1;
-/** @hime5 oxlint-plugin-decision.test.failure.unauthorized-2 */
+/** @hime5 oxlint-plugin-decision.test.rule-options.unauthorized-2 */
 const UNAUTHORIZED = 401;
-/** @hime5 oxlint-plugin-decision.test.failure.too-many-requests */
+/** @hime5 oxlint-plugin-decision.test.rule-options.too-many-requests */
 const TOO_MANY_REQUESTS = 429;
-/** @hime5 oxlint-plugin-decision.test.failure.forbidden */
+/** @hime5 oxlint-plugin-decision.test.rule-options.forbidden */
 const FORBIDDEN = 403;
-/** @hime5 oxlint-plugin-decision.test.failure.pii-marker */
+/** @hime5 oxlint-plugin-decision.test.rule-options.pii-marker */
 const PII_MARKER = "user.email, user.phone";
-/** @hime5 oxlint-plugin-decision.test.failure.marker-by-question */
+/** @hime5 oxlint-plugin-decision.test.rule-options.marker-by-question */
 const MARKER_BY_QUESTION: Readonly<Record<string, string>> = {
   "personal data": PII_MARKER,
   "reading or fetching data": "loaded",
   "language model": String.raw`refunds.\n\n`,
 };
-/** @hime5 oxlint-plugin-decision.test.failure.yes */
+/** @hime5 oxlint-plugin-decision.test.rule-options.yes */
 const YES = 0.95;
-/** @hime5 oxlint-plugin-decision.test.failure.no */
+/** @hime5 oxlint-plugin-decision.test.rule-options.no */
 const NO = 0.05;
-/** @hime5 oxlint-plugin-decision.test.failure.sure */
+/** @hime5 oxlint-plugin-decision.test.rule-options.sure */
 const SURE = 0.99;
-/** @hime5 oxlint-plugin-decision.test.failure.no-hits */
+/** @hime5 oxlint-plugin-decision.test.rule-options.no-hits */
 const NO_HITS = 0;
-/** @hime5 oxlint-plugin-decision.test.failure.first-hit */
+/** @hime5 oxlint-plugin-decision.test.rule-options.first-hit */
 const FIRST_HIT = 1;
-/** @hime5 oxlint-plugin-decision.test.failure.unknown-choice */
+/** @hime5 oxlint-plugin-decision.test.rule-options.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
-/** @hime5 oxlint-plugin-decision.test.failure.function-key */
+/** @hime5 oxlint-plugin-decision.test.rule-options.function-key */
 const FUNCTION_KEY = "\u0000function";
-/** @hime5 oxlint-plugin-decision.test.failure.serialized-function */
+/** @hime5 oxlint-plugin-decision.test.rule-options.serialized-function */
 const SERIALIZED_FUNCTION = /\{"\\u0000function":(?<source>"(?:[^"\\]|\\.)*")\}/u;
-/** @hime5 oxlint-plugin-decision.test.failure.split-step */
+/** @hime5 oxlint-plugin-decision.test.rule-options.split-step */
 const SPLIT_STEP = 2;
-/** @hime5 oxlint-plugin-decision.test.failure.text-part */
+/** @hime5 oxlint-plugin-decision.test.rule-options.text-part */
 const TEXT_PART = 0;
-/** @hime5 oxlint-plugin-decision.test.failure.typesafe-default */
+/** @hime5 oxlint-plugin-decision.test.rule-options.typesafe-default */
 const TYPESAFE_DEFAULT = "typesafe/jev-latest";
 
 const callRule: DecisionRule = {
@@ -129,17 +128,17 @@ const callRule: DecisionRule = {
   cutoffOffset: -0.1,
 };
 
-/** @hime5 oxlint-plugin-decision.test.failure.question-schema */
+/** @hime5 oxlint-plugin-decision.test.rule-options.question-schema */
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
   criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
-/** @hime5 oxlint-plugin-decision.test.failure.text-record */
+/** @hime5 oxlint-plugin-decision.test.rule-options.text-record */
 const TextRecord = Schema.Record(Schema.String, Schema.String);
 
-/** @hime5 oxlint-plugin-decision.test.failure.body-schema */
+/** @hime5 oxlint-plugin-decision.test.rule-options.body-schema */
 const BodySchema = Schema.Struct({
   model: Schema.String,
   state: Schema.Struct({
@@ -152,25 +151,25 @@ const BodySchema = Schema.Struct({
 type Body = typeof BodySchema.Type;
 type Question = typeof QuestionSchema.Type;
 
-/** @hime5 oxlint-plugin-decision.test.failure.logged-request */
+/** @hime5 oxlint-plugin-decision.test.rule-options.logged-request */
 interface LoggedRequest {
   readonly authorization: string;
   readonly body: Body;
 }
 
-/** @hime5 oxlint-plugin-decision.test.failure.mock-state */
+/** @hime5 oxlint-plugin-decision.test.rule-options.mock-state */
 interface MockState {
   readonly log: Ref.Ref<readonly LoggedRequest[]>;
   readonly hits: Ref.Ref<Readonly<Record<string, number>>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.failure.mock-shape */
+/** @hime5 oxlint-plugin-decision.test.rule-options.mock-shape */
 interface MockShape extends MockState {
   readonly baseURL: string;
 }
 
 class MockTypesafe extends Context.Service<MockTypesafe, MockShape>()(
-  "@r_masseater/oxlint-plugin-decision/failure.test/MockTypesafe",
+  "@r_masseater/oxlint-plugin-decision/rule-options.boundary.test/MockTypesafe",
 ) {}
 
 const lookup = <Value>(
@@ -230,13 +229,13 @@ const answer: {
   };
 });
 
-/** @hime5 oxlint-plugin-decision.test.failure.unauthorized */
+/** @hime5 oxlint-plugin-decision.test.rule-options.unauthorized */
 const unauthorized = HttpServerResponse.jsonUnsafe(
   { detail: { message: "bad key" } },
   { status: UNAUTHORIZED },
 );
 
-/** @hime5 oxlint-plugin-decision.test.failure.out-of-budget */
+/** @hime5 oxlint-plugin-decision.test.rule-options.out-of-budget */
 const outOfBudget = HttpServerResponse.jsonUnsafe(
   { detail: { message: "Workspace weekly budget of $5.00 exceeded." } },
   { status: FORBIDDEN },
@@ -293,7 +292,7 @@ const handler = (
     return yield* Effect.flatMap(countHit(state, token), (hits) => replyFor(body, token, hits));
   });
 
-/** @hime5 oxlint-plugin-decision.test.failure.mock-live */
+/** @hime5 oxlint-plugin-decision.test.rule-options.mock-live */
 const MockLive = Layer.effect(
   MockTypesafe,
   Effect.gen(function* make() {
@@ -304,7 +303,7 @@ const MockLive = Layer.effect(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.failure.routes */
+/** @hime5 oxlint-plugin-decision.test.rule-options.routes */
 const routes = Layer.unwrap(
   Effect.gen(function* serve() {
     const state = yield* MockTypesafe;
@@ -315,8 +314,15 @@ const routes = Layer.unwrap(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.failure.mock-typesafe-layer */
+/** @hime5 oxlint-plugin-decision.test.rule-options.mock-typesafe-layer */
 const MockTypesafeLayer = routes.pipe(Layer.provideMerge(MockLive), Layer.provideMerge(layerTest));
+
+const loggedRequests: Effect.Effect<readonly LoggedRequest[], never, MockTypesafe> = Effect.gen(
+  function* logged() {
+    const { log } = yield* MockTypesafe;
+    return yield* Ref.get(log);
+  },
+);
 
 const inPackage = (...segments: readonly string[]): Effect.Effect<string, never, Path.Path> =>
   Effect.gen(function* resolve() {
@@ -324,7 +330,7 @@ const inPackage = (...segments: readonly string[]): Effect.Effect<string, never,
     return path.join(import.meta.dirname, "..", ...segments);
   });
 
-/** @hime5 oxlint-plugin-decision.test.failure.plugin-path */
+/** @hime5 oxlint-plugin-decision.test.rule-options.plugin-path */
 const pluginPath = inPackage("dist", "index.mjs");
 
 const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
@@ -470,7 +476,7 @@ const decisionLines = (run: OxlintRun): readonly string[] =>
     ),
   );
 
-/** @hime5 oxlint-plugin-decision.test.failure.project-run */
+/** @hime5 oxlint-plugin-decision.test.rule-options.project-run */
 interface ProjectRun {
   readonly files: Env;
   readonly options: DecisionPluginSetup;
@@ -498,6 +504,8 @@ const lintProject = ({
     }),
   );
 
+const modelOf = (request: LoggedRequest): string => request.body.model;
+
 const withMock = <Value>(
   effect: Effect.Effect<Value, TestError, MockTypesafe | Services>,
 ): Effect.Effect<Value, TestError, Services> =>
@@ -509,143 +517,66 @@ const withMock = <Value>(
 
 const outputOf = (run: OxlintRun): string => `${run.stdout}${run.stderr}`;
 
-/** @hime5 oxlint-plugin-decision.test.failure.source */
-const SOURCE = "console.log(user.email, user.phone);\n";
+/** @hime5 oxlint-plugin-decision.test.rule-options.log-line */
+const LOG_LINE = "console.log(user.email, user.phone);\n";
 
-/** @hime5 oxlint-plugin-decision.test.failure.reason */
-const REASON = "http 401: bad key";
+/** @hime5 oxlint-plugin-decision.test.rule-options.other-rule */
+const otherRule: DecisionRule = { ...callRule, id: "other-call" };
 
-/** @hime5 oxlint-plugin-decision.test.failure.warns-and-passes */
-const warnsAndPasses = Effect.gen(function* test() {
-  const env = yield* mockEnv("unauthorized");
+/** @hime5 oxlint-plugin-decision.test.rule-options.per-rule-model */
+const perRuleModel = Effect.gen(function* test() {
+  const env = yield* mockEnv("test-key");
   const run = yield* lintProject({
-    files: { "log.js": SOURCE },
+    files: { "log.js": LOG_LINE },
+    options: {
+      model: "typesafe/jev-latest",
+      rules: [callRule, { ...otherRule, model: "typesafe/jev-1.3" }],
+    },
+    ruleOptions: { "other-call": { model: "typesafe/jev-1.2" } },
+    env,
+  });
+  const requests = yield* loggedRequests;
+  deepStrictEqual(
+    pipe(
+      requests,
+      Arr.map((request) => modelOf(request)),
+      (sorted) => Arr.sort(sorted, Order.String),
+    ),
+    ["jev-1.2", "jev-latest"],
+  );
+  deepStrictEqual(
+    pipe(
+      decisionLines(run),
+      Arr.map((line) => Str.replace(/ answered.*/u, "")(line)),
+      (sorted) => Arr.sort(sorted, Order.String),
+    ),
+    [
+      "log.js:1:1: [any-call] typesafe/mock-decider",
+      "log.js:1:1: [other-call] typesafe/mock-second",
+    ],
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.rule-options.bad-rule-options */
+const badRuleOptions = Effect.gen(function* test() {
+  const env = yield* mockEnv("test-key");
+  const run = yield* lintProject({
+    files: { "log.js": LOG_LINE },
     options: { rules: [callRule] },
+    ruleOptions: { "any-call": { model: "nowhere" } },
     env,
+    format: "default",
   });
-  strictEqual(run.status, PASSED, outputOf(run));
-  deepStrictEqual(decisionLines(run), []);
-  assertInclude(run.stderr, REASON);
+  strictEqual(run.status === PASSED, false, outputOf(run));
+  assertInclude(outputOf(run), "model must be a decision model");
 });
 
-/** @hime5 oxlint-plugin-decision.test.failure.fails-in-ci */
-const failsInCi = Effect.gen(function* test() {
-  const env = yield* mockEnv("unauthorized");
-  const run = yield* lintProject({
-    files: { "log.js": SOURCE },
-    options: { ci: "fail", rules: [callRule] },
-    env: { ...env, CI: "true" },
-  });
-  strictEqual(run.status, FAILED, outputOf(run));
-  strictEqual(Str.includes(REASON)(run.stderr), false, run.stderr);
-});
-
-/** @hime5 oxlint-plugin-decision.test.failure.warns-in-ci-when-out-of-budget */
-const warnsInCiWhenOutOfBudget = Effect.gen(function* test() {
-  const env = yield* mockEnv("out-of-budget");
-  const run = yield* lintProject({
-    files: { "log.js": SOURCE },
-    options: { ci: "fail", rules: [callRule] },
-    env: { ...env, CI: "true" },
-  });
-  strictEqual(run.status, PASSED, outputOf(run));
-  deepStrictEqual(decisionLines(run), []);
-  assertInclude(run.stderr, "weekly budget");
-});
-
-/** @hime5 oxlint-plugin-decision.test.failure.explains-the-failure */
-const explainsTheFailure = Effect.gen(function* test() {
-  const env = yield* mockEnv("unauthorized");
-  const run = yield* lintProject({
-    files: { "log.js": SOURCE },
-    options: { explain: "json", rules: [callRule] },
-    env,
-  });
-  assertInclude(run.stderr, `"error":"${REASON}"`);
-  assertInclude(run.stderr, '"reported":false');
-});
-
-/** @hime5 oxlint-plugin-decision.test.failure.rule-env */
-const RULE_ENV = "DECISION_TEST_RULE_ENV";
-
-/** @hime5 oxlint-plugin-decision.test.failure.switch-env */
-const SWITCH_ENV = "OXLINT_PLUGIN_DECISION";
-
-/** @hime5 oxlint-plugin-decision.test.failure.gated-rule */
-const gatedRule: DecisionRule = { ...callRule, env: [RULE_ENV] };
-
-/** @hime5 oxlint-plugin-decision.test.failure.skips-without-env */
-const skipsWithoutEnv = Effect.gen(function* test() {
-  const env = yield* mockEnv("unauthorized");
-  const run = yield* lintProject({
-    files: { "log.js": SOURCE },
-    options: { rules: [gatedRule] },
-    env,
-  });
-  strictEqual(run.status, PASSED, outputOf(run));
-  strictEqual(Str.includes(REASON)(run.stderr), false, run.stderr);
-});
-
-/** @hime5 oxlint-plugin-decision.test.failure.runs-with-env */
-const runsWithEnv = Effect.gen(function* test() {
-  const env = yield* mockEnv("unauthorized");
-  const run = yield* lintProject({
-    files: { "log.js": SOURCE },
-    options: { rules: [gatedRule] },
-    env: { ...env, [RULE_ENV]: "1" },
-  });
-  assertInclude(run.stderr, REASON);
-});
-
-/** @hime5 oxlint-plugin-decision.test.failure.keeps-other-rules */
-const keepsOtherRules = Effect.gen(function* test() {
-  const env = yield* mockEnv("unauthorized");
-  const run = yield* lintProject({
-    files: { "log.js": SOURCE },
-    options: { rules: [gatedRule, { ...callRule, id: "other-call" }] },
-    env,
-  });
-  assertInclude(run.stderr, REASON);
-});
-
-/** @hime5 oxlint-plugin-decision.test.failure.switched-off */
-const switchedOff = Effect.gen(function* test() {
-  const env = yield* mockEnv("unauthorized");
-  const run = yield* lintProject({
-    files: { "log.js": SOURCE },
-    options: { rules: [callRule] },
-    env: { ...env, [SWITCH_ENV]: "off" },
-  });
-  strictEqual(run.status, PASSED, outputOf(run));
-  strictEqual(Str.includes(REASON)(run.stderr), false, run.stderr);
-  assertInclude(run.stderr, `${SWITCH_ENV} is off`);
-});
-
-layer(nodeServices, { excludeTestServices: true })(
-  "a rule that needs an environment variable",
-  (it) => {
-    it.effect("is skipped while the variable is unset", () => withMock(skipsWithoutEnv), TIMEOUT);
-
-    it.effect("runs once the variable is set", () => withMock(runsWithEnv), TIMEOUT);
-
-    it.effect("leaves the other rules running", () => withMock(keepsOtherRules), TIMEOUT);
-  },
-);
-
-layer(nodeServices, { excludeTestServices: true })("the plugin switch", (it) => {
-  it.effect("asks no decision model when it is off", () => withMock(switchedOff), TIMEOUT);
-});
-
-layer(nodeServices, { excludeTestServices: true })("a failed decision request", (it) => {
-  it.effect("warns and lets the run pass", () => withMock(warnsAndPasses), TIMEOUT);
-
-  it.effect("fails the run in CI when ci is fail", () => withMock(failsInCi), TIMEOUT);
-
+layer(nodeServices)("rule options in the oxlint config", (it) => {
   it.effect(
-    "only warns in CI when the provider budget is spent",
-    () => withMock(warnsInCiWhenOutOfBudget),
+    "override one rule's model and keep the others on the plugin model",
+    () => withMock(perRuleModel),
     TIMEOUT,
   );
 
-  it.effect("is explained with its reason", () => withMock(explainsTheFailure), TIMEOUT);
+  it.effect("reject an invalid rule option", () => withMock(badRuleOptions), TIMEOUT);
 });

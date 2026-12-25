@@ -13,7 +13,6 @@ import {
   Function as Fn,
   Layer,
   Option,
-  Order,
   Path,
   Predicate,
   Record as Rec,
@@ -32,7 +31,7 @@ import type { ChildProcessSpawner } from "effect/process";
 
 import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
 
-/** @hime5 oxlint-plugin-decision.test.selection.passed-env */
+/** @hime5 oxlint-plugin-decision.test.config.passed-env */
 const PASSED_ENV: readonly string[] = [
   "PATH",
   "HOME",
@@ -46,99 +45,89 @@ const PASSED_ENV: readonly string[] = [
   "NODE_V8_COVERAGE",
 ];
 
-/** @hime5 oxlint-plugin-decision.test.selection.decision-plugins */
-const DECISION_PLUGINS: readonly string[] = ["decision", "team"];
-
-/** @hime5 oxlint-plugin-decision.test.selection.env */
+/** @hime5 oxlint-plugin-decision.test.config.env */
 type Env = Readonly<Record<string, string>>;
 
-/** @hime5 oxlint-plugin-decision.test.selection.oxlint-run */
+/** @hime5 oxlint-plugin-decision.test.config.oxlint-run */
 interface OxlintRun {
   readonly status: number;
   readonly stdout: string;
   readonly stderr: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.selection.oxlint-call */
+/** @hime5 oxlint-plugin-decision.test.config.oxlint-call */
 interface OxlintCall {
   readonly cwd: string;
   readonly args: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.selection.services */
+/** @hime5 oxlint-plugin-decision.test.config.services */
 type Services = FileSystem.FileSystem | Path.Path | ChildProcessSpawner.ChildProcessSpawner;
 
-/** @hime5 oxlint-plugin-decision.test.selection.test-error */
+/** @hime5 oxlint-plugin-decision.test.config.test-error */
 type TestError =
   | PlatformError
   | Schema.SchemaError
   | Config.ConfigError
   | HttpServerError.ServeError;
 
-/** @hime5 oxlint-plugin-decision.test.selection.data-first-arity */
+/** @hime5 oxlint-plugin-decision.test.config.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-/** @hime5 oxlint-plugin-decision.test.selection.data-first-arity-3 */
+/** @hime5 oxlint-plugin-decision.test.config.data-first-arity-3 */
 const DATA_FIRST_ARITY_3 = 3;
-/** @hime5 oxlint-plugin-decision.test.selection.timeout */
+/** @hime5 oxlint-plugin-decision.test.config.timeout */
 const TIMEOUT = 120_000;
-/** @hime5 oxlint-plugin-decision.test.selection.passed */
+/** @hime5 oxlint-plugin-decision.test.config.passed */
 const PASSED = 0;
-/** @hime5 oxlint-plugin-decision.test.selection.unauthorized-2 */
+/** @hime5 oxlint-plugin-decision.test.config.unauthorized-2 */
 const UNAUTHORIZED = 401;
-/** @hime5 oxlint-plugin-decision.test.selection.too-many-requests */
+/** @hime5 oxlint-plugin-decision.test.config.too-many-requests */
 const TOO_MANY_REQUESTS = 429;
-/** @hime5 oxlint-plugin-decision.test.selection.forbidden */
+/** @hime5 oxlint-plugin-decision.test.config.forbidden */
 const FORBIDDEN = 403;
-/** @hime5 oxlint-plugin-decision.test.selection.pii-marker */
+/** @hime5 oxlint-plugin-decision.test.config.pii-marker */
 const PII_MARKER = "user.email, user.phone";
-/** @hime5 oxlint-plugin-decision.test.selection.marker-by-question */
+/** @hime5 oxlint-plugin-decision.test.config.marker-by-question */
 const MARKER_BY_QUESTION: Readonly<Record<string, string>> = {
   "personal data": PII_MARKER,
   "reading or fetching data": "loaded",
   "language model": String.raw`refunds.\n\n`,
 };
-/** @hime5 oxlint-plugin-decision.test.selection.yes */
+/** @hime5 oxlint-plugin-decision.test.config.yes */
 const YES = 0.95;
-/** @hime5 oxlint-plugin-decision.test.selection.no */
+/** @hime5 oxlint-plugin-decision.test.config.no */
 const NO = 0.05;
-/** @hime5 oxlint-plugin-decision.test.selection.sure */
+/** @hime5 oxlint-plugin-decision.test.config.sure */
 const SURE = 0.99;
-/** @hime5 oxlint-plugin-decision.test.selection.no-hits */
+/** @hime5 oxlint-plugin-decision.test.config.no-hits */
 const NO_HITS = 0;
-/** @hime5 oxlint-plugin-decision.test.selection.first-hit */
+/** @hime5 oxlint-plugin-decision.test.config.first-hit */
 const FIRST_HIT = 1;
-/** @hime5 oxlint-plugin-decision.test.selection.unknown-choice */
+/** @hime5 oxlint-plugin-decision.test.config.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
-/** @hime5 oxlint-plugin-decision.test.selection.function-key */
+/** @hime5 oxlint-plugin-decision.test.config.function-key */
 const FUNCTION_KEY = "\u0000function";
-/** @hime5 oxlint-plugin-decision.test.selection.serialized-function */
+/** @hime5 oxlint-plugin-decision.test.config.serialized-function */
 const SERIALIZED_FUNCTION = /\{"\\u0000function":(?<source>"(?:[^"\\]|\\.)*")\}/u;
-/** @hime5 oxlint-plugin-decision.test.selection.split-step */
+/** @hime5 oxlint-plugin-decision.test.config.split-step */
 const SPLIT_STEP = 2;
-/** @hime5 oxlint-plugin-decision.test.selection.text-part */
+/** @hime5 oxlint-plugin-decision.test.config.text-part */
 const TEXT_PART = 0;
-/** @hime5 oxlint-plugin-decision.test.selection.typesafe-default */
+/** @hime5 oxlint-plugin-decision.test.config.typesafe-default */
 const TYPESAFE_DEFAULT = "typesafe/jev-latest";
 
-const callRule: DecisionRule = {
-  id: "any-call",
-  target: "call",
-  question: "Does this call write personal data to a log?",
-  cutoffOffset: -0.1,
-};
-
-/** @hime5 oxlint-plugin-decision.test.selection.question-schema */
+/** @hime5 oxlint-plugin-decision.test.config.question-schema */
 const QuestionSchema = Schema.Struct({
   type: Schema.String,
   instructions: Schema.String,
   criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 });
 
-/** @hime5 oxlint-plugin-decision.test.selection.text-record */
+/** @hime5 oxlint-plugin-decision.test.config.text-record */
 const TextRecord = Schema.Record(Schema.String, Schema.String);
 
-/** @hime5 oxlint-plugin-decision.test.selection.body-schema */
+/** @hime5 oxlint-plugin-decision.test.config.body-schema */
 const BodySchema = Schema.Struct({
   model: Schema.String,
   state: Schema.Struct({
@@ -151,25 +140,25 @@ const BodySchema = Schema.Struct({
 type Body = typeof BodySchema.Type;
 type Question = typeof QuestionSchema.Type;
 
-/** @hime5 oxlint-plugin-decision.test.selection.logged-request */
+/** @hime5 oxlint-plugin-decision.test.config.logged-request */
 interface LoggedRequest {
   readonly authorization: string;
   readonly body: Body;
 }
 
-/** @hime5 oxlint-plugin-decision.test.selection.mock-state */
+/** @hime5 oxlint-plugin-decision.test.config.mock-state */
 interface MockState {
   readonly log: Ref.Ref<readonly LoggedRequest[]>;
   readonly hits: Ref.Ref<Readonly<Record<string, number>>>;
 }
 
-/** @hime5 oxlint-plugin-decision.test.selection.mock-shape */
+/** @hime5 oxlint-plugin-decision.test.config.mock-shape */
 interface MockShape extends MockState {
   readonly baseURL: string;
 }
 
 class MockTypesafe extends Context.Service<MockTypesafe, MockShape>()(
-  "@r_masseater/oxlint-plugin-decision/selection.test/MockTypesafe",
+  "@r_masseater/oxlint-plugin-decision/config.boundary.test/MockTypesafe",
 ) {}
 
 const lookup = <Value>(
@@ -229,13 +218,13 @@ const answer: {
   };
 });
 
-/** @hime5 oxlint-plugin-decision.test.selection.unauthorized */
+/** @hime5 oxlint-plugin-decision.test.config.unauthorized */
 const unauthorized = HttpServerResponse.jsonUnsafe(
   { detail: { message: "bad key" } },
   { status: UNAUTHORIZED },
 );
 
-/** @hime5 oxlint-plugin-decision.test.selection.out-of-budget */
+/** @hime5 oxlint-plugin-decision.test.config.out-of-budget */
 const outOfBudget = HttpServerResponse.jsonUnsafe(
   { detail: { message: "Workspace weekly budget of $5.00 exceeded." } },
   { status: FORBIDDEN },
@@ -292,7 +281,7 @@ const handler = (
     return yield* Effect.flatMap(countHit(state, token), (hits) => replyFor(body, token, hits));
   });
 
-/** @hime5 oxlint-plugin-decision.test.selection.mock-live */
+/** @hime5 oxlint-plugin-decision.test.config.mock-live */
 const MockLive = Layer.effect(
   MockTypesafe,
   Effect.gen(function* make() {
@@ -303,7 +292,7 @@ const MockLive = Layer.effect(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.selection.routes */
+/** @hime5 oxlint-plugin-decision.test.config.routes */
 const routes = Layer.unwrap(
   Effect.gen(function* serve() {
     const state = yield* MockTypesafe;
@@ -314,7 +303,7 @@ const routes = Layer.unwrap(
   }),
 );
 
-/** @hime5 oxlint-plugin-decision.test.selection.mock-typesafe-layer */
+/** @hime5 oxlint-plugin-decision.test.config.mock-typesafe-layer */
 const MockTypesafeLayer = routes.pipe(Layer.provideMerge(MockLive), Layer.provideMerge(layerTest));
 
 const loggedRequests: Effect.Effect<readonly LoggedRequest[], never, MockTypesafe> = Effect.gen(
@@ -330,7 +319,7 @@ const inPackage = (...segments: readonly string[]): Effect.Effect<string, never,
     return path.join(import.meta.dirname, "..", ...segments);
   });
 
-/** @hime5 oxlint-plugin-decision.test.selection.plugin-path */
+/** @hime5 oxlint-plugin-decision.test.config.plugin-path */
 const pluginPath = inPackage("dist", "index.mjs");
 
 const inheritedEnv: Effect.Effect<Readonly<Record<string, string>>> = Effect.map(
@@ -465,18 +454,7 @@ const mockEnv = (
     Effect.map(({ baseURL }) => ({ TYPESAFE_API_KEY: token, TYPESAFE_BASE_URL: baseURL })),
   );
 
-const decisionLines = (run: OxlintRun): readonly string[] =>
-  pipe(
-    Str.split(run.stdout, "\n"),
-    Arr.filter((line) =>
-      pipe(
-        DECISION_PLUGINS,
-        Arr.some((name) => Str.includes(`/${name}(`)(line)),
-      ),
-    ),
-  );
-
-/** @hime5 oxlint-plugin-decision.test.selection.project-run */
+/** @hime5 oxlint-plugin-decision.test.config.project-run */
 interface ProjectRun {
   readonly files: Env;
   readonly options: DecisionPluginSetup;
@@ -515,185 +493,181 @@ const withMock = <Value>(
 
 const outputOf = (run: OxlintRun): string => `${run.stdout}${run.stderr}`;
 
-/** @hime5 oxlint-plugin-decision.test.selection.string-select */
-const STRING_SELECT: object = { select: "console" };
+/** @hime5 oxlint-plugin-decision.test.config.unknown-option */
+const UNKNOWN_OPTION: object = { foo: 1 };
 
-/** @hime5 oxlint-plugin-decision.test.selection.function-rule */
-const functionRule: DecisionRule = {
-  id: "any-function",
-  target: "function",
-  question: "Does this function log personal data?",
+/** @hime5 oxlint-plugin-decision.test.config.repo-context */
+const REPO_CONTEXT: object = { context: { scope: "repo" } };
+
+/** @hime5 oxlint-plugin-decision.test.config.unknown-provider */
+const UNKNOWN_PROVIDER: object = { model: "acme/model-1" };
+
+/** @hime5 oxlint-plugin-decision.test.config.chat-model */
+const CHAT_MODEL: object = { model: "cloudflare/@cf/qwen/qwen3.8-27b" };
+
+/** @hime5 oxlint-plugin-decision.test.config.bare-model */
+const BARE_MODEL: object = { model: "jev-latest" };
+
+/** @hime5 oxlint-plugin-decision.test.config.decision-models-only */
+const DECISION_MODELS_ONLY = "model must be a decision model";
+
+const customPlugin = (
+  dist: string,
+): string => `import { createDecisionPlugin, defineDecisionRule } from ${toJson(dist)};
+
+export default createDecisionPlugin({
+  name: "custom",
+  rules: [
+    defineDecisionRule({ id: "code-rule", target: "call", question: "Does this call write personal data to a log?", cutoffOffset: -0.1 }),
+    defineDecisionRule({ id: "off-rule", target: "file", question: "Is this a file?", cutoffOffset: -0.1 }),
+  ],
+});
+`;
+
+/** @hime5 oxlint-plugin-decision.test.config.custom-line */
+const CUSTOM_LINE =
+  "log.js:1:1: [code-rule] typesafe/mock-decider answered yes (0.95 >= 0.80): Does this call write personal data to a log? [Error/custom(code-rule)]";
+
+/** @hime5 oxlint-plugin-decision.test.config.registers-rules */
+const registersRules = Effect.scoped(
+  Effect.gen(function* test() {
+    const plugin = yield* pluginPath;
+    const cwd = yield* writeProject({
+      "plugin.mjs": customPlugin(plugin),
+      "log.js": "console.log(user.email, user.phone);\n",
+      "oxlint.config.ts": configSource({
+        jsPlugins: ["./plugin.mjs"],
+        settings: { custom: { model: "typesafe/jev-latest", ci: "fail" } },
+        rules: { "custom/code-rule": "error" },
+      }),
+    });
+    const args = ["--format", "unix", "-c", "oxlint.config.ts", "log.js"];
+    const without = yield* runOxlint({ cwd, args, env: {} });
+    strictEqual(without.status, PASSED, outputOf(without));
+    assertInclude(without.stderr, "TYPESAFE_API_KEY is not set, skipping typesafe models");
+    const withKey = yield* runOxlint({ cwd, args, env: yield* mockEnv("test-key") });
+    deepStrictEqual(
+      pipe(
+        Str.split(withKey.stdout, "\n"),
+        Arr.filter((line) => Str.includes("custom(")(line)),
+      ),
+      [CUSTOM_LINE],
+    );
+    const requests = yield* loggedRequests;
+    deepStrictEqual(
+      pipe(
+        requests,
+        Arr.flatMap(({ body }) => Rec.values(body.questions)),
+        Arr.map(({ instructions }) => instructions),
+      ),
+      [
+        'Consider only snippet "s0" in state.snippets. Does this call write personal data to a log?',
+      ],
+    );
+  }),
+);
+
+/** @hime5 oxlint-plugin-decision.test.config.below-lowest */
+const BELOW_LOWEST = -0.41;
+
+/** @hime5 oxlint-plugin-decision.test.config.above-highest */
+const ABOVE_HIGHEST = 0.11;
+
+/** @hime5 oxlint-plugin-decision.test.config.good-rule */
+const goodRule: DecisionRule = {
+  id: "a",
+  target: "call",
+  question: "Is it bad?",
   cutoffOffset: -0.1,
 };
 
-/** @hime5 oxlint-plugin-decision.test.selection.named-source */
-const NAMED = pipe(
+const fileRuleAt = (cutoffOffset: number): DecisionRule => ({
+  ...goodRule,
+  target: "file",
+  location: { question: "Where?", cutoffOffset },
+});
+
+/** @hime5 oxlint-plugin-decision.test.config.bad-configs */
+const badConfigs: readonly (readonly [string, DecisionPluginSetup, string])[] = [
   [
-    "function computeTotal() { return 1; }",
-    "const computeTax = () => 2;",
-    "const handlers = { computeFee() { return 3; } };",
-    "class Cart { computeSum() { return 4; } }",
-    "function save() { return 5; }",
-    "[1].map(() => 6);",
-    "",
+    "location is configured for a non-file rule",
+    { rules: [{ ...goodRule, location: { question: "Where?", cutoffOffset: -0.1 } }] },
+    "location is supported only for file rules",
   ],
-  Arr.join("\n"),
-);
-
-/** @hime5 oxlint-plugin-decision.test.selection.commented-source */
-const COMMENTED = pipe(
+  ["a location cutoffOffset is below -0.4", { rules: [fileRuleAt(BELOW_LOWEST)] }, "cutoffOffset"],
   [
-    "/** Logs the user. */",
-    "export function first() { console.log(user.email, user.phone); }",
-    "",
-    "function second() { return 2; }",
-    "// Adds one.",
-    "// Always.",
-    "const third = (x) => x + 1;",
-    "",
+    "a rule cutoffOffset is below -0.4",
+    { rules: [{ ...goodRule, cutoffOffset: BELOW_LOWEST }] },
+    "cutoffOffset",
   ],
-  Arr.join("\n"),
-);
-
-/** @hime5 oxlint-plugin-decision.test.selection.sent-snippets */
-const sentSnippets = loggedRequests.pipe(
-  Effect.map((requests) =>
-    pipe(
-      requests,
-      Arr.flatMap(({ body }) => Rec.values(body.state.snippets)),
-      (sorted) => Arr.sort(sorted, Order.String),
-    ),
-  ),
-);
-
-/** @hime5 oxlint-plugin-decision.test.selection.by-name */
-const byName = Effect.gen(function* test() {
-  const env = yield* mockEnv("test-key");
-  const run = yield* lintProject({
-    files: { "names.js": NAMED },
-    options: {
+  ["a location cutoffOffset is above 0.1", { rules: [fileRuleAt(ABOVE_HIGHEST)] }, "cutoffOffset"],
+  [
+    "a rule sets the absolute cutoff the offset replaced",
+    { rules: [{ ...goodRule, cutoff: 0.8 } as DecisionRule] },
+    "cutoff",
+  ],
+  [
+    "a plugin-level field is unknown",
+    { rules: [goodRule], ...UNKNOWN_OPTION },
+    "invalid createDecisionPlugin options: Expected no excess property",
+  ],
+  [
+    "two rules share an id",
+    { rules: [goodRule, { ...goodRule, target: "file", question: "Other?" }] },
+    'oxlint-plugin-decision: rule id "a" is used more than once',
+  ],
+  [
+    "a model names an unknown provider",
+    { rules: [goodRule], ...UNKNOWN_PROVIDER },
+    DECISION_MODELS_ONLY,
+  ],
+  ["a model is a chat model", { rules: [goodRule], ...CHAT_MODEL }, DECISION_MODELS_ONLY],
+  [
+    "a model has no provider prefix",
+    { rules: [{ ...goodRule, ...BARE_MODEL }] },
+    DECISION_MODELS_ONLY,
+  ],
+  [
+    "a classify rule reports a label it does not list",
+    {
       rules: [
         {
-          ...functionRule,
-          select: (_node, { name = "" }): boolean => /\bcompute/u.test(name),
+          ...goodRule,
+          answer: { kind: "classify", labels: { ok: "Fine", bad: "Not fine" }, report: ["worse"] },
         },
       ],
     },
-    env,
-  });
-  strictEqual(run.status, PASSED, outputOf(run));
-  const snippets = yield* sentSnippets;
-  deepStrictEqual(snippets, [
-    "computeFee() { return 3; }",
-    "computeSum() { return 4; }",
-    "computeTax = () => 2",
-    "function computeTotal() { return 1; }",
-  ]);
-});
+    "every label in report must be one of labels",
+  ],
+  ["a context scope is unknown", { rules: [{ ...goodRule, ...REPO_CONTEXT }] }, "context"],
+];
 
-/** @hime5 oxlint-plugin-decision.test.selection.by-callee */
-const byCallee = Effect.gen(function* test() {
-  const env = yield* mockEnv("test-key");
-  yield* lintProject({
-    files: { "calls.js": "console.log(user.email, user.phone);\nlogger.log(1);\nrun();\n" },
-    options: {
-      rules: [
-        {
-          ...callRule,
-          select: (node): boolean =>
-            node.type === "CallExpression" &&
-            node.callee.type === "MemberExpression" &&
-            node.callee.object.type === "Identifier" &&
-            node.callee.object.name === "console",
-        },
-      ],
-    },
-    env,
+const refuses = ([, options, expected]: readonly [
+  string,
+  DecisionPluginSetup,
+  string,
+]): Effect.Effect<void, TestError, Services> =>
+  Effect.gen(function* test() {
+    const run = yield* lintProject({
+      files: { "pass.js": "ok();\n" },
+      options,
+      env: {},
+      format: "default",
+    });
+    strictEqual(run.status === PASSED, false);
+    assertInclude(outputOf(run), expected);
   });
-  const snippets = yield* sentSnippets;
-  deepStrictEqual(snippets, ["console.log(user.email, user.phone)"]);
-});
 
-/** @hime5 oxlint-plugin-decision.test.selection.by-element */
-const byElement = Effect.gen(function* test() {
-  const env = yield* mockEnv("test-key");
-  yield* lintProject({
-    files: { "view.jsx": "const a = <Button>Hi</Button>;\nconst b = <div>Hi</div>;\n" },
-    options: {
-      rules: [
-        {
-          ...callRule,
-          target: "jsx",
-          select: (_node, { name = "" }): boolean => /[A-Z]/u.test(name),
-        },
-      ],
-    },
-    env,
-  });
-  const snippets = yield* sentSnippets;
-  deepStrictEqual(snippets, ["<Button>Hi</Button>"]);
-});
-
-/** @hime5 oxlint-plugin-decision.test.selection.with-comment */
-const withComment = Effect.gen(function* test() {
-  const env = yield* mockEnv("test-key");
-  const run = yield* lintProject({
-    files: { "commented.js": COMMENTED },
-    options: {
-      rules: [{ ...functionRule, context: { scope: "comment" }, message: "Short message." }],
-    },
-    env,
-  });
-  const snippets = yield* sentSnippets;
-  deepStrictEqual(snippets, [
-    "/** Logs the user. */\nexport function first() { console.log(user.email, user.phone); }",
-    "// Adds one.\n// Always.\nconst third = (x) => x + 1",
-  ]);
-  deepStrictEqual(
-    pipe(
-      decisionLines(run),
-      Arr.map((line) => Str.replace(/^.*\): /u, "")(line)),
-    ),
-    ["Short message. [Error/decision(any-function)]"],
-  );
-});
-
-/** @hime5 oxlint-plugin-decision.test.selection.refuses-non-function */
-const refusesNonFunction = Effect.gen(function* test() {
-  const run = yield* lintProject({
-    files: { "pass.js": "ok();\n" },
-    options: { rules: [{ ...callRule, ...STRING_SELECT }] },
-    env: {},
-    format: "default",
-  });
-  strictEqual(run.status === PASSED, false);
-  assertInclude(outputOf(run), "select");
-});
-
-layer(nodeServices, { excludeTestServices: true })("choosing what to ask about", (it) => {
+layer(nodeServices, { excludeTestServices: true })("plugin configuration", (it) => {
   it.effect(
-    "asks only about functions the selector picks by name",
-    () => withMock(byName),
+    "registers each rule under its own id and asks only for the enabled ones",
+    () => withMock(registersRules),
     TIMEOUT,
   );
 
-  it.effect(
-    "asks only about calls the selector picks from the AST",
-    () => withMock(byCallee),
+  it.effect.each(badConfigs)(
+    "refuses a config where %s",
+    (badConfig) => refuses(badConfig),
     TIMEOUT,
   );
-
-  it.effect(
-    "asks only about elements the selector picks by tag",
-    () => withMock(byElement),
-    TIMEOUT,
-  );
-
-  it.effect(
-    "sends the comment above a match and skips matches without one",
-    () => withMock(withComment),
-    TIMEOUT,
-  );
-
-  it.effect("refuses a select that is not a function", () => refusesNonFunction, TIMEOUT);
 });

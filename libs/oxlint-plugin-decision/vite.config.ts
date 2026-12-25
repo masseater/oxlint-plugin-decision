@@ -11,6 +11,7 @@ export default defineConfig({
         "src/providers/typesafe/worker.ts",
       ],
     },
+    oracles: true,
     publish: { installSize: "13 MB" },
   },
   pack: await library({
@@ -30,11 +31,15 @@ export default defineConfig({
     tasks: {
       build: { command: "vp pack", cache: lockedCache() },
       test: {
-        command: "vp test run --exclude='src/**/*live.test.ts'",
+        command: "vp test run --exclude='src/**/*live.boundary.test.ts'",
         dependsOn: ["build"],
         cache: lockedCache(),
       },
-      "test:live": { command: "vp test run live.test", dependsOn: ["build"], cache: false },
+      "test:live": {
+        command: "vp test run live.boundary.test",
+        dependsOn: ["build"],
+        cache: false,
+      },
     },
   },
 });

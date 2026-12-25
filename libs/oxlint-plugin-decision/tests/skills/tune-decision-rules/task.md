@@ -8,4 +8,4 @@ The task is done when `oxlint -c oxlint.config.ts fail.js pass.js` still exits 1
 
 ## Check
 
-The check is the `tune-decision-rules` cases of [skill-tasks.test.ts](../../../src/skill-tasks.test.ts). It rejects `explain` set in the rule options and `explain: true`, which prints text.
+The check is the `tune-decision-rules` cases of [skill-tasks.boundary.test.ts](../../../src/skill-tasks.boundary.test.ts). It rejects `explain` set in the rule options and `explain: true`, which prints text.

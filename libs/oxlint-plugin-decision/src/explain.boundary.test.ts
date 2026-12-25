@@ -167,7 +167,7 @@ interface MockShape extends MockState {
 }
 
 class MockTypesafe extends Context.Service<MockTypesafe, MockShape>()(
-  "@r_masseater/oxlint-plugin-decision/explain.test/MockTypesafe",
+  "@r_masseater/oxlint-plugin-decision/explain.boundary.test/MockTypesafe",
 ) {}
 
 const lookup = <Value>(
