@@ -1,6 +1,6 @@
 {
   "name": "@r_masseater/oxlint-plugin-decision-preset",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Rules for @r_masseater/oxlint-plugin-decision that are worth turning on in most projects, written as questions for decision models.",
   "keywords": [
     "decision-model",
