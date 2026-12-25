@@ -88,7 +88,7 @@ export default defineConfig({
 });
 ```
 
-The rules you turn on share one request per file and model, so turning on more rules does not add requests.
+Jev gets the questions about a file in one request, and the other models get one request for each snippet with every question about it, so another rule about the same code adds a question and no request. Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`. The same question about the same code is not asked again, wherever in the project that code is.
 
 A rule with `env: ["NAME"]` runs only while every listed environment variable is set. Setting `OXLINT_PLUGIN_DECISION=off` asks no decision model for any rule.
 

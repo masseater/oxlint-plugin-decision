@@ -1,33 +1,24 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import {
-  Array as Arr,
-  ConfigProvider,
-  Effect,
-  Layer,
-  Option,
-  Ref,
-  Schema,
-  String as Str,
-  pipe,
-} from "effect";
-import type { Config } from "effect";
+import { ConfigProvider, Effect, Layer, Option, Ref, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
-import type { HttpClient, HttpServerError } from "effect/http";
+import type { HttpServerError } from "effect/http";
 
-import type { DecisionResponse, WireRequest } from "#/decision/index.ts";
+import type { WireRequest } from "#/decision/index.ts";
+import { AppContexts } from "#/serve-decisions/index.ts";
 
-import { openrouterEndpoint, sendOpenrouter } from "./openrouter.ts";
+import { openrouter } from "./index.ts";
+import { openrouterTransport } from "./transport.ts";
 
 /** @hime5 oxlint-plugin-decision.test.openrouter.unauthorized */
 const UNAUTHORIZED = 401;
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.likely */
-const LIKELY = 0.95;
-
 /** @hime5 oxlint-plugin-decision.test.openrouter.key */
 const KEY = "sk-or-test";
+
+/** @hime5 oxlint-plugin-decision.test.openrouter.answers */
+const ANSWERS = { first: { type: "noul", noul: 0.95 }, second: { type: "refusal" } };
 
 /** @hime5 oxlint-plugin-decision.test.openrouter.wire */
 const WIRE: WireRequest = {
@@ -78,7 +69,7 @@ const handler: Effect.Effect<
     id: "gen-dec-1",
     model: `${body.model}-20260917`,
     provider: "TypeSafe",
-    answers: { first: { type: "noul", noul: LIKELY }, second: { type: "refusal" } },
+    answers: ANSWERS,
     usage: { input_tokens: 1, output_tokens: 1 },
   });
 });
@@ -87,56 +78,42 @@ const handler: Effect.Effect<
 const MockLayer = HttpRouter.serve(HttpRouter.add("POST", "/api/v1/decisions", handler), {
   disableLogger: true,
   disableListenLog: true,
-}).pipe(Layer.provideMerge(layerTest));
+}).pipe(Layer.provideMerge(layerTest), Layer.provideMerge(Layer.mock(AppContexts, {})));
 
-const configured = (baseUrl: string, key: string): ConfigProvider.ConfigProvider =>
-  ConfigProvider.fromUnknown({ OPENROUTER_BASE_URL: baseUrl, OPENROUTER_API_KEY: key });
-
-const askWith = (
-  key: string,
-): Effect.Effect<DecisionResponse, Config.ConfigError | string, HttpClient.HttpClient> =>
-  Effect.gen(function* ask() {
-    const provider = configured("/api/v1/", key);
-    const endpoint = yield* openrouterEndpoint.parse(provider);
-    return yield* sendOpenrouter(endpoint, WIRE).pipe(
-      Effect.provideService(ConfigProvider.ConfigProvider, provider),
-    );
+const askWith = Effect.fn(function* askWith(key: string) {
+  const provider = ConfigProvider.fromUnknown({
+    OPENROUTER_BASE_URL: "/api/v1/",
+    OPENROUTER_API_KEY: key,
   });
+  const endpoint = yield* openrouter.endpoint.parse(provider);
+  return yield* openrouterTransport
+    .send({ endpoint, cwd: "." }, WIRE)
+    .pipe(Effect.provideService(ConfigProvider.ConfigProvider, provider));
+});
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.sends-bearer-and-drops-refusals */
-const sendsBearerAndDropsRefusals = Effect.gen(function* check() {
+/** @hime5 oxlint-plugin-decision.test.openrouter.sends-bearer */
+const sendsBearer = Effect.gen(function* check() {
   yield* Ref.set(calls, []);
   const response = yield* askWith(KEY);
-  deepStrictEqual(response, {
-    model: "typesafe/jev-1.16-20260917",
-    answers: { first: { type: "noul", noul: LIKELY } },
-  });
+  deepStrictEqual(response, { model: "typesafe/jev-1.16-20260917", answers: ANSWERS });
   const logged = yield* Ref.get(calls);
-  deepStrictEqual(
-    pipe(
-      logged,
-      Arr.map(({ url, authorization, model }) => ({ url, authorization, model })),
-    ),
-    [{ url: "/api/v1/decisions", authorization: `Bearer ${KEY}`, model: WIRE.model }],
-  );
+  deepStrictEqual(logged, [
+    { url: "/api/v1/decisions", authorization: `Bearer ${KEY}`, model: WIRE.model },
+  ]);
 });
 
 /** @hime5 oxlint-plugin-decision.test.openrouter.reports-error-message */
-const reportsErrorMessage = askWith("wrong").pipe(
-  Effect.flip,
-  Effect.map((failure) => Str.includes("No auth credentials found")(String(failure))),
-  Effect.tap((found) =>
-    Effect.sync(() => {
-      deepStrictEqual(found, true);
-    }),
-  ),
-);
+const reportsErrorMessage = Effect.gen(function* check() {
+  const failure = yield* Effect.flip(askWith("wrong"));
+  deepStrictEqual(failure, {
+    kind: "shut-out",
+    reason: "http 401: No auth credentials found",
+    retryAfterMs: Option.none(),
+  });
+});
 
 layer(MockLayer)("OpenRouter Decisions API", (it) => {
-  it.effect(
-    "sends the key as a bearer token and drops refused answers",
-    () => sendsBearerAndDropsRefusals,
-  );
+  it.effect("sends the key as a bearer token and hands on every answer", () => sendsBearer);
 
   it.effect("reports the message of an error body", () => reportsErrorMessage);
 });

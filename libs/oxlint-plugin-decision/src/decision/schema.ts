@@ -1,4 +1,4 @@
-import { Schema, Array as Arr, Record as Rec, pipe } from "effect";
+import { Schema, Array as Arr, Number as Num, Record as Rec, pipe } from "effect";
 
 /** @hime5 oxlint-plugin-decision.schema.none */
 const NONE = 0;
@@ -31,7 +31,11 @@ export const CutoffOffset = Schema.Finite.check(
 /** @hime5 oxlint-plugin-decision.schema.no-offset */
 const NO_OFFSET = 0;
 
-export const cutoffOf = (offset: number | undefined): number => BASE_CUTOFF + (offset ?? NO_OFFSET);
+/** @hime5 oxlint-plugin-decision.schema.cutoff-decimals */
+const CUTOFF_DECIMALS = 10;
+
+export const cutoffOf = (offset: number | undefined): number =>
+  Num.round(BASE_CUTOFF + (offset ?? NO_OFFSET), CUTOFF_DECIMALS);
 
 /** @hime5 oxlint-plugin-decision.schema.target */
 export const TargetSchema = Schema.Enum({

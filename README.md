@@ -37,7 +37,7 @@ export default defineConfig({
 });
 ```
 
-Running `oxlint` now sends each matching file or call to the model and reports the ones it flags. The rules of one file share a single request, so turning on more rules adds none.
+Running `oxlint` now sends each matching file or call to the model and reports the ones it flags. Answers are saved in the project, so the next run asks only about code that changed.
 
 ## Write your own rules
 

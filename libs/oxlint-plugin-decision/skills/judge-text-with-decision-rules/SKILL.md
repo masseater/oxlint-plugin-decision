@@ -5,7 +5,7 @@ description: Use when a script or CI step must check text that Oxlint does not l
 
 # judge-text-with-decision-rules
 
-`judgeText` asks one question about one text and returns `violation` with the line, `pass`, or `unknown` with the reason. It is synchronous and never throws for a failed request; it throws only for a model id it does not accept.
+`judgeText` asks one question about one text and returns `violation` with the line, `pass`, or `unknown` with the reason. It is synchronous and never throws for a failed request; it throws only for an input it does not accept, such as an unknown model id, an empty question or a `cutoffOffset` outside -0.4 to 0.1.
 
 ## Setup
 
@@ -143,4 +143,4 @@ Without credentials, or in CI without `ci`, every text is `unknown` and the chec
 - [README](../../README.md)
 - [judge-text.ts](../../src/judge-text.ts)
 - [runtime.ts](../../src/decision/runtime.ts)
-- [cache.ts](../../src/serve-decisions/cache.ts)
+- [database.ts](../../src/saved-answers/database.ts)

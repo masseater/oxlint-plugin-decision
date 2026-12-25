@@ -1,10 +1,17 @@
 import { OPENROUTER_MODEL } from "#/decision/index.ts";
-import { syncProvider } from "#/sync-provider.ts";
+import type { DecisionProvider } from "#/decision/index.ts";
+import { baseUrlFrom } from "#/providers/base-url.ts";
 
 /** @hime5 oxlint-plugin-decision.openrouter.provider */
-export const openrouter = syncProvider({
+export const openrouter: DecisionProvider = {
   name: "openrouter",
-  worker: "providers/openrouter/worker",
   requiredEnv: ["OPENROUTER_API_KEY"],
   models: OPENROUTER_MODEL,
-});
+  endpoint: baseUrlFrom({
+    env: "OPENROUTER_BASE_URL",
+    fallback: "https://openrouter.ai/api/v1",
+  }),
+};
+
+/** @internal */
+export { openrouterTransport } from "./transport.ts";

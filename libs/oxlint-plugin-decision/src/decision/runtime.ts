@@ -70,13 +70,18 @@ export const isSwitchedOff = (): boolean =>
 /** @hime5 oxlint-plugin-decision.runtime.switched-off */
 export const SWITCHED_OFF_NOTICE = `${SWITCH_ENV} is ${SWITCHED_OFF}, so no decision model is asked.`;
 
+/** @hime5 oxlint-plugin-decision.runtime.off-values */
+const OFF_VALUES: ReadonlySet<string> = new Set(["0", "false", "off", "no"]);
+
+export const isOffValue = (value: string): boolean => OFF_VALUES.has(Str.toLowerCase(value));
+
 export const unsetEnvOf = (names: readonly string[]): readonly string[] =>
   pipe(
     names,
     Arr.filter((name) => Option.isNone(envOf(name))),
   );
 
-const inCi = (): boolean => Option.isSome(envOf("CI"));
+const inCi = (): boolean => Option.exists(envOf("CI"), (value) => !isOffValue(value));
 
 export const failsInCi = (options: Pick<ResolvedOptions, "ci">): boolean =>
   options.ci === CiBehaviorSchema.enums.fail && inCi();

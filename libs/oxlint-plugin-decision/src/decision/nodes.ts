@@ -1,5 +1,5 @@
 import type { Location } from "@oxlint/plugins";
-import { Option, String as Str, Record as Rec } from "effect";
+import { Option, String as Str, Record as Rec, pipe } from "effect";
 
 import type { AstNode, Target } from "./types.ts";
 
@@ -53,9 +53,16 @@ export const snippetNodeFor = (node: AstNode): AstNode =>
     Option.getOrElse((): AstNode => node),
   );
 
+/** @hime5 oxlint-plugin-decision.nodes.line-terminator */
+const LINE_TERMINATOR = /[\n\r\u2028\u2029]/u;
+
 const headOf = (text: string, line: number, column: number): Location => {
-  const [first] = Str.split(text, "\n");
-  return { start: { line, column }, end: { line, column: column + first.length } };
+  const width = pipe(
+    text,
+    Str.search(LINE_TERMINATOR),
+    Option.getOrElse(() => text.length),
+  );
+  return { start: { line, column }, end: { line, column: column + width } };
 };
 
 /** @hime5 oxlint-plugin-decision.nodes.report-loc */

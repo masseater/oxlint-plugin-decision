@@ -1,6 +1,6 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
-import { Array as Arr, Option, pipe } from "effect";
+import { Array as Arr, Config, Option, pipe } from "effect";
 import { array, constantFrom, integer, oneof, record } from "fast-check";
 
 import { CLEF_MODEL, JEV_MODEL, OPENROUTER_MODEL } from "./models.ts";
@@ -94,8 +94,7 @@ const providerOf = (name: string, models: RegExp): DecisionProvider => ({
   name,
   requiredEnv: [],
   models,
-  decide: () => ({ ok: false, reason: "not asked here" }),
-  decideAll: () => [],
+  endpoint: Config.succeed("https://decisions.test"),
 });
 
 /** @hime5 oxlint-plugin-decision.test.options.providers */

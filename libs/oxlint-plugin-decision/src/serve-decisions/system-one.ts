@@ -1,41 +1,37 @@
-import { Effect, Option, Record as Rec, Schedule, Schema, pipe } from "effect";
+import { Effect, Option, Schema, String as Str, pipe } from "effect";
 import type { Redacted } from "effect";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import type { HttpClientResponse } from "effect/http";
 
-import { OUT_OF_BUDGET } from "#/decision/index.ts";
-import type { DecisionResponse, WireRequest } from "#/decision/index.ts";
-import { WireAnswer, errorMessageOf, isAnswered } from "#/read-answer.ts";
+import type { WireRequest } from "#/decision/index.ts";
+import { errorMessageOf } from "#/read-answer.ts";
+
+import { failedBecause, httpFailure, networkFailure } from "./send-failure.ts";
+import type { SendFailure } from "./send-failure.ts";
 
 /** @hime5 oxlint-plugin-decision.system-one.first-redirect */
 const FIRST_REDIRECT = 300;
 
-/** @hime5 oxlint-plugin-decision.system-one.transient */
-const TRANSIENT = /^http (?:408|429|5\d\d):/u;
-
-/** @hime5 oxlint-plugin-decision.system-one.retry-initial-ms */
-const RETRY_INITIAL_MS = 10;
-
-/** @hime5 oxlint-plugin-decision.system-one.retry-exponent */
-const RETRY_EXPONENT = 2;
-
 /** @hime5 oxlint-plugin-decision.system-one.decisions-schema */
 const Decisions = Schema.Struct({
-  model: Schema.String,
-  answers: Schema.Record(Schema.String, WireAnswer),
+  model: Schema.optional(Schema.String),
+  answers: Schema.Record(Schema.String, Schema.Unknown),
 });
 
 /** @hime5 oxlint-plugin-decision.system-one.envelope-schema */
 const Envelope = Schema.Struct({ result: Decisions });
 
-const failureOf = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<never, string> =>
-  response.json.pipe(
-    Effect.option,
-    Effect.flatMap((body) =>
-      Effect.fail(
-        `http ${String(response.status)}: ${body.pipe(Option.getOrUndefined, errorMessageOf)}`,
-      ),
-    ),
-  );
+/** @hime5 oxlint-plugin-decision.system-one.error-status */
+const ErrorStatus = Schema.Struct({ error: Schema.Struct({ code: Schema.Int }) });
+
+/**
+ * @hime5 oxlint-plugin-decision.system-one.decision-response
+ * @internal
+ */
+export interface DecisionResponse {
+  readonly model: string;
+  readonly answers: Readonly<Record<string, unknown>>;
+}
 
 /**
  * @hime5 oxlint-plugin-decision.system-one.system-one-call
@@ -49,34 +45,57 @@ export interface SystemOneCall {
   readonly envelope: boolean;
 }
 
-const decodeEnvelope = HttpClientResponse.schemaBodyJson(Envelope);
+const decodeEnvelope = Schema.decodeUnknownEffect(Envelope);
 
-const decodeDecisions = HttpClientResponse.schemaBodyJson(Decisions);
+const decodeDecisions = Schema.decodeUnknownEffect(Decisions);
 
-const invalid = ({ message }: Readonly<{ message: string }>): string =>
-  `invalid response: ${message}`;
+const decodeErrorStatus = Schema.decodeUnknownOption(ErrorStatus);
 
-const decisionsOf = (
-  response: HttpClientResponse.HttpClientResponse,
+const decodeBody = Schema.decodeOption(Schema.fromJsonString(Schema.Unknown));
+
+const decisionsIn = (
+  body: unknown,
   envelope: boolean,
-): Effect.Effect<typeof Decisions.Type, string> => {
+): Effect.Effect<typeof Decisions.Type, Schema.SchemaError> => {
   if (envelope) {
-    return decodeEnvelope(response).pipe(
-      Effect.mapBoth({ onSuccess: ({ result }) => result, onFailure: invalid }),
-    );
+    return Effect.map(decodeEnvelope(body), ({ result }) => result);
   }
-  return decodeDecisions(response).pipe(Effect.mapError(invalid));
+  return decodeDecisions(body);
 };
 
-const isTransient = (error: string): boolean => TRANSIENT.test(error) && !OUT_OF_BUDGET.test(error);
+const statusIn = (body: unknown, status: number): number =>
+  Option.match(decodeErrorStatus(body), {
+    onNone: () => status,
+    onSome: ({ error }) => error.code,
+  });
+
+const readDecisions = Effect.fn(function* readDecisions(
+  response: HttpClientResponse.HttpClientResponse,
+  { model, envelope }: SystemOneCall,
+) {
+  const text = yield* Effect.mapError(response.text, networkFailure);
+  const body = Option.getOrNull(decodeBody(text));
+  if (response.status >= FIRST_REDIRECT || Option.isSome(errorMessageOf(body))) {
+    const status = statusIn(body, response.status);
+    return yield* Effect.fail(httpFailure({ response, status, text, body }));
+  }
+  const decisions = yield* Effect.mapError(decisionsIn(body, envelope), ({ message }) =>
+    failedBecause(`invalid response: ${message}`),
+  );
+  const served = pipe(
+    Option.fromUndefinedOr(decisions.model),
+    Option.filter(Str.isNonEmpty),
+    Option.getOrElse(() => model),
+  );
+  return { model: served, answers: decisions.answers } satisfies DecisionResponse;
+});
 
 /** @internal */
-export const sendSystemOne = Effect.fn(function* sendSystemOne(
+export const sendSystemOne = (
   call: SystemOneCall,
   wire: WireRequest,
-) {
-  const client = yield* HttpClient.HttpClient;
-  const response = yield* HttpClientRequest.post(call.url).pipe(
+): Effect.Effect<DecisionResponse, SendFailure, HttpClient.HttpClient> =>
+  HttpClientRequest.post(call.url).pipe(
     HttpClientRequest.bearerToken(call.token),
     HttpClientRequest.setHeaders(call.headers),
     HttpClientRequest.bodyJsonUnsafe({
@@ -84,17 +103,7 @@ export const sendSystemOne = Effect.fn(function* sendSystemOne(
       state: wire.state,
       questions: wire.questions,
     }),
-    client.execute,
-    Effect.mapError(({ message }) => `network: ${message}`),
-    Effect.filterOrElse((sent) => sent.status < FIRST_REDIRECT, failureOf),
-    Effect.retry({
-      schedule: Schedule.exponential(RETRY_INITIAL_MS, RETRY_EXPONENT),
-      while: isTransient,
-    }),
+    HttpClient.execute,
+    Effect.mapError(networkFailure),
+    Effect.flatMap((response) => readDecisions(response, call)),
   );
-  const decisions = yield* decisionsOf(response, call.envelope);
-  return {
-    model: decisions.model,
-    answers: pipe(decisions.answers, Rec.filter(isAnswered)),
-  } satisfies DecisionResponse;
-});

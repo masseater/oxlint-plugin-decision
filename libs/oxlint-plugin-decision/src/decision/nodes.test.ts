@@ -28,10 +28,14 @@ const MOST_COLUMNS = 40;
 /** @hime5 oxlint-plugin-decision.test.nodes.targets */
 const TARGETS: readonly Target[] = ["function", "file", "jsx", "call"];
 
+/** @hime5 oxlint-plugin-decision.test.nodes.line-terminators */
+const LINE_TERMINATORS: readonly string[] = ["\n", "\r", "\r\n", "\u2028", "\u2029"];
+
 /** @hime5 oxlint-plugin-decision.test.nodes.placed */
 interface Placed {
   readonly target: Target;
   readonly lines: readonly string[];
+  readonly terminator: string;
   readonly line: number;
   readonly column: number;
 }
@@ -126,7 +130,7 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
   );
 
 /** @hime5 oxlint-plugin-decision.test.nodes.line-arbitrary */
-const lineArbitrary = string().map(Str.replaceAll("\n", ""));
+const lineArbitrary = string().map(Str.replaceAll(/[\n\r\u2028\u2029]/gu, ""));
 
 /** @hime5 oxlint-plugin-decision.test.nodes.line-number-arbitrary */
 const lineNumberArbitrary = nat({ max: MOST_LINES }).map((line) => line + ONE);
@@ -138,12 +142,13 @@ oracleProperty<Placed, Location>({
     statement:
       "A finding underlines the first line of a function, line 1 of a file, the opening tag of a JSX element and the whole of a call.",
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
-    limits: "Lines that end with a line feed.",
+    limits: "Lines that end with one of the line terminators of JavaScript.",
   },
   histories: {
     arbitrary: record({
       target: constantFrom(...TARGETS),
       lines: array(lineArbitrary, { minLength: ONE, maxLength: MOST_LINES }),
+      terminator: constantFrom(...LINE_TERMINATORS),
       line: lineNumberArbitrary,
       column: nat({ max: MOST_COLUMNS }),
     }),
@@ -152,7 +157,7 @@ oracleProperty<Placed, Location>({
   },
   model: underlinedOf,
   driver: (plan, observe) => {
-    const text = pipe(plan.lines, Arr.join("\n"));
+    const text = pipe(plan.lines, Arr.join(plan.terminator));
     observe("loc", REPORT_LOC[plan.target](placedNode(plan), text));
   },
   check: (_plan, observations, loc) =>

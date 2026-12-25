@@ -1,7 +1,7 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
+import { SqliteClient } from "@effect/sql-sqlite-node";
 import { assert, layer } from "@effect/vitest";
-import { localStore } from "@r_masseater/node-repo/local-state";
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
@@ -14,7 +14,6 @@ import {
   Layer,
   Number as Num,
   Option,
-  Order,
   Path,
   Predicate,
   Record as Rec,
@@ -27,23 +26,11 @@ import {
 import type { PlatformError, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
-import { KeyValueStore } from "effect/persistence";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
 import { PREFIX } from "#/decision/index.ts";
 import type { CiBehavior, DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
-
-const inAnswers =
-  (cwd: string) =>
-  <Value, Failure>(
-    use: (store: KeyValueStore.KeyValueStore) => Effect.Effect<Value, Failure>,
-  ): Effect.Effect<Value> =>
-    KeyValueStore.KeyValueStore.pipe(
-      Effect.flatMap(use),
-      Effect.provide([localStore({ in: `${cwd}/node_modules/.cache/${PREFIX}`, name: "answers" })]),
-      Effect.orDie,
-    );
 
 /** @hime5 oxlint-plugin-decision.test.refinement.passed-env */
 const PASSED_ENV: readonly string[] = [
@@ -690,9 +677,6 @@ const CALL_LINE = 4;
 /** @hime5 oxlint-plugin-decision.test.refinement.refined-line */
 const REFINED_LINE = 604;
 
-/** @hime5 oxlint-plugin-decision.test.refinement.none */
-const NONE = 0;
-
 /** @hime5 oxlint-plugin-decision.test.refinement.one */
 const ONE = 1;
 
@@ -845,35 +829,26 @@ const retriesMalformed = ({ token, text, line, requests }: MissingOnce): MockTes
     }),
   );
 
-/** @hime5 oxlint-plugin-decision.test.refinement.cached-answer-schema */
-const CachedAnswer = Schema.fromJsonString(
-  Schema.Struct({ model: Schema.String, answer: Schema.Struct({ type: Schema.String }) }),
-);
+/** @hime5 oxlint-plugin-decision.test.refinement.unknown-line */
+const UNKNOWN_LINE = toJson({ type: "choice", choice: "L999999" });
 
-const corruptChoice =
-  (cwd: string) =>
-  (key: string): Effect.Effect<number> =>
-    Effect.gen(function* corrupt() {
-      const raw = yield* inAnswers(cwd)((store) => store.get(key));
-      const entry = yield* Schema.decodeEffect(CachedAnswer)(raw ?? "");
-      if (entry.answer.type !== "choice") {
-        return NONE;
-      }
-      const answer = { type: "choice", choice: "L999999" };
-      const text = yield* Schema.encodeEffect(CachedAnswer)({ ...entry, answer });
-      yield* inAnswers(cwd)((store) => store.set(key, text));
-      return ONE;
-    }).pipe(Effect.orDie);
+const corruptChoices = (cwd: string): Effect.Effect<number> =>
+  Effect.gen(function* corrupt() {
+    const filename = `${cwd}/node_modules/.cache/${PREFIX}/answers.db`;
+    const context = yield* Layer.build(SqliteClient.layer({ filename }));
+    const sql = Context.get(context, SqliteClient.SqliteClient);
+    const { length } =
+      yield* sql`UPDATE answers SET answer = ${UNKNOWN_LINE} WHERE json_extract(answer, '$.type') = 'choice' RETURNING key`;
+    return length;
+  }).pipe(Effect.scoped, Effect.orDie);
 
 /** @hime5 oxlint-plugin-decision.test.refinement.retries-corrupt-cache */
 const retriesCorruptCache = Effect.scoped(
   Effect.gen(function* test() {
     const project = yield* locationProject({ text: LARGE_SOURCE });
     assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
-    const entries = yield* inAnswers(project.cwd)((store) => store.keys);
-    const corruptions = pipe(entries, Arr.map(corruptChoice(project.cwd)));
-    const corrupted = yield* Effect.all(corruptions, { concurrency: 1 });
-    assert.deepStrictEqual(Arr.sort(corrupted, Order.Number), [NONE, ONE, ONE]);
+    const corrupted = yield* corruptChoices(project.cwd);
+    assert.strictEqual(corrupted, TWO);
     assert.deepStrictEqual(lineOf((yield* project.lint).diagnostics), Option.some(REFINED_LINE));
     assert.strictEqual((yield* loggedRequests).length, FOUR);
   }),

@@ -556,7 +556,7 @@ const askedTwins = Effect.gen(function* test() {
 /** @hime5 oxlint-plugin-decision.test.project.uncapped */
 const uncapped = Effect.gen(function* test() {
   const rows = pipe(
-    Arr.replicate('console.log("row", user.email, user.phone);', ROWS),
+    Arr.makeBy(ROWS, (row) => `console.log("row ${String(row)}", user.email, user.phone);`),
     Arr.join("\n"),
   );
   const env = yield* mockEnv("test-key");
@@ -630,7 +630,7 @@ const contextFor = (
       const requests = yield* loggedRequests;
       return Arr.head(requests).pipe(
         Option.flatMap(({ body }) => Option.fromUndefinedOr(body.state.contexts)),
-        Option.flatMap((contexts) => Option.fromUndefinedOr(contexts["s0"])),
+        Option.flatMap((contexts) => Option.fromUndefinedOr(contexts["c0"])),
       );
     }),
   );

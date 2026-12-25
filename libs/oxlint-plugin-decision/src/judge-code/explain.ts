@@ -8,27 +8,18 @@ import {
   Function as Fn,
   Match,
   Option,
-  Predicate,
   String as Str,
-  Record as Rec,
   pipe,
 } from "effect";
 
-import { refAt, envOf, snippetRequestsFor } from "#/decision/index.ts";
-import type {
-  Answer,
-  Answers,
-  DecisionRequest,
-  ExplainSetting,
-  Match as RuleMatch,
-  Question,
-  Verdict,
-  WireRequest,
-} from "#/decision/index.ts";
+import { envOf, isOffValue, questionAt } from "#/decision/index.ts";
+import type { ExplainSetting, Settled } from "#/decision/index.ts";
 import { probabilitiesOf as probabilitiesIn } from "#/read-answer.ts";
 
 import { asText } from "./explain-text.ts";
-import type { Explanation } from "./explain-text.ts";
+import type { ExplainQuestion, Explanation } from "./explain-text.ts";
+import { verdictIn } from "./judge-matches.ts";
+import type { AskedAbout, Judged } from "./judge-matches.ts";
 
 type ExplainFormat = Extract<ExplainSetting, string>;
 
@@ -38,14 +29,8 @@ type ExplainMode = "off" | ExplainFormat;
 /** @hime5 oxlint-plugin-decision.explain.env-var */
 const EXPLAIN_ENV = "OXLINT_DECISION_EXPLAIN";
 
-/** @hime5 oxlint-plugin-decision.explain.off-values */
-const OFF_VALUES: ReadonlySet<string> = new Set(["0", "false", "off", "no"]);
-
 /** @hime5 oxlint-plugin-decision.explain.state-head-chars */
 const STATE_HEAD_CHARS = 60;
-
-/** @hime5 oxlint-plugin-decision.explain.option-separator */
-const OPTION_SEPARATOR = "__";
 
 /** @hime5 oxlint-plugin-decision.explain.first */
 const FIRST = 1;
@@ -58,32 +43,21 @@ const COLUMN_BASE = 1;
 
 /** @hime5 oxlint-plugin-decision.explain.outcome */
 export interface Outcome {
-  readonly served: string;
-  readonly answers: Answers;
-  readonly cached: boolean | undefined;
-  readonly verdict: Option.Option<Verdict>;
+  readonly loc: Location;
   readonly reported: boolean;
 }
 
 /** @hime5 oxlint-plugin-decision.explain.explainer */
 export interface Explainer {
-  readonly outcome: (match: RuleMatch, at: Placed, outcome: Outcome) => void;
-  readonly failure: (matches: readonly RuleMatch[], reason: string) => void;
+  readonly outcome: (judged: Judged, outcome: Outcome) => void;
+  readonly failure: (judged: Judged, reason: string) => void;
 }
 
-/** @hime5 oxlint-plugin-decision.explain.placed */
-export interface Placed {
-  readonly ref: string;
-  readonly loc: Location;
-}
-
-/** @hime5 oxlint-plugin-decision.explain.explain-pass */
-export interface ExplainPass {
+/** @hime5 oxlint-plugin-decision.explain.explain-run */
+export interface ExplainRun {
   readonly setting: ExplainSetting;
   readonly cwd: string;
   readonly filename: string;
-  readonly model: string;
-  readonly request: DecisionRequest;
   readonly durationMs: number;
 }
 
@@ -112,86 +86,71 @@ const fromSetting = (setting: ExplainSetting): ExplainMode =>
 const fromEnv = (value: string): ExplainMode =>
   Match.value(Str.toLowerCase(value)).pipe(
     Match.when("json", (): ExplainMode => "json"),
-    Match.when(
-      (lower) => OFF_VALUES.has(lower),
-      (): ExplainMode => "off",
-    ),
+    Match.when(isOffValue, (): ExplainMode => "off"),
     Match.orElse((): ExplainMode => "text"),
   );
 
 const explainModeOf = (setting: ExplainSetting): ExplainMode =>
   Option.match(envOf(EXPLAIN_ENV), { onNone: () => fromSetting(setting), onSome: fromEnv });
 
-const probabilitiesOf = (answer: Answer | undefined): Readonly<Record<string, number>> =>
-  Option.fromUndefinedOr(answer).pipe(
-    Option.flatMap(probabilitiesIn),
-    Option.getOrElse(() => ({})),
-  );
+const probabilitiesOf = (settled: Settled): Readonly<Record<string, number>> => {
+  if (settled.ok) {
+    return Option.getOrElse(probabilitiesIn(settled.answer), () => ({}));
+  }
+  return {};
+};
 
-const asksAbout = (ref: string, id: string): boolean =>
-  pipe(Str.split(id, OPTION_SEPARATOR), Arr.take(FIRST), Arr.contains(ref));
-
-const askedAbout =
-  (ref: string) =>
-  (wire: WireRequest): readonly (readonly [string, Question])[] =>
-    pipe(
-      Rec.toEntries(wire.questions),
-      Arr.filter(([id]) => asksAbout(ref, id)),
-    );
-
-const sentFor = (
-  sent: readonly WireRequest[],
-  ref: string,
-): readonly (readonly [string, Question])[] => pipe(sent, Arr.flatMap(askedAbout(ref)));
-
-const stateTextOf = (sent: readonly WireRequest[], ref: string, snippet: string): string =>
-  Arr.findFirst(sent, (wire) => Arr.isReadonlyArrayNonEmpty(askedAbout(ref)(wire))).pipe(
-    Option.map(({ state }) => state),
-    Option.filter(Predicate.isString),
-    Option.getOrElse(() => snippet),
-  );
+const explained =
+  (index: number) =>
+  ({ ask, settled }: AskedAbout): ExplainQuestion => {
+    const snippet = `s${String(index)}`;
+    const { instructions } = questionAt(ask, { snippet, context: `c${String(index)}` });
+    return {
+      id: Match.value(ask.about.kind).pipe(
+        Match.when("line", () => `${snippet}_location`),
+        Match.orElse(() => snippet),
+      ),
+      question: instructions,
+      probabilities: probabilitiesOf(settled),
+    };
+  };
 
 const summaryOf = (text: string): Explanation["state"] => ({
   chars: text.length,
   head: Str.slice(START, STATE_HEAD_CHARS)(Str.trim(Str.replaceAll(/\s+/gu, " ")(text))),
 });
 
-type Base = Pick<
-  Explanation,
-  "file" | "line" | "column" | "rule" | "model" | "cutoff" | "durationMs" | "state" | "questions"
->;
+const askedAbout = ({ verdict, line }: Judged): readonly AskedAbout[] => [
+  verdict,
+  ...Option.toArray(line),
+];
 
-/** @hime5 oxlint-plugin-decision.explain.sent */
-interface Sent {
-  readonly pass: ExplainPass;
-  readonly sent: readonly WireRequest[];
-}
+type Base = Omit<Explanation, "served" | "cached" | "verdict" | "reported" | "error">;
 
-const baseOf = (
-  { pass, sent }: Sent,
-  match: RuleMatch,
-  { ref, loc }: Placed,
-): ((answers: Answers) => Base) => {
-  const questions = sentFor(sent, ref);
-  return (answers) => ({
-    file: relativeTo(pass.cwd, pass.filename),
-    line: loc.start.line,
-    column: loc.start.column + COLUMN_BASE,
-    rule: match.rule.id,
-    model: pass.model,
-    cutoff: match.rule.cutoff,
-    durationMs: pass.durationMs,
-    state: summaryOf(stateTextOf(sent, ref, match.snippet)),
-    questions: pipe(
-      questions,
-      Arr.map(([id, question]) => ({
-        id,
-        question: question.instructions,
-        probabilities: probabilitiesOf(answers[id]),
-      })),
-    ),
-  });
+const baseOf = (run: ExplainRun, judged: Judged, loc: Location): Base => ({
+  file: relativeTo(run.cwd, run.filename),
+  line: loc.start.line,
+  column: loc.start.column + COLUMN_BASE,
+  rule: judged.match.rule.id,
+  model: judged.model.id,
+  cutoff: judged.match.rule.cutoff,
+  durationMs: run.durationMs,
+  state: summaryOf(judged.match.snippet),
+  questions: pipe(askedAbout(judged), Arr.map(explained(judged.index))),
+});
+
+const servedBy = ({ model, verdict: { settled } }: Judged): Pick<Explanation, "served"> => {
+  if (settled.ok) {
+    return { served: `${model.provider.name}/${settled.model}` };
+  }
+  return {};
 };
+
+const isCached = (judged: Judged): boolean =>
+  pipe(
+    askedAbout(judged),
+    Arr.every(({ settled }) => settled.ok && settled.cached),
+  );
 
 const printerFor =
   (mode: ExplainFormat) =>
@@ -203,27 +162,23 @@ const printerFor =
     Effect.runFork(Console.error(line));
   };
 
-const explaining = (pass: ExplainPass, mode: ExplainFormat): Explainer => {
-  const sent = snippetRequestsFor(pass.request);
+const explaining = (run: ExplainRun, mode: ExplainFormat): Explainer => {
   const print = printerFor(mode);
   return {
-    outcome: (match, at, { served, answers, cached, verdict, reported }): void => {
+    outcome: (judged, { loc, reported }): void => {
       print({
-        ...baseOf({ pass, sent }, match, at)(answers),
-        served,
-        ...Option.match(Option.fromUndefinedOr(cached), {
+        ...baseOf(run, judged, loc),
+        ...servedBy(judged),
+        cached: isCached(judged),
+        ...Option.match(verdictIn(judged.verdict), {
           onNone: () => ({}),
-          onSome: (hit) => ({ cached: hit }),
+          onSome: (verdict) => ({ verdict }),
         }),
-        ...Option.match(verdict, { onNone: () => ({}), onSome: (found) => ({ verdict: found }) }),
         reported,
       });
     },
-    failure: (matches, reason): void => {
-      for (const [index, match] of matches.entries()) {
-        const at = { ref: refAt(index), loc: match.loc };
-        print({ ...baseOf({ pass, sent }, match, at)({}), reported: false, error: reason });
-      }
+    failure: (judged, reason): void => {
+      print({ ...baseOf(run, judged, judged.match.loc), reported: false, error: reason });
     },
   };
 };
@@ -231,8 +186,8 @@ const explaining = (pass: ExplainPass, mode: ExplainFormat): Explainer => {
 /** @hime5 oxlint-plugin-decision.explain.silent */
 const SILENT: Explainer = { outcome: Fn.constVoid, failure: Fn.constVoid };
 
-export const explainerFor = (pass: ExplainPass): Explainer =>
-  Match.value(explainModeOf(pass.setting)).pipe(
+export const explainerFor = (run: ExplainRun): Explainer =>
+  Match.value(explainModeOf(run.setting)).pipe(
     Match.when("off", () => SILENT),
-    Match.orElse((mode) => explaining(pass, mode)),
+    Match.orElse((mode) => explaining(run, mode)),
   );

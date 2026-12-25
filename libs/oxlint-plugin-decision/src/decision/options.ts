@@ -73,7 +73,7 @@ export const ModelSpecSchema = Schema.Union([
 const ONE = 1;
 
 /** @hime5 oxlint-plugin-decision.options.positive-int */
-const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(ONE));
+export const PositiveInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(ONE));
 
 /** @hime5 oxlint-plugin-decision.options.rule-id */
 const RuleId = Schema.NonEmptyString.check(
@@ -93,7 +93,7 @@ const OptionsSchema = Schema.Struct({
 const EnvNames = Schema.NonEmptyString.pipe(Schema.Array);
 
 /** @hime5 oxlint-plugin-decision.options.location-schema */
-const LocationSchema = Schema.Struct({
+export const LocationSchema = Schema.Struct({
   question: Schema.NonEmptyString,
   cutoffOffset: Schema.optionalKey(CutoffOffset),
 });

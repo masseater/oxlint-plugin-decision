@@ -1,22 +1,26 @@
 import type { Context, VisitorWithHooks } from "@oxlint/plugins";
-import { Array as Arr, Option, Predicate, Record as Rec, pipe, Function as Fn } from "effect";
+import {
+  Array as Arr,
+  Function as Fn,
+  Option,
+  Predicate,
+  Record as Rec,
+  String as Str,
+  pipe,
+} from "effect";
 
 import {
-  commentedSnippetOf,
   contextOf,
-  lacksComment,
   isSelected,
   isSwitchedOff,
   unsetEnvOf,
+  snippetTextOf,
   SWITCHED_OFF_NOTICE,
   REPORT_LOC,
   TARGET_NODE_TYPES,
-  snippetNodeFor,
-  optionsError,
   truncateSnippet,
   missingEnvOf,
   failsInCi,
-  nowMs,
   OFF_IN_CI,
   offInCi,
   warnOnce,
@@ -30,40 +34,43 @@ import type {
   SelectedNode,
   Target,
 } from "#/decision/index.ts";
+import { startAsking } from "#/settle-asks/index.ts";
 
-import { reportModels } from "./report.ts";
-import type { ModelPass } from "./report.ts";
+import type { ModelPass } from "./judge-matches.ts";
+import { failForUnanswered, reportModels } from "./report.ts";
 
 /** @hime5 oxlint-plugin-decision.visitor.data-first-arity */
 const DATA_FIRST_ARITY = 2;
 
-/** @hime5 oxlint-plugin-decision.visitor.collected */
-export interface Collected {
+/** @hime5 oxlint-plugin-decision.visitor.file-start */
+const FILE_START = { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } } as const;
+
+/** @hime5 oxlint-plugin-decision.visitor.file-batch */
+export interface FileBatch {
   readonly options: ResolvedOptions;
   readonly contexts: Readonly<Record<string, Context>>;
   readonly rules: Readonly<Record<string, ResolvedRule>>;
   readonly matches: readonly Match[];
 }
 
-/** @hime5 oxlint-plugin-decision.visitor.file-batch */
-export interface FileBatch extends Collected {
+/** @hime5 oxlint-plugin-decision.visitor.open-batch */
+export interface OpenBatch extends FileBatch {
   readonly contexts: Record<string, Context>;
   readonly rules: Record<string, ResolvedRule>;
   readonly matches: Match[];
-  exiting: boolean;
-  exits: number;
 }
 
 /** @hime5 oxlint-plugin-decision.visitor.rule-file */
 export interface RuleFile {
-  readonly batch: FileBatch;
+  readonly batch: OpenBatch;
   readonly rule: ResolvedRule;
 }
 
 /** @hime5 oxlint-plugin-decision.visitor.shared-file */
 export interface SharedFile {
   readonly join: (context: Context, id: string) => RuleFile;
-  readonly leave: () => void;
+  readonly finish: () => void;
+  readonly drop: () => void;
 }
 
 /** @hime5 oxlint-plugin-decision.visitor.options-for */
@@ -75,22 +82,38 @@ export type RuleFor = (rule: ResolvedRule, options: unknown) => ResolvedRule;
 /** @hime5 oxlint-plugin-decision.visitor.raised-missing */
 const raisedMissing = new Set<string>();
 
-const isAvailable = (options: ResolvedOptions, { provider }: ModelRef): boolean => {
-  const missingNames = missingEnvOf(provider);
+const asks = ({ models }: ResolvedRule, model: ModelRef): boolean =>
+  pipe(
+    models,
+    Arr.some(({ id }) => id === model.id),
+  );
+
+const contextFor = ({ contexts, rules }: FileBatch, model: ModelRef): Option.Option<Context> =>
+  pipe(
+    Rec.values(rules),
+    Arr.findFirst((rule) => asks(rule, model)),
+    Option.flatMap(({ id }) => Rec.get(contexts, id)),
+  );
+
+const isAvailable = (batch: FileBatch, model: ModelRef): boolean => {
+  const { name } = model.provider;
+  const missingNames = missingEnvOf(model.provider);
   if (Arr.isReadonlyArrayEmpty(missingNames)) {
     return true;
   }
-  const missing = pipe(missingNames, Arr.join(", "));
-  if (!failsInCi(options)) {
-    warnOnce(`missing:${provider.name}`, `${missing} is not set, skipping ${provider.name} models`);
-  } else if (!raisedMissing.has(provider.name)) {
-    raisedMissing.add(provider.name);
-    throw optionsError(`${missing} is not set`);
+  const reason = `${pipe(missingNames, Arr.join(", "))} is not set`;
+  if (!failsInCi(batch.options)) {
+    warnOnce(`missing:${name}`, `${reason}, skipping ${name} models`);
+  } else if (!raisedMissing.has(name)) {
+    raisedMissing.add(name);
+    Option.map(contextFor(batch, model), (context) => {
+      failForUnanswered({ context, loc: FILE_START, reason, questions: `the ${name}` });
+    });
   }
   return false;
 };
 
-const availableModels = (batch: Collected): readonly ModelRef[] => {
+const availableModels = (batch: FileBatch): readonly ModelRef[] => {
   if (offInCi(batch.options)) {
     warnOnce("ci-off", OFF_IN_CI);
     return [];
@@ -102,141 +125,106 @@ const availableModels = (batch: Collected): readonly ModelRef[] => {
   );
   return pipe(
     Arr.fromIterable(new Map(models).values()),
-    Arr.filter((model) => isAvailable(batch.options, model)),
+    Arr.filter((model) => isAvailable(batch, model)),
   );
 };
 
-const snippetOf = (context: Context, node: AstNode): string => {
-  if (node.type === "Program") {
-    return context.sourceCode.text;
-  }
-  return context.sourceCode.getText(node);
-};
-
-const namedSnippetOf = (context: Context, node: AstNode): string => {
-  const named = snippetNodeFor(node);
-  if (named === node) {
-    return snippetOf(context, node);
-  }
-  return context.sourceCode.getText(named);
-};
+const placeOf = (
+  { sourceCode }: Context,
+  node: AstNode,
+  rule: ResolvedRule,
+): Pick<Match, "rule" | "loc"> => ({
+  rule,
+  loc: REPORT_LOC[rule.target](node, pipe(sourceCode.text, Str.slice(...node.range))),
+});
 
 const matchOf = (
   context: Context,
   node: AstNode,
   { rule, options }: { readonly rule: ResolvedRule; readonly options: ResolvedOptions },
-): Match => {
-  const text = Option.getOrElse(commentedSnippetOf(context, node, rule), () =>
-    namedSnippetOf(context, node),
-  );
-  const surrounding = contextOf(context, node, rule.context ?? { scope: "node" });
-  return {
-    ...Option.match(surrounding, { onNone: () => ({}), onSome: (value) => ({ context: value }) }),
-    rule,
-    loc: REPORT_LOC[rule.target](node, snippetOf(context, node)),
+): Option.Option<Match> =>
+  Option.map(snippetTextOf(context, node, rule), (text) => ({
+    ...placeOf(context, node, rule),
+    ...Option.match(contextOf(context, node, rule.context ?? { scope: "node" }), {
+      onNone: () => ({}),
+      onSome: (value) => ({ context: value }),
+    }),
     snippet: truncateSnippet(text, options.maxSnippetChars),
     truncated: text.length > options.maxSnippetChars,
-  };
-};
+  }));
 
-const contextOfRule = (batch: Collected, id: string): Context =>
+const contextOfRule = (batch: FileBatch, id: string): Context =>
   Option.getOrThrow(Option.fromUndefinedOr(batch.contexts[id]));
 
-const finish = (batch: Collected): void => {
+const passesOf = (batch: FileBatch): readonly ModelPass[] =>
+  pipe(
+    availableModels(batch),
+    Arr.map((model) => ({
+      model,
+      matches: pipe(
+        batch.matches,
+        Arr.filter(({ rule }) => asks(rule, model)),
+      ),
+    })),
+    Arr.filter(({ matches }) => Arr.isReadonlyArrayNonEmpty(matches)),
+  );
+
+const reportBatch = (batch: FileBatch): void => {
   const [first] = Rec.values(batch.contexts);
-  if (Predicate.isUndefined(first)) {
+  const passes = passesOf(batch);
+  if (Predicate.isUndefined(first) || Arr.isReadonlyArrayEmpty(passes)) {
     return;
   }
-  const deadline = nowMs() + batch.options.timeoutMs;
-  const passes = pipe(
-    availableModels(batch),
-    Arr.flatMap((model): readonly ModelPass[] => {
-      const matches = pipe(
-        batch.matches,
-        Arr.filter(({ rule }) =>
-          pipe(
-            rule.models,
-            Arr.some(({ id }) => id === model.id),
-          ),
-        ),
-      );
-      return Arr.match(matches, {
-        onEmpty: () => [],
-        onNonEmpty: (some) => [
-          {
-            contextOf: (match) => contextOfRule(batch, match.rule.id),
-            filename: first.filename,
-            options: batch.options,
-            model,
-            matches: some,
-            deadline,
-          },
-        ],
-      });
-    }),
-  );
-  reportModels(passes);
+  const run = {
+    contextOf: (match: Match): Context => contextOfRule(batch, match.rule.id),
+    filename: first.filename,
+    options: batch.options,
+    asking: startAsking({ cwd: first.cwd, timeoutMs: batch.options.timeoutMs }),
+  };
+  reportModels(run, passes);
 };
 
-const ruleIn = (batch: Collected, id: string): ResolvedRule =>
+const ruleIn = (batch: FileBatch, id: string): ResolvedRule =>
   Option.getOrThrow(Arr.findFirst(batch.options.rules, (rule) => rule.id === id));
 
 export const sharedFile: {
   (ruleFor: RuleFor): (optionsFor: OptionsFor) => SharedFile;
   (optionsFor: OptionsFor, ruleFor: RuleFor): SharedFile;
 } = Fn.dual(DATA_FIRST_ARITY, (optionsFor: OptionsFor, ruleFor: RuleFor): SharedFile => {
-  let current: Option.Option<FileBatch> = Option.none();
-  const start = (context: Context): FileBatch => {
-    const batch: FileBatch = {
+  let current: Option.Option<OpenBatch> = Option.none();
+  const start = (context: Context): OpenBatch => {
+    const batch: OpenBatch = {
       options: optionsFor(context.settings),
       contexts: {},
       rules: {},
       matches: [],
-      exiting: false,
-      exits: 0,
     };
     current = Option.some(batch);
     return batch;
   };
+  const drop = (): void => {
+    current = Option.none();
+  };
   return {
     join: (context, id): RuleFile => {
-      const batch = Option.match(current, {
-        onNone: () => start(context),
-        onSome: (open) => {
-          if (open.exiting) {
-            return start(context);
-          }
-          return open;
-        },
-      });
+      const batch = Option.getOrElse(current, () => start(context));
       const [options] = context.options;
       const rule = ruleFor(ruleIn(batch, id), options);
       batch.contexts[id] = context;
       batch.rules[id] = rule;
       return { batch, rule };
     },
-    leave: (): void => {
-      if (Option.isNone(current)) {
-        return;
-      }
-      const batch = current.value;
-      batch.exits += 1;
-      if (batch.exits >= Rec.keys(batch.contexts).length) {
-        current = Option.none();
-      }
-      if (!batch.exiting) {
-        batch.exiting = true;
-        finish(batch);
-      }
+    finish: (): void => {
+      const finished = current;
+      drop();
+      pipe(finished, Option.map(reportBatch));
     },
+    drop,
   };
 });
 
 /** @hime5 oxlint-plugin-decision.visitor.visited */
 type Visited = SelectedNode & AstNode;
-
-const isSkipped = (context: Context, node: Visited, rule: ResolvedRule): boolean =>
-  !isSelected(context, node, rule) || lacksComment(context, node, rule);
 
 /** @hime5 oxlint-plugin-decision.visitor.rule-target */
 export interface RuleTarget {
@@ -266,10 +254,10 @@ export const visitorFor: {
           return;
         }
         const { batch, rule } = file.value;
-        if (isSkipped(context, node, rule)) {
-          return;
+        if (isSelected(context, node, rule)) {
+          const found = matchOf(context, node, { rule, options: batch.options });
+          batch.matches.push(...Option.toArray(found));
         }
-        batch.matches.push(matchOf(context, node, { rule, options: batch.options }));
       };
 
       const nodeTypes: readonly string[] = TARGET_NODE_TYPES[target];
@@ -289,7 +277,11 @@ export const visitorFor: {
         },
         "Program:exit": (): void => {
           file = Option.none();
-          shared.leave();
+          shared.finish();
+        },
+        after: (): void => {
+          file = Option.none();
+          shared.drop();
         },
       };
     },

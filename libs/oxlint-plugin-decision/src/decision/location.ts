@@ -13,7 +13,14 @@ import {
 
 import { choiceOf, probabilityOfChoice } from "#/read-answer.ts";
 
-import type { Answer, ChoiceQuestion, LineRange, RequestMatch, RuleLocation } from "./types.ts";
+import type {
+  Answer,
+  AskedLine,
+  ChoiceQuestion,
+  LineRange,
+  RequestMatch,
+  RuleLocation,
+} from "./types.ts";
 
 /** @hime5 oxlint-plugin-decision.location.data-first-arity */
 const DATA_FIRST_ARITY = 2;
@@ -113,46 +120,18 @@ export const locationCandidates: {
 );
 
 export const locationQuestion: {
-  (
-    ref: string,
-    candidates: Readonly<Record<string, LineRange>>,
-  ): (match: LocatedMatch) => ChoiceQuestion;
-  (
-    match: LocatedMatch,
-    ref: string,
-    candidates: Readonly<Record<string, LineRange>>,
-  ): ChoiceQuestion;
+  (ref: string): (asked: AskedLine) => ChoiceQuestion;
+  (asked: AskedLine, ref: string): ChoiceQuestion;
 } = Fn.dual(
-  DATA_FIRST_ARITY_3,
-  (
-    match: LocatedMatch,
-    ref: string,
-    candidates: Readonly<Record<string, LineRange>>,
-  ): ChoiceQuestion => ({
+  DATA_FIRST_ARITY,
+  ({ question, place, candidates }: AskedLine, ref: string): ChoiceQuestion => ({
     type: "choice",
-    instructions: `Consider only the numbered source in state.snippets.${ref}. If it violates this rule, select the line (or range containing that line) to annotate. Rule: ${match.rule.question} Location: ${match.rule.location.question} If multiple violations exist, select the earliest one. Select ${UNKNOWN_CHOICE} if no violation exists or its location is unclear.`,
+    instructions: `Consider only the numbered source in state.snippets.${ref}. If it violates this rule, select the line (or range containing that line) to annotate. Rule: ${question} Location: ${place} If multiple violations exist, select the earliest one. Select ${UNKNOWN_CHOICE} if no violation exists or its location is unclear.`,
     criteria: {
-      ...Rec.fromEntries(
-        pipe(
-          Rec.toEntries(candidates),
-          Arr.map(([key, range]) => [key, rangeLabel(range)]),
-        ),
-      ),
+      ...pipe(candidates, Rec.map(rangeLabel)),
       [UNKNOWN_CHOICE]: "No clear source location for this violation",
     },
   }),
-);
-
-export type ChoiceCriteria = ChoiceQuestion["criteria"];
-
-export const validChoice: {
-  (criteria: ChoiceCriteria): (answer: Answer | undefined) => boolean;
-  (answer: Answer | undefined, criteria: ChoiceCriteria): boolean;
-} = Fn.dual(DATA_FIRST_ARITY, (answer: Answer | undefined, criteria: ChoiceCriteria): boolean =>
-  Option.exists(
-    choiceOf(answer),
-    (chosen) => Rec.has(criteria, chosen.choice) && Option.isSome(probabilityOfChoice(chosen)),
-  ),
 );
 
 export const selectedLocation: {
