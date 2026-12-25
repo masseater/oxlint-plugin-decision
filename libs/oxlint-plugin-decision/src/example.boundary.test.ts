@@ -1,7 +1,7 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
+import { SqliteClient } from "@effect/sql-sqlite-node";
 import { assert, layer } from "@effect/vitest";
-import { localStore } from "@r_masseater/node-repo/local-state";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -23,7 +23,6 @@ import {
 import type { PlatformError, Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
-import { KeyValueStore } from "effect/persistence";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
@@ -37,17 +36,6 @@ import {
   DECISION_PLUGINS,
   PASSED_ENV,
 } from "./example.test.fixture.ts";
-
-const inAnswers =
-  (cwd: string) =>
-  <Value, Failure>(
-    use: (store: KeyValueStore.KeyValueStore) => Effect.Effect<Value, Failure>,
-  ): Effect.Effect<Value> =>
-    KeyValueStore.KeyValueStore.pipe(
-      Effect.flatMap(use),
-      Effect.provide([localStore({ in: `${cwd}/node_modules/.cache/${PREFIX}`, name: "answers" })]),
-      Effect.orDie,
-    );
 
 /** @hime5 oxlint-plugin-decision.test.example.env */
 type Env = Readonly<Record<string, string>>;
@@ -155,13 +143,16 @@ class MockTypesafe extends Context.Service<MockTypesafe, MockShape>()(
   "@r_masseater/oxlint-plugin-decision/example.boundary.test/MockTypesafe",
 ) {}
 
-const lookup = <Value>(
-  record: Readonly<Record<string, Value>>,
-  key: string,
-): Option.Option<Value> => Option.fromUndefinedOr(record[key]);
+/** @hime5 oxlint-plugin-decision.test.example.snippet-ref */
+const SNIPPET_REF = /(?:snippet "|state\.snippets\.)(?<ref>\w+)/u;
 
-const snippetOf = (body: Body, ref: string): string =>
-  Option.getOrElse(lookup(body.state.snippets, ref), () => "");
+const snippetFor = (body: Body, { instructions }: Question): string =>
+  Option.fromNullishOr(SNIPPET_REF.exec(instructions)).pipe(
+    Option.flatMap(({ groups }) => Option.fromUndefinedOr(groups)),
+    Option.flatMap(Rec.get("ref")),
+    Option.flatMap((ref) => Rec.get(body.state.snippets, ref)),
+    Option.getOrElse(() => ""),
+  );
 
 const scoreFor = (question: string, snippet: string): number =>
   Arr.findFirst(Rec.toEntries(MARKER_BY_QUESTION), ([topic]) => Str.includes(topic)(question)).pipe(
@@ -169,12 +160,12 @@ const scoreFor = (question: string, snippet: string): number =>
     Option.match({ onNone: () => NO, onSome: () => YES }),
   );
 
-const labelAnswer = (body: Body, ref: string, question: Question): unknown => {
+const labelAnswer = (body: Body, question: Question): unknown => {
   const labels = Option.fromUndefinedOr(question.criteria).pipe(
     Option.getOrElse(() => ({})),
     Rec.keys,
   );
-  const flagged = scoreFor(question.instructions, snippetOf(body, ref)) === YES;
+  const flagged = scoreFor(question.instructions, snippetFor(body, question)) === YES;
   const choice = Option.getOrElse(
     Bool.match(flagged, { onTrue: () => Arr.last(labels), onFalse: () => Arr.head(labels) }),
     () => UNKNOWN_CHOICE,
@@ -186,9 +177,10 @@ const answerOf =
   (body: Body) =>
   ([ref, question]: readonly [string, Body["questions"][string]]): readonly [string, unknown][] => {
     if (question.type !== "choice") {
-      return [[ref, { type: "noul", noul: scoreFor(question.instructions, snippetOf(body, ref)) }]];
+      const noul = scoreFor(question.instructions, snippetFor(body, question));
+      return [[ref, { type: "noul", noul }]];
     }
-    return [[ref, labelAnswer(body, ref, question)]];
+    return [[ref, labelAnswer(body, question)]];
   };
 
 const answer: {
@@ -562,15 +554,12 @@ const oneRequestPerFile = Effect.gen(function* test() {
 });
 
 const corruptCache = (root: string): Effect.Effect<void> =>
-  inAnswers(root)((store) =>
-    Effect.gen(function* corrupt() {
-      const keys = yield* store.keys;
-      yield* Effect.forEach(keys, (key) => store.set(key, "{}"), {
-        concurrency: 1,
-        discard: true,
-      });
-    }),
-  );
+  Effect.gen(function* corrupt() {
+    const filename = `${root}/node_modules/.cache/${PREFIX}/answers.db`;
+    const context = yield* Layer.build(SqliteClient.layer({ filename }));
+    const sql = Context.get(context, SqliteClient.SqliteClient);
+    yield* sql`UPDATE answers SET answer = '{}'`;
+  }).pipe(Effect.scoped, Effect.orDie);
 
 /** @hime5 oxlint-plugin-decision.test.example.caches-answers */
 const cachesAnswers = Effect.gen(function* test() {

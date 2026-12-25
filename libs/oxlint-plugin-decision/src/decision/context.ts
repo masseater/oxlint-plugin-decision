@@ -1,5 +1,5 @@
 import type { Context } from "@oxlint/plugins";
-import { Array as Arr, Option, Predicate, String as Str, pipe, Function as Fn } from "effect";
+import { Array as Arr, MutableRef, Option, String as Str, pipe, Function as Fn } from "effect";
 
 import { sourceLines } from "./location.ts";
 import { snippetNodeFor } from "./nodes.ts";
@@ -44,6 +44,25 @@ const enclosingText = (context: Context, node: AstNode, kind: EnclosingKind): st
     }),
   );
 
+/** @hime5 oxlint-plugin-decision.context.split-text */
+interface SplitText {
+  readonly text: string;
+  readonly lines: readonly string[];
+}
+
+/** @hime5 oxlint-plugin-decision.context.last-split */
+const lastSplit = MutableRef.make<SplitText>({ text: "", lines: [""] });
+
+const linesOf = (text: string): readonly string[] => {
+  const last = MutableRef.get(lastSplit);
+  if (last.text === text) {
+    return last.lines;
+  }
+  const lines = sourceLines(text);
+  MutableRef.set(lastSplit, { text, lines });
+  return lines;
+};
+
 const linesAround = (
   context: Context,
   node: AstNode,
@@ -52,7 +71,7 @@ const linesAround = (
     after = DEFAULT_LINES,
   }: { readonly before?: number; readonly after?: number },
 ): string => {
-  const lines = sourceLines(context.sourceCode.text);
+  const lines = linesOf(context.sourceCode.text);
   const first = Math.max(FIRST_LINE, node.loc.start.line - before);
   const last = Math.min(lines.length, node.loc.end.line + after);
   return pipe(
@@ -108,25 +127,25 @@ const commentedTextOf = (context: Context, node: AstNode): Option.Option<string>
   });
 };
 
-const isCommented = ({ context: wanted }: ResolvedRule): boolean =>
-  Predicate.isNotUndefined(wanted) && wanted.scope === "comment";
+const plainTextOf = (context: Context, node: AstNode): string => {
+  const named = snippetNodeFor(node);
+  if (named.type === "Program") {
+    return context.sourceCode.text;
+  }
+  return context.sourceCode.getText(named);
+};
 
-export const commentedSnippetOf: {
+export const snippetTextOf: {
   (node: AstNode, rule: ResolvedRule): (context: Context) => Option.Option<string>;
   (context: Context, node: AstNode, rule: ResolvedRule): Option.Option<string>;
 } = Fn.dual(
   DATA_FIRST_ARITY_3,
-  (context: Context, node: AstNode, rule: ResolvedRule): Option.Option<string> =>
-    Option.flatMap(Option.liftPredicate(rule, isCommented), () => commentedTextOf(context, node)),
-);
-
-export const lacksComment: {
-  (node: AstNode, rule: ResolvedRule): (context: Context) => boolean;
-  (context: Context, node: AstNode, rule: ResolvedRule): boolean;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
-  (context: Context, node: AstNode, rule: ResolvedRule): boolean =>
-    isCommented(rule) && Option.isNone(commentedTextOf(context, node)),
+  (context: Context, node: AstNode, rule: ResolvedRule): Option.Option<string> => {
+    if (Option.exists(Option.fromUndefinedOr(rule.context), ({ scope }) => scope === "comment")) {
+      return commentedTextOf(context, node);
+    }
+    return Option.some(plainTextOf(context, node));
+  },
 );
 
 export const contextOf: {

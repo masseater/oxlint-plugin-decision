@@ -52,13 +52,13 @@ The package ships no rules. You write each rule as a question in a plugin file o
    });
    ```
 
-Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` prints a diagnostic coded `team(no-pii-in-logs)` whose message reads `[no-pii-in-logs] <provider>/<model> answered yes (<score> >= 0.80): <question>`. If it prints nothing, read the warnings on stderr and go to Common Mistakes.
+Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` prints a diagnostic coded `team(no-pii-in-logs)` whose message reads `[no-pii-in-logs] <provider>/<model> answered yes (<score> >= 0.90): <question>`. If it prints nothing, read the warnings on stderr and go to Common Mistakes.
 
 ## Core Patterns
 
 ### Choose the target
 
-`target` decides which nodes become matches. Each match is one question to the model, and all rules of a file share one request per model.
+`target` decides which nodes become matches. Each match is one question to the model. Jev gets the questions of a file in one request of at most 64 questions, and the other models get one request for each snippet with every question about it.
 
 | `target`   | Nodes asked about                                                 | Reported at                        |
 | ---------- | ----------------------------------------------------------------- | ---------------------------------- |
@@ -166,9 +166,9 @@ A rule's own `model` field overrides the plugin's, and an array of models asks e
 
 ### Make the rules run in CI
 
-When the `CI` variable is set, the default `ci: "off"` asks no model, warns `CI is set, so no decision model is asked`, and lets the run pass. Choose:
+When the `CI` variable is set to anything but `0`, `false`, `off` or `no`, the default `ci: "off"` asks no model, warns `CI is set, so no decision model is asked`, and lets the run pass. Choose:
 
-- `ci: "fail"`: ask in CI, and fail the run when credentials are missing or a request fails. A provider answer that says the credit or budget is spent (HTTP 402, 403 or 429) only warns.
+- `ci: "fail"`: ask in CI, and fail the run when credentials are missing or a question gets no answer. The questions without an answer are a diagnostic of their own with the reason, next to the findings of the other questions. A provider answer that says the credit or budget is spent (HTTP 402, 403 or 429) only warns.
 - `ci: "skip"`: ask in CI, but only warn about missing credentials and failed requests, as outside CI.
 
 Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes ([runtime.ts](../../src/decision/runtime.ts), [report.ts](../../src/judge-code/report.ts)).
@@ -230,7 +230,7 @@ Without the variables, the plugin warns `<VARIABLE> is not set, skipping <provid
 
 1. Run `vp exec oxlint -c oxlint.config.ts <a file that breaks the rule> <a file that follows it>` with the credentials set. The first file gets a `<plugin name>(<rule id>)` diagnostic and the second gets none.
 2. Run the same command with `CI=1`. With `ci: "fail"` or `"skip"` the diagnostic still appears; stderr does not say `CI is set, so no decision model is asked`.
-3. Answers are cached in the SQLite database `node_modules/.cache/oxlint-plugin-decision/answers.db` under the working directory, so a second run sends no request for unchanged code, question, context and model.
+3. Answers are cached in the SQLite database `node_modules/.cache/oxlint-plugin-decision/answers.db` under the directory Oxlint runs in, or under the workspace folder in an editor. A second run sends no request for unchanged code, question, context and model.
 
 When a rule reports the wrong code or nothing, read <skill:@r_masseater/oxlint-plugin-decision#tune-decision-rules>.
 
@@ -241,5 +241,6 @@ When a rule reports the wrong code or nothing, read <skill:@r_masseater/oxlint-p
 - [schema.ts](../../src/decision/schema.ts)
 - [answer.ts](../../src/decision/answer.ts)
 - [visitor.ts](../../src/judge-code/visitor.ts)
+- [wire.ts](../../src/decision/wire.ts)
 - [override.ts](../../src/judge-code/override.ts)
 - [example.test.fixture.ts](../../src/example.test.fixture.ts)

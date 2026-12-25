@@ -1,10 +1,7 @@
-import { Array as Arr, Option, Schema, String as Str, pipe } from "effect";
+import { Array as Arr, Match, Option, Schema, String as Str, pipe } from "effect";
 
 /** @hime5 oxlint-plugin-decision.read-answer.model-separator */
 const MODEL_SEPARATOR = "/";
-
-/** @hime5 oxlint-plugin-decision.read-answer.request-failed */
-const REQUEST_FAILED = "request failed";
 
 /** @hime5 oxlint-plugin-decision.read-answer.message-separator */
 const MESSAGE_SEPARATOR = "; ";
@@ -28,23 +25,28 @@ export const Answer = Schema.Union([NoulAnswer, ChoiceAnswer]);
 /** @hime5 oxlint-plugin-decision.read-answer.refusal-answer */
 const RefusalAnswer = Schema.Struct({ type: Schema.Literal("refusal") });
 
-/** @hime5 oxlint-plugin-decision.read-answer.wire-answer */
-export const WireAnswer = Schema.Union([NoulAnswer, ChoiceAnswer, RefusalAnswer]);
-
 /** @hime5 oxlint-plugin-decision.read-answer.error-message */
 const ErrorMessage = Schema.Struct({ message: Schema.String });
+
+/** @hime5 oxlint-plugin-decision.read-answer.validation-message */
+const ValidationMessage = Schema.Struct({ msg: Schema.String });
 
 /** @hime5 oxlint-plugin-decision.read-answer.error-body */
 const ErrorBody = Schema.Union([
   Schema.Struct({ errors: Schema.NonEmptyArray(ErrorMessage) }),
+  Schema.Struct({ detail: Schema.NonEmptyArray(ValidationMessage) }),
+  Schema.Struct({ detail: Schema.String }),
   Schema.Struct({ detail: ErrorMessage }),
   Schema.Struct({ error: ErrorMessage }),
 ]);
 
 export type AnswerValue = typeof Answer.Type;
 
-export const isAnswered = (answer: typeof WireAnswer.Type): answer is AnswerValue =>
-  answer.type !== "refusal";
+const decodeAnswer = Schema.decodeUnknownOption(Answer);
+
+export const answerOf = (value: unknown): Option.Option<AnswerValue> => decodeAnswer(value);
+
+export const isRefusal = Schema.is(RefusalAnswer);
 
 const decodeNoul = Schema.decodeUnknownOption(NoulAnswer);
 
@@ -78,23 +80,28 @@ export const probabilitiesOf = (
   return Option.fromUndefinedOr(answer.probabilities);
 };
 
-export const errorMessageOf = (body: unknown): string =>
-  Option.match(decodeErrorBody(body), {
-    onNone: () => REQUEST_FAILED,
-    onSome: (decoded) => {
-      if ("detail" in decoded) {
-        return decoded.detail.message;
-      }
-      if ("error" in decoded) {
-        return decoded.error.message;
-      }
-      return pipe(
-        decoded.errors,
+const messagesOf = (body: typeof ErrorBody.Type): readonly string[] =>
+  Match.value(body).pipe(
+    Match.when({ errors: Match.defined }, ({ errors }) =>
+      pipe(
+        errors,
         Arr.map(({ message }) => message),
-        Arr.join(MESSAGE_SEPARATOR),
-      );
-    },
-  });
+      ),
+    ),
+    Match.when({ error: Match.defined }, ({ error }) => [error.message]),
+    Match.when({ detail: Match.string }, ({ detail }) => [detail]),
+    Match.when({ detail: { message: Match.string } }, ({ detail }) => [detail.message]),
+    Match.when({ detail: Match.defined }, ({ detail }) =>
+      pipe(
+        detail,
+        Arr.map(({ msg }) => msg),
+      ),
+    ),
+    Match.exhaustive,
+  );
+
+export const errorMessageOf = (body: unknown): Option.Option<string> =>
+  decodeErrorBody(body).pipe(Option.map(messagesOf), Option.map(Arr.join(MESSAGE_SEPARATOR)));
 
 export const modelNameOf = (model: string): string =>
   pipe(

@@ -26,6 +26,7 @@ const metaOf = (rule: DecisionRule): RuleMeta => ({
   schema: RULE_OPTIONS_SCHEMA,
   messages: {
     yes: "[{{id}}] {{model}} answered {{answer}} ({{score}} >= {{cutoff}}): {{question}}",
+    unanswered: `${PREFIX}: {{reason}}; {{questions}} questions about this file have no answer`,
     unlocated: `${PREFIX}: {{reason}} while refining the location of [{{id}}]; the finding is reported at the file level`,
   },
 });

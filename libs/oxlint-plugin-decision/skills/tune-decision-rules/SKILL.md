@@ -45,13 +45,13 @@ oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-la
   state: 46 chars "console.log(\"loaded\", user.email, user.phone)"
   s0: yes=0.95
     Consider only snippet "s0" in state.snippets. Does this call write personal data, such as an email or phone number, to a log or console?
-  verdict: yes 0.95, cutoff 0.80, reported
+  verdict: yes 0.95, cutoff 0.90, reported
 ```
 
-- The first line gives the place, the rule id, the model asked and the model that served it, whether the answer came from the cache, and the time of the whole request.
+- The first line gives the place, the rule id, the model asked and the model that served it, whether every answer of the record came from the cache, and the time the questions of the whole file took.
 - `state` is the length and the start of the snippet sent. A snippet longer than `maxSnippetChars` (default 4000) ends in `/* ...truncated */`.
 - Each question line gives the probabilities returned; `s0_location` is the line question of a file rule with `location`.
-- `verdict` is the answer and probability compared with the cutoff, then `reported` or `not reported`; `error: <reason>` replaces it when the request failed.
+- `verdict` is the answer and probability compared with the cutoff, then `reported` or `not reported`; `error: <reason>` replaces it when the question got no answer.
 
 JSON records carry the same data as `file`, `line`, `column`, `rule`, `model`, `served`, `cutoff`, `cached`, `durationMs`, `state`, `questions` (`id`, `question`, `probabilities`), `verdict` (`answer`, `probability`), `reported` and `error`.
 
@@ -66,7 +66,15 @@ Find the cause in this order:
 
 ### A record with `error`
 
-The request failed and nothing was reported for those matches. `timeout` means the requests of the file did not finish within `timeoutMs` (default 10000, shared by all rules of one file): raise `timeoutMs`. `http 401: ...` and similar reasons come from the provider; check the credentials. Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent ([report.ts](../../src/judge-code/report.ts)).
+The question got no answer and nothing was reported for that match; the other matches of the file keep their answers.
+
+- `timeout`: the answer did not come within `timeoutMs` (default 10000, shared by all rules of one file). Raise `timeoutMs`.
+- `http 401: ...` and similar reasons come from the provider; check the credentials.
+- `<model> refused to answer` or `<model> gave no valid answer`: the model answered the request but not this question.
+
+When the provider refuses the key, says the credit or budget is spent, or asks for a longer wait than the file has, the plugin sends it nothing for up to a minute, and the questions of the files in between fail for the same reason ([ask-provider.ts](../../src/serve-decisions/ask-provider.ts)).
+
+Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent ([report.ts](../../src/judge-code/report.ts)).
 
 ### A false positive: reported with a high probability
 
@@ -91,7 +99,9 @@ A file rule reports at line 1 when it has no `location`, when the snippet was tr
 
 ### Cached answers
 
-`cached=yes` means the answer was read from the SQLite database `node_modules/.cache/oxlint-plugin-decision/answers.db` under the working directory. Changing the question, the context, the snippet or the model asks again; the same inputs never do. Delete that file to ask every match again after a change on the provider's side.
+`cached=yes` means the answers were read from the SQLite database `node_modules/.cache/oxlint-plugin-decision/answers.db` under the directory Oxlint runs in, or under the workspace folder in an editor. Changing the question, the context, the snippet or the model asks again; the same inputs never do, also after the code moved to another line or file. Delete that file to ask every match again after a change on the provider's side.
+
+`the answers are not saved in <file>: <reason>` on stderr means that the database cannot be used, for example because its folder is read-only. The rules still run, and the next run asks their questions again.
 
 ## Common Mistakes
 
@@ -131,4 +141,5 @@ Rule options accept only `model`, so Oxlint stops before linting with `Unexpecte
 - [explain.boundary.test.ts](../../src/explain.boundary.test.ts)
 - [failure.boundary.test.ts](../../src/failure.boundary.test.ts)
 - [locate.ts](../../src/judge-code/locate.ts)
-- [request.ts](../../src/decision/request.ts)
+- [asks.ts](../../src/decision/asks.ts)
+- [database.ts](../../src/saved-answers/database.ts)

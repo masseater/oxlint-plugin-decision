@@ -1,40 +1,21 @@
 import type { Location } from "@oxlint/plugins";
-import { reasonOf } from "@r_masseater/quinvaro";
-import { Effect, Option, Function as Fn } from "effect";
+import { Array as Arr, Function as Fn, Option, pipe } from "effect";
 
 import {
-  EVERY_LINE,
+  lineAsk,
   locates,
   locationCandidates,
   locationOfLine,
-  locationQuestion,
   selectedLocation,
-  locationRefOf,
-  parseVerdicts,
-  nowMs,
-  runOrElse,
 } from "#/decision/index.ts";
-import type {
-  LocatedMatch,
-  DecideInput,
-  DecideResult,
-  DecisionRequest,
-  LineRange,
-  Match,
-  ModelRef,
-  Verdicts,
-} from "#/decision/index.ts";
+import type { LineRange, LocatedMatch, Match, ModelRef, Settled } from "#/decision/index.ts";
+import { settleAsks } from "#/settle-asks/index.ts";
+import type { Asking } from "#/settle-asks/index.ts";
 
-/** @hime5 oxlint-plugin-decision.locate.data-first-arity-3 */
-const DATA_FIRST_ARITY_3 = 3;
+import type { AskedAbout, Judged } from "./judge-matches.ts";
 
 /** @hime5 oxlint-plugin-decision.locate.data-first-arity */
 const DATA_FIRST_ARITY = 2;
-
-/** @hime5 oxlint-plugin-decision.locate.verdict-result */
-export type VerdictResult =
-  | { readonly ok: true; readonly verdicts: Verdicts; readonly cached: boolean | undefined }
-  | { readonly ok: false; readonly reason: string };
 
 /** @hime5 oxlint-plugin-decision.locate.located */
 export interface Located {
@@ -42,119 +23,77 @@ export interface Located {
   readonly failure: Option.Option<string>;
 }
 
-/** @hime5 oxlint-plugin-decision.locate.asking */
-export interface Asking {
-  readonly model: ModelRef;
-  readonly deadline: number;
-}
-
 /** @hime5 oxlint-plugin-decision.locate.refinement */
 interface Refinement {
   readonly asking: Asking;
+  readonly model: ModelRef;
   readonly match: Match & LocatedMatch;
-  readonly ref: string;
-  readonly state: DecisionRequest["state"];
 }
 
-/** @hime5 oxlint-plugin-decision.locate.minimum-timeout-ms */
-const MINIMUM_TIMEOUT_MS = 1;
+/** @hime5 oxlint-plugin-decision.locate.step */
+type Step =
+  | { readonly ok: true; readonly lines: Option.Option<LineRange> }
+  | { readonly ok: false; readonly reason: string };
 
-const remainingMs = (deadline: number): number => Math.max(MINIMUM_TIMEOUT_MS, deadline - nowMs());
-
-export const verdictsOf: {
-  (request: DecisionRequest): (result: DecideResult) => VerdictResult;
-  (result: DecideResult, request: DecisionRequest): VerdictResult;
-} = Fn.dual(DATA_FIRST_ARITY, (result: DecideResult, request: DecisionRequest): VerdictResult => {
-  if (!result.ok) {
-    return result;
+const stepOf = (
+  { match }: Refinement,
+  settled: Settled,
+  candidates: Readonly<Record<string, LineRange>>,
+): Step => {
+  if (!settled.ok) {
+    return settled;
   }
-  return runOrElse(
-    Effect.sync((): VerdictResult => ({
-      ok: true,
-      verdicts: parseVerdicts(result.response, request),
-      cached: result.cached,
-    })),
-    (cause) => ({ ok: false, reason: reasonOf(cause) }),
-  );
-});
+  const { cutoff } = match.rule.location;
+  return { ok: true, lines: selectedLocation(settled.answer, candidates, cutoff) };
+};
 
-export const inputOf: {
-  (request: DecisionRequest): (asking: Asking) => DecideInput;
-  (asking: Asking, request: DecisionRequest): DecideInput;
-} = Fn.dual(DATA_FIRST_ARITY, (asking: Asking, request: DecisionRequest): DecideInput => ({
-  request,
-  timeoutMs: remainingMs(asking.deadline),
-}));
+const firstStep = (refinement: Refinement, { ask, settled }: AskedAbout): Step => {
+  if (ask.about.kind === "line") {
+    return stepOf(refinement, settled, ask.about.candidates);
+  }
+  return { ok: true, lines: Option.none() };
+};
 
-const fetchVerdicts = (asking: Asking, request: DecisionRequest): VerdictResult =>
-  verdictsOf(asking.model.provider.decide(inputOf(asking, request)), request);
-
-const isRange = (location: Option.Option<LineRange>): location is Option.Some<LineRange> =>
-  Option.exists(location, ({ start, end }) => start !== end);
-
-const refineOnce = (
-  { asking, match, ref, state }: Refinement,
-  within: LineRange,
-): VerdictResult & { readonly next?: Option.Option<LineRange> } => {
-  const questionId = locationRefOf(ref);
+const nextStep = (refinement: Refinement, within: LineRange): Step => {
+  const { asking, model, match } = refinement;
   const candidates = locationCandidates(match.snippet, within);
-  const refined = fetchVerdicts(asking, {
-    model: asking.model.model,
-    state,
-    questions: { [questionId]: locationQuestion(match, ref, candidates) },
-  });
-  if (!refined.ok) {
-    return refined;
-  }
-  return {
-    ...refined,
-    next: selectedLocation(
-      refined.verdicts.answers[questionId],
-      candidates,
-      match.rule.location.cutoff,
-    ),
-  };
-};
-
-const refine = (refinement: Refinement, first: Option.Option<LineRange>): Located => {
-  let location = first;
-  while (isRange(location)) {
-    const step = refineOnce(refinement, location.value);
-    if (!step.ok) {
-      return { loc: refinement.match.loc, failure: Option.some(step.reason) };
-    }
-    location = step.next ?? Option.none();
-  }
-  return {
-    loc: Option.match(location, {
-      onNone: () => refinement.match.loc,
-      onSome: ({ start }) => locationOfLine(refinement.match.snippet, start),
+  const settled = settleAsks(asking, [{ model, asks: [lineAsk(match, candidates)] }]);
+  return pipe(
+    Arr.flatten(settled),
+    Arr.head,
+    Option.match({
+      onNone: (): Step => ({ ok: true, lines: Option.none() }),
+      onSome: (answered) => stepOf(refinement, answered, candidates),
     }),
-    failure: Option.none(),
-  };
+  );
 };
 
-/** @hime5 oxlint-plugin-decision.locate.locate-input */
-export interface LocateInput {
-  readonly ref: string;
-  readonly verdicts: Verdicts;
-  readonly request: DecisionRequest;
-}
+const isRange = (step: Step): step is { ok: true; lines: Option.Some<LineRange> } =>
+  step.ok && Option.exists(step.lines, ({ start, end }) => start !== end);
+
+const refine = (refinement: Refinement, first: Step): Located => {
+  const { match } = refinement;
+  let step = first;
+  while (isRange(step)) {
+    step = nextStep(refinement, step.lines.value);
+  }
+  if (!step.ok) {
+    return { loc: match.loc, failure: Option.some(step.reason) };
+  }
+  const loc = Option.match(step.lines, {
+    onNone: () => match.loc,
+    onSome: ({ start }) => locationOfLine(match.snippet, start),
+  });
+  return { loc, failure: Option.none() };
+};
 
 export const locateMatch: {
-  (match: Match, input: LocateInput): (asking: Asking) => Located;
-  (asking: Asking, match: Match, input: LocateInput): Located;
-} = Fn.dual(
-  DATA_FIRST_ARITY_3,
-  (asking: Asking, match: Match, { ref, verdicts, request }: LocateInput): Located => {
-    if (!locates(match)) {
-      return { loc: match.loc, failure: Option.none() };
-    }
-    const first = selectedLocation(
-      verdicts.answers[locationRefOf(ref)],
-      locationCandidates(match.snippet, EVERY_LINE),
-      match.rule.location.cutoff,
-    );
-    return refine({ asking, match, ref, state: request.state }, first);
-  },
-);
+  (judged: Judged): (asking: Asking) => Located;
+  (asking: Asking, judged: Judged): Located;
+} = Fn.dual(DATA_FIRST_ARITY, (asking: Asking, { model, match, line }: Judged): Located => {
+  if (!locates(match) || Option.isNone(line)) {
+    return { loc: match.loc, failure: Option.none() };
+  }
+  const refinement: Refinement = { asking, model, match };
+  return refine(refinement, firstStep(refinement, line.value));
+});

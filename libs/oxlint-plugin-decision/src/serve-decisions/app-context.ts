@@ -1,9 +1,12 @@
 import { withoutSuffix } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
+  Cache,
   Config,
+  Context,
   Effect,
   FileSystem,
+  Layer,
   Option,
   Path,
   String as Str,
@@ -168,28 +171,29 @@ const commonDirOf = Effect.fn(function* commonDirOf(gitDir: string) {
   });
 });
 
-/** @hime5 oxlint-plugin-decision.app-context.remote-slug */
-const remoteSlug = Effect.gen(function* remoteSlug() {
-  const fs = yield* FileSystem.FileSystem;
-  const path = yield* Path.Path;
-  const gitDir = yield* gitDirFrom(path.resolve("."));
-  if (Option.isNone(gitDir)) {
-    return Option.none<string>();
-  }
-  const commonDir = yield* commonDirOf(gitDir.value);
-  const config = yield* fs.readFileString(path.join(commonDir, "config"));
-  return Option.flatMap(originUrlIn(config), slugOf);
-}).pipe(Effect.orElseSucceed(() => Option.none<string>()));
+const remoteSlugOf = Effect.fn(
+  function* remoteSlugOf(cwd: string) {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const gitDir = yield* gitDirFrom(path.resolve(cwd));
+    if (Option.isNone(gitDir)) {
+      return Option.none<string>();
+    }
+    const commonDir = yield* commonDirOf(gitDir.value);
+    const config = yield* fs.readFileString(path.join(commonDir, "config"));
+    return Option.flatMap(originUrlIn(config), slugOf);
+  },
+  Effect.orElseSucceed(() => Option.none<string>()),
+);
 
-/** @hime5 oxlint-plugin-decision.app-context.repo */
-const repoOf = Effect.gen(function* repoOf() {
+const repoOf = Effect.fn(function* repoOf(cwd: string) {
   const fromActions = yield* Config.option(Config.NonEmptyString("GITHUB_REPOSITORY")).pipe(
     Effect.orElseSucceed(() => Option.none<string>()),
   );
   if (Option.isSome(fromActions)) {
     return fromActions;
   }
-  return yield* remoteSlug;
+  return yield* remoteSlugOf(cwd);
 });
 
 /**
@@ -201,14 +205,33 @@ export interface AppContext {
   readonly context: string;
 }
 
+const appContextIn = Effect.fn(function* appContextIn(cwd: string) {
+  const context = yield* contextOf;
+  const repo = yield* repoOf(cwd);
+  return { repo: Option.getOrElse(repo, () => SELF), context } satisfies AppContext;
+});
+
+/** @hime5 oxlint-plugin-decision.app-context.remembered-folders */
+const REMEMBERED_FOLDERS = 64;
+
+/** @internal */
+export class AppContexts extends Context.Service<
+  AppContexts,
+  { readonly at: (cwd: string) => Effect.Effect<AppContext> }
+>()("@r_masseater/oxlint-plugin-decision/serve-decisions/app-context/AppContexts") {}
+
 /**
- * @hime5 oxlint-plugin-decision.app-context.app-context
+ * @hime5 oxlint-plugin-decision.app-context.app-contexts-layer
  * @internal
  */
-export const appContext: Effect.Effect<AppContext, never, AppServices> = Effect.gen(
-  function* app() {
-    const context = yield* contextOf;
-    const repo = yield* repoOf;
-    return { repo: Option.getOrElse(repo, () => SELF), context };
-  },
+export const appContextsLayer = Layer.effect(
+  AppContexts,
+  Effect.gen(function* make() {
+    const services = yield* Effect.context<AppServices>();
+    const known = yield* Cache.make({
+      capacity: REMEMBERED_FOLDERS,
+      lookup: (cwd: string) => Effect.provideContext(appContextIn(cwd), services),
+    });
+    return { at: (cwd): Effect.Effect<AppContext> => Cache.get(known, cwd) };
+  }),
 );

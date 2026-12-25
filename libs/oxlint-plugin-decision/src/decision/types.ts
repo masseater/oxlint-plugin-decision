@@ -1,4 +1,5 @@
 import type { Context, ESTree, Location, Range } from "@oxlint/plugins";
+import type { Config } from "effect";
 
 import type { DecisionModel } from "./models.ts";
 import type {
@@ -95,14 +96,26 @@ export interface ChoiceQuestion {
 /** @hime5 oxlint-plugin-decision.types.question */
 export type Question = NoulQuestion | ChoiceQuestion;
 
-/** @hime5 oxlint-plugin-decision.types.decision-request */
-export interface DecisionRequest {
-  readonly model: string;
-  readonly state: {
-    readonly snippets: Readonly<Record<string, string>>;
-    readonly contexts?: Readonly<Record<string, string>>;
-  };
-  readonly questions: Readonly<Record<string, Question>>;
+/** @hime5 oxlint-plugin-decision.types.asked-verdict */
+export interface AskedVerdict {
+  readonly kind: "verdict";
+  readonly question: string;
+  readonly answer: RuleAnswer;
+}
+
+/** @hime5 oxlint-plugin-decision.types.asked-line */
+export interface AskedLine {
+  readonly kind: "line";
+  readonly question: string;
+  readonly place: string;
+  readonly candidates: Readonly<Record<string, LineRange>>;
+}
+
+/** @hime5 oxlint-plugin-decision.types.ask */
+export interface Ask {
+  readonly snippet: string;
+  readonly context?: string;
+  readonly about: AskedVerdict | AskedLine;
 }
 
 /** @hime5 oxlint-plugin-decision.types.noul-answer */
@@ -121,24 +134,47 @@ export interface ChoiceAnswer {
 /** @hime5 oxlint-plugin-decision.types.answer */
 export type Answer = NoulAnswer | ChoiceAnswer;
 
-/** @hime5 oxlint-plugin-decision.types.answers */
-export type Answers = Readonly<Record<string, Answer>>;
-
-/** @hime5 oxlint-plugin-decision.types.decision-response */
-export interface DecisionResponse {
+/** @hime5 oxlint-plugin-decision.types.answered */
+export interface Answered {
+  readonly ok: true;
+  readonly answer: Answer;
   readonly model: string;
-  readonly answers: Answers;
+  readonly cached: boolean;
 }
 
-/** @hime5 oxlint-plugin-decision.types.decide-result */
-export type DecideResult =
-  | { readonly ok: true; readonly response: DecisionResponse; readonly cached?: boolean }
-  | { readonly ok: false; readonly reason: string };
+/** @hime5 oxlint-plugin-decision.types.settled */
+export type Settled = Answered | { readonly ok: false; readonly reason: string };
 
-/** @hime5 oxlint-plugin-decision.types.decide-input */
-export interface DecideInput {
-  readonly request: DecisionRequest;
-  readonly timeoutMs: number;
+/** @hime5 oxlint-plugin-decision.types.keyed-ask */
+export interface KeyedAsk extends Ask {
+  readonly key: string;
+}
+
+/** @hime5 oxlint-plugin-decision.types.job */
+export interface Job {
+  readonly provider: string;
+  readonly endpoint: string;
+  readonly model: string;
+  readonly asks: readonly KeyedAsk[];
+}
+
+/** @hime5 oxlint-plugin-decision.types.jobs-message */
+export interface JobsMessage {
+  readonly kind: "jobs";
+  readonly cwd: string;
+  readonly leftMs: number;
+  readonly holdMs: number;
+  readonly jobs: readonly Job[];
+}
+
+/** @hime5 oxlint-plugin-decision.types.worker-message */
+export type WorkerMessage = JobsMessage | { readonly kind: "close" };
+
+/** @hime5 oxlint-plugin-decision.types.worker-reply */
+export interface WorkerReply {
+  readonly settled: Readonly<Record<string, Settled>>;
+  readonly troubles: readonly string[];
+  readonly tookMs: number;
 }
 
 /** @hime5 oxlint-plugin-decision.types.decision-provider */
@@ -146,8 +182,7 @@ export interface DecisionProvider {
   readonly name: string;
   readonly requiredEnv: readonly string[];
   readonly models: RegExp;
-  readonly decide: (input: DecideInput) => DecideResult;
-  readonly decideAll: (inputs: readonly DecideInput[]) => readonly DecideResult[];
+  readonly endpoint: Config.Config<string>;
 }
 
 /** @hime5 oxlint-plugin-decision.types.decision-plugin-setup */
@@ -204,14 +239,6 @@ export interface Match extends RequestMatch {
 export interface Verdict {
   readonly answer: string;
   readonly probability: number;
-}
-
-/** @hime5 oxlint-plugin-decision.types.verdicts */
-export interface Verdicts {
-  readonly model: string;
-  readonly results: Readonly<Record<string, Verdict>>;
-  readonly answers: Answers;
-  readonly complete: boolean;
 }
 
 /** @hime5 oxlint-plugin-decision.types.line-range */

@@ -1,21 +1,23 @@
 import type { Location } from "@oxlint/plugins";
-import { Array as Arr, Option, pipe } from "effect";
+import { Array as Arr, Option, Schema, pipe } from "effect";
 
 import {
   BOOLEAN_ANSWER,
-  buildRequest,
   CiBehaviorSchema,
+  CutoffOffset,
+  LocationSchema,
+  PositiveInt,
+  STRICT,
+  TargetSchema,
+  checked,
   cutoffOf,
   isReported,
   isSwitchedOff,
   missingEnvOf,
-  nowMs,
   OFF_IN_CI,
   offInCi,
-  refAt,
   resolveModel,
   SWITCHED_OFF_NOTICE,
-  TargetSchema,
 } from "#/decision/index.ts";
 import type {
   CiBehavior,
@@ -25,12 +27,12 @@ import type {
   ResolvedLocation,
   RuleLocation,
 } from "#/decision/index.ts";
+import { startAsking } from "#/settle-asks/index.ts";
+import type { Asking } from "#/settle-asks/index.ts";
 
-import { inputOf, locateMatch, verdictsOf } from "./locate.ts";
-import type { Asking } from "./locate.ts";
-
-/** @hime5 oxlint-plugin-decision.judge-text.first-match */
-const FIRST_MATCH = 0;
+import { judgeMatches, verdictIn } from "./judge-matches.ts";
+import type { Judged } from "./judge-matches.ts";
+import { locateMatch } from "./locate.ts";
 
 /** @hime5 oxlint-plugin-decision.judge-text.file-start */
 const FILE_START: Location = { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } };
@@ -73,6 +75,22 @@ export type JudgedText =
   | { readonly status: "pass" }
   | { readonly status: "unknown"; readonly reason: string };
 
+/** @hime5 oxlint-plugin-decision.judge-text.input-schema */
+const InputSchema = Schema.Struct({
+  rule: Schema.Struct({
+    id: Schema.NonEmptyString,
+    question: Schema.NonEmptyString,
+    cutoffOffset: Schema.optional(CutoffOffset),
+    location: Schema.optional(LocationSchema),
+  }),
+  text: Schema.String,
+  model: Schema.String,
+  timeoutMs: PositiveInt,
+  ci: Schema.optional(CiBehaviorSchema),
+});
+
+const decodeInput = Schema.decodeUnknownResult(InputSchema, STRICT);
+
 const unknownBecause = (reason: string): JudgedText => ({ status: "unknown", reason });
 
 const resolvedLocation = (location: RuleLocation | undefined): ResolvedLocation =>
@@ -96,42 +114,41 @@ const matchOf = ({ rule, text }: JudgeTextInput, model: ModelRef): Match => ({
   loc: FILE_START,
 });
 
-const judgeWith = (input: JudgeTextInput, model: ModelRef): JudgedText => {
-  const match = matchOf(input, model);
-  const request = buildRequest(model.model, [match]);
-  const asking: Asking = { model, deadline: nowMs() + input.timeoutMs };
-  const decided = verdictsOf(model.provider.decide(inputOf(asking, request)), request);
-  if (!decided.ok) {
-    return unknownBecause(decided.reason);
+const judgedText = (asking: Asking, judged: Judged): JudgedText => {
+  const { match, verdict } = judged;
+  if (!verdict.settled.ok) {
+    return unknownBecause(verdict.settled.reason);
   }
-  const ref = refAt(FIRST_MATCH);
-  return Option.match(Option.fromUndefinedOr(decided.verdicts.results[ref]), {
-    onNone: () => unknownBecause("the decision model returned no answer"),
-    onSome: (verdict): JudgedText => {
-      if (!isReported(match.rule, verdict)) {
-        return { status: "pass" };
-      }
-      const located = locateMatch(asking, match, { ref, verdicts: decided.verdicts, request });
-      return { status: "violation", line: located.loc.start.line };
-    },
-  });
+  if (!Option.exists(verdictIn(verdict), (found) => isReported(match.rule, found))) {
+    return { status: "pass" };
+  }
+  return { status: "violation", line: locateMatch(asking, judged).loc.start.line };
+};
+
+const judgeWith = (input: JudgeTextInput, model: ModelRef): JudgedText => {
+  const asking = startAsking({ cwd: globalThis.process.cwd(), timeoutMs: input.timeoutMs });
+  return pipe(
+    judgeMatches(asking, [{ model, matches: [matchOf(input, model)] }]),
+    Arr.head,
+    Option.match({
+      onNone: () => unknownBecause("the decision model returned no answer"),
+      onSome: (judged) => judgedText(asking, judged),
+    }),
+  );
 };
 
 /** @internal */
 export const judgeTextWith =
   (providers: Readonly<Record<string, DecisionProvider>>) =>
   (input: JudgeTextInput): JudgedText => {
-    const ci = Option.getOrElse(
-      Option.fromUndefinedOr(input.ci),
-      (): CiBehavior => CiBehaviorSchema.enums.off,
-    );
+    checked(decodeInput, input, "judgeText input");
+    const model = resolveModel(input.model, providers);
     if (isSwitchedOff()) {
       return unknownBecause(SWITCHED_OFF_NOTICE);
     }
-    if (offInCi({ ci })) {
+    if (offInCi({ ci: input.ci ?? CiBehaviorSchema.enums.off })) {
       return unknownBecause(OFF_IN_CI);
     }
-    const model = resolveModel(input.model, providers);
     const missing = missingEnvOf(model.provider);
     if (Arr.isReadonlyArrayNonEmpty(missing)) {
       return unknownBecause(`${pipe(missing, Arr.join(", "))} is not set`);

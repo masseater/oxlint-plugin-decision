@@ -1,21 +1,23 @@
-export { BOOLEAN_ANSWER, isReported } from "./answer.ts";
+export { BOOLEAN_ANSWER, isReported, verdictOf } from "./answer.ts";
+export { ALONE, fits, lineAsk, questionAt, truncateSnippet, verdictAsk } from "./asks.ts";
 export { OUT_OF_BUDGET } from "./budget.ts";
-export { commentedSnippetOf, contextOf, lacksComment } from "./context.ts";
+export { contextOf, snippetTextOf } from "./context.ts";
 export { defineDecisionRule } from "./define.ts";
 export {
   EVERY_LINE,
   locates,
   locationCandidates,
   locationOfLine,
-  locationQuestion,
   selectedLocation,
 } from "./location.ts";
 export type { LocatedMatch } from "./location.ts";
 export { isSelected } from "./name.ts";
-export { REPORT_LOC, TARGET_NODE_TYPES, snippetNodeFor } from "./nodes.ts";
+export { REPORT_LOC, TARGET_NODE_TYPES } from "./nodes.ts";
 export {
+  LocationSchema,
   ModelSpecSchema,
   PREFIX,
+  PositiveInt,
   STRICT,
   checkRules,
   checked,
@@ -24,18 +26,11 @@ export {
   resolveModel,
   resolveOptions,
 } from "./options.ts";
-export {
-  buildRequest,
-  locationRefOf,
-  parseVerdicts,
-  refAt,
-  snippetRefOf,
-  truncateSnippet,
-} from "./request.ts";
-export { CiBehaviorSchema, cutoffOf, TargetSchema } from "./schema.ts";
+export { CiBehaviorSchema, CutoffOffset, cutoffOf, TargetSchema } from "./schema.ts";
 export {
   envOf,
   failsInCi,
+  isOffValue,
   missingEnvOf,
   nowMs,
   isSwitchedOff,
@@ -48,32 +43,32 @@ export {
 } from "./runtime.ts";
 export type {
   Answer,
-  Answers,
+  Ask,
   AstNode,
   CiBehavior,
-  DecideInput,
-  DecideResult,
   DecisionOptions,
   DecisionPlugin,
   DecisionPluginSetup,
   DecisionProvider,
-  DecisionRequest,
-  DecisionResponse,
   DecisionRule,
   ExplainSetting,
+  Job,
+  JobsMessage,
+  KeyedAsk,
   LineRange,
   Match,
   ModelRef,
-  Question,
   ResolvedLocation,
   ResolvedOptions,
   ResolvedRule,
   RuleLocation,
   SelectedNode,
+  Settled,
   Target,
   Verdict,
-  Verdicts,
+  WorkerMessage,
+  WorkerReply,
 } from "./types.ts";
-export { fileRequestsFor, mergeResponses, snippetRequestsFor } from "./wire.ts";
+export { fileWires, snippetWires } from "./wire.ts";
+export type { Wire, WireRequest } from "./wire.ts";
 export { CLEF_MODEL, JEV_MODEL, OPENROUTER_MODEL } from "./models.ts";
-export type { WireRequest } from "./wire.ts";

@@ -5,11 +5,7 @@ import { defineConfig } from "vite-plus";
 export default defineConfig({
   msch: {
     fallow: {
-      dynamicallyLoaded: [
-        "src/providers/cloudflare/worker.ts",
-        "src/providers/openrouter/worker.ts",
-        "src/providers/typesafe/worker.ts",
-      ],
+      dynamicallyLoaded: ["src/worker.ts"],
     },
     oracles: true,
     publish: { installSize: "13 MB" },
@@ -17,11 +13,7 @@ export default defineConfig({
   pack: await library({
     directory: import.meta.dirname,
     deps: { resolveDepSubpath: true },
-    entry: {
-      "providers/cloudflare/worker": "src/providers/cloudflare/worker.ts",
-      "providers/openrouter/worker": "src/providers/openrouter/worker.ts",
-      "providers/typesafe/worker": "src/providers/typesafe/worker.ts",
-    },
+    entry: { worker: "src/worker.ts" },
   }),
   test: {
     testTimeout: 120_000,
