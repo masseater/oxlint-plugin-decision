@@ -1,24 +1,165 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
+import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { yes, answering } from "@r_masseater/oxlint-trial/replies";
+import { answering, yes } from "@r_masseater/oxlint-trial/replies";
 import { Effect } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
-const notInCi = Effect.fn(function* test(value: string) {
-  const { env } = yield* fakeProvider(answering(yes));
+/** @hime5 oxlint-plugin-decision.test.environment.files */
+const FILES = { "a.js": "log(1);\nlog(2);\n" };
+
+/** @hime5 oxlint-plugin-decision.test.environment.places */
+const PLACES = ["a.js:1:1", "a.js:2:1"];
+
+/** @hime5 oxlint-plugin-decision.test.environment.off-in-ci */
+const OFF_IN_CI =
+  'oxlint-plugin-decision: CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.\n';
+
+const lintWith = Effect.fn(function* lintWith(
+  variables: Readonly<Record<string, string>>,
+  setup: object = {},
+) {
+  const { env, requests } = yield* fakeProvider(answering(yes));
   const run = yield* lintOnce({
-    files: { "a.js": "log(1);\nlog(2);\n" },
-    setup: { rules: [LOG_RULE] },
-    env: { ...env, CI: value },
+    files: FILES,
+    setup: { rules: [LOG_RULE], ...setup },
+    env: { ...env, ...variables },
   });
-  deepStrictEqual(placesIn(run), ["a.js:1:1", "a.js:2:1"], outputOf(run));
+  const { length } = yield* requests;
+  return { run, requests: length };
+});
+
+const isAsked = Effect.fn(function* isAsked(variables: Readonly<Record<string, string>>) {
+  const { run } = yield* lintWith(variables);
+  deepStrictEqual(
+    { places: placesIn(run), stderr: run.stderr },
+    { places: PLACES, stderr: "" },
+    outputOf(run),
+  );
+});
+
+const inCi = Effect.fn(function* test(value: string) {
+  const { run, requests } = yield* lintWith({ CI: value });
+  deepStrictEqual(
+    { exit: run.exit, requests, stderr: run.stderr },
+    { exit: "passed", requests: 0, stderr: OFF_IN_CI },
+  );
+});
+
+const whenCiIsOn = Effect.fn(function* test(ci: string) {
+  const { run } = yield* lintWith({ CI: "true" }, { ci });
+  deepStrictEqual(
+    { exit: run.exit, places: placesIn(run), stderr: run.stderr },
+    { exit: "failed", places: PLACES, stderr: "" },
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.environment.switched-off */
+const SWITCHED_OFF = {
+  exit: "passed",
+  requests: 0,
+  stderr: "oxlint-plugin-decision: OXLINT_PLUGIN_DECISION is off, so no decision model is asked.\n",
+};
+
+const switchedOff = Effect.fn(function* test(ci: string) {
+  const { run, requests } = yield* lintWith({ CI: "true", OXLINT_PLUGIN_DECISION: "off" }, { ci });
+  deepStrictEqual({ exit: run.exit, requests, stderr: run.stderr }, SWITCHED_OFF);
+});
+
+/** @hime5 oxlint-plugin-decision.test.environment.needs-a-variable */
+const NEEDS_VARIABLES = { rules: [{ ...LOG_RULE, env: ["FIRST_NEED", "SECOND_NEED"] }] };
+
+const needsEveryVariable = Effect.fn(function* test(variables: Readonly<Record<string, string>>) {
+  const { run, requests } = yield* lintWith(variables, NEEDS_VARIABLES);
+  deepStrictEqual(
+    { exit: run.exit, requests, stderr: run.stderr },
+    { exit: "passed", requests: 0, stderr: "" },
+  );
 });
 
 layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
-  it.effect.each(["false", "0"])("is asked when CI is %s", notInCi);
+  it.effect.each(["false", "0", "off", "no", "FALSE", ""])("is asked when CI is %s", (value) =>
+    isAsked({ CI: value }),
+  );
+
+  it.effect.each(["true", "1", "yes"])("is not asked when CI is %s and ci is unset", inCi);
+
+  it.effect.each(["fail", "skip"])("is asked in CI when ci is %s", whenCiIsOn);
+
+  it.effect.each(["fail", "skip"])("is not asked when the plugin is off and ci is %s", switchedOff);
+
+  it.effect.each(["", "on", "0", "OFF"])("is asked when OXLINT_PLUGIN_DECISION is %j", (value) =>
+    isAsked({ OXLINT_PLUGIN_DECISION: value }),
+  );
+
+  it.effect.each([{ FIRST_NEED: "1" }, { FIRST_NEED: "1", SECOND_NEED: "" }])(
+    "is not asked for a rule that lacks a variable (%o)",
+    needsEveryVariable,
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.environment.credentials */
+const CREDENTIALS = [
+  {
+    name: "typesafe",
+    model: "typesafe/jev-latest",
+    unset: { TYPESAFE_API_KEY: "" },
+    missing: "TYPESAFE_API_KEY",
+  },
+  {
+    name: "openrouter",
+    model: "openrouter/acme/decider",
+    unset: { OPENROUTER_API_KEY: "" },
+    missing: "OPENROUTER_API_KEY",
+  },
+  {
+    name: "cloudflare",
+    model: "cloudflare/@cf/cloudflare/clef-flash",
+    unset: { CLOUDFLARE_ACCOUNT_ID: " " },
+    missing: "CLOUDFLARE_ACCOUNT_ID",
+  },
+  {
+    name: "cloudflare",
+    model: "cloudflare/@cf/cloudflare/clef",
+    unset: { CLOUDFLARE_ACCOUNT_ID: "", CLOUDFLARE_API_TOKEN: "" },
+    missing: "CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID",
+  },
+] as const;
+
+type Credential = (typeof CREDENTIALS)[number];
+
+const warnsAboutTheKey = Effect.fn(function* test({ name, model, unset, missing }: Credential) {
+  const { run, requests } = yield* lintWith({ ...unset, CI: "1" }, { ci: "skip", model });
+  deepStrictEqual(
+    { exit: run.exit, requests, stderr: run.stderr },
+    {
+      exit: "passed",
+      requests: 0,
+      stderr: `oxlint-plugin-decision: ${missing} is not set, skipping ${name} models\n`,
+    },
+  );
+});
+
+const failsForTheKey = Effect.fn(function* test({ name, model, unset, missing }: Credential) {
+  const { run } = yield* lintWith({ ...unset, CI: "1" }, { ci: "fail", model });
+  deepStrictEqual(
+    { exit: run.exit, findings: findingLines(run) },
+    {
+      exit: "failed",
+      findings: [
+        `a.js:1:1: oxlint-plugin-decision: ${missing} is not set; the ${name} questions about this file have no answer [Error/decision(logs)]`,
+      ],
+    },
+    outputOf(run),
+  );
+});
+
+layer(nodeServices, { excludeTestServices: true })("without the credentials", (it) => {
+  it.effect.each(CREDENTIALS)("$missing a run in CI warns when ci is skip", warnsAboutTheKey);
+
+  it.effect.each(CREDENTIALS)("$missing a run in CI fails when ci is fail", failsForTheKey);
 });

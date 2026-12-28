@@ -1,0 +1,185 @@
+import { layer as nodeServices } from "@effect/platform-node/NodeServices";
+import { layer } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { findingLines, placesIn } from "@r_masseater/oxlint-trial/findings";
+import { lintOnce } from "@r_masseater/oxlint-trial/project";
+import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
+import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
+import { Array as Arr, Effect, Predicate, String as Str, pipe } from "effect";
+
+import { LOG_RULE } from "./log-rule.test.fixture.ts";
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.files */
+const FILES = { "a.js": "log(1);\nlog(2);\n" };
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.setup */
+const SETUP = { timeoutMs: 20_000, rules: [LOG_RULE] };
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.bodies */
+const BODIES = [
+  {
+    status: 400,
+    json: { errors: [{ message: "one" }, { message: "two" }] },
+    reason: "http 400: one; two",
+  },
+  { status: 422, json: { detail: [{ msg: "one" }, { msg: "two" }] }, reason: "http 422: one; two" },
+  { status: 400, json: { detail: "as text" }, reason: "http 400: as text" },
+  { status: 403, json: { detail: { message: "in detail" } }, reason: "http 403: in detail" },
+  { status: 404, json: { error: { message: "in error" } }, reason: "http 404: in error" },
+  { status: 400, json: { fault: "unknown" }, reason: "http 400: request failed" },
+  { status: 302, json: {}, reason: "http 302: request failed" },
+  { status: 200, json: { error: { code: 400, message: "inside" } }, reason: "http 400: inside" },
+  { status: 200, json: { error: { message: "no code" } }, reason: "http 200: no code" },
+] as const;
+
+const warningsIn = ({ stderr }: { readonly stderr: string }): string =>
+  Str.replaceAll(/ \(\S+a\.js\)$/gmu, " (a.js)")(stderr);
+
+const warningsAbout = (reason: string): string =>
+  `oxlint-plugin-decision: ${reason} (a.js)\noxlint-plugin-decision: 1 file has questions without an answer: ${reason}\n`;
+
+const quotes = Effect.fn(function* test({ status, json, reason }: (typeof BODIES)[number]) {
+  const { env, requests } = yield* fakeProvider(replying({ status, json }));
+  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { exit: run.exit, requests: length, warnings: warningsIn(run) },
+    { exit: "passed", requests: 1, warnings: warningsAbout(reason) },
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.not-answers */
+const NOT_ANSWERS = [
+  { name: "no answers", json: { model: "jev-latest" }, reason: 'Missing key\n  at ["answers"]' },
+  {
+    name: "answers in a list",
+    json: { model: "jev-latest", answers: ["yes"] },
+    reason: 'Expected object\n  at ["answers"]',
+  },
+  { name: "a text for the body", json: "yes", reason: "Expected object" },
+] as const;
+
+const refusesTheResponse = Effect.fn(function* test({
+  json,
+  reason,
+}: (typeof NOT_ANSWERS)[number]) {
+  const { env, requests } = yield* fakeProvider(replying({ json }));
+  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { exit: run.exit, requests: length, warnings: warningsIn(run) },
+    { exit: "passed", requests: 1, warnings: warningsAbout(`invalid response: ${reason}`) },
+  );
+});
+
+const unreachable = Effect.fn(function* test() {
+  const run = yield* lintOnce({
+    files: FILES,
+    setup: SETUP,
+    env: { TYPESAFE_API_KEY: "key", TYPESAFE_BASE_URL: "http://127.0.0.1:1" },
+  });
+  deepStrictEqual(
+    { exit: run.exit, warnings: warningsIn(run) },
+    {
+      exit: "passed",
+      warnings: warningsAbout("network: Transport error (POST http://127.0.0.1:1/v1/systemone)"),
+    },
+  );
+});
+
+const asksAgain = Effect.fn(function* test(status: number) {
+  const reply = yield* inTurn([replying({ status, json: {} })], answering(yes));
+  const { env, requests } = yield* fakeProvider(reply);
+  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { places: placesIn(run), requests: length, stderr: run.stderr },
+    { places: ["a.js:1:1", "a.js:2:1"], requests: 2, stderr: "" },
+  );
+});
+
+layer(nodeServices, { excludeTestServices: true })("a provider that answers", (it) => {
+  it.effect.each(BODIES)("$status with $json is quoted and not asked again", quotes);
+
+  it.effect.each(NOT_ANSWERS)("$name is said to be invalid", refusesTheResponse);
+
+  it.effect("nothing at all is named as a network failure", unreachable);
+
+  it.effect.each(["408", "429", "500", "503"])("%s once is asked again", (status) =>
+    asksAgain(Number(status)),
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.large */
+const LARGE = "http 422: large";
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.too-long */
+const TOO_LONG = [
+  { name: "the status 413", status: 413, json: { detail: "large" }, reason: "http 413: large" },
+  {
+    name: "max_tokens_exceeded",
+    status: 422,
+    json: { error: { type: "max_tokens_exceeded", message: "large" } },
+    reason: LARGE,
+  },
+  {
+    name: "context_length_exceeded",
+    status: 422,
+    json: { error: { type: "context_length_exceeded", message: "large" } },
+    reason: LARGE,
+  },
+  {
+    name: "string_too_long",
+    status: 422,
+    json: { detail: [{ type: "string_too_long", msg: "large" }] },
+    reason: LARGE,
+  },
+  {
+    name: "payload_too_large",
+    status: 422,
+    json: { errors: [{ type: "payload_too_large", message: "large" }] },
+    reason: LARGE,
+  },
+] as const;
+
+type TooLong = Readonly<(typeof TOO_LONG)[number]>;
+
+const halves = Effect.fn(function* test(failure: TooLong) {
+  const { env, requests } = yield* fakeProvider((received) => {
+    const [, second] = received.asked;
+    if (Predicate.isNotUndefined(second)) {
+      return replying(failure)(received);
+    }
+    return answering(yes)(received);
+  });
+  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
+  const received = yield* requests;
+  deepStrictEqual(
+    {
+      places: placesIn(run),
+      asked: pipe(
+        received,
+        Arr.map(({ asked }) => String(asked.length)),
+        Arr.join(" "),
+      ),
+      stderr: run.stderr,
+    },
+    { places: ["a.js:1:1", "a.js:2:1"], asked: "2 1 1", stderr: "" },
+  );
+});
+
+const gaveUp = Effect.fn(function* test(failure: TooLong) {
+  const { env, requests } = yield* fakeProvider(replying(failure));
+  const run = yield* lintOnce({ files: { "a.js": "log(1);\n" }, setup: SETUP, env });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { findings: findingLines(run), requests: length, warnings: warningsIn(run) },
+    { findings: [], requests: 1, warnings: warningsAbout(failure.reason) },
+  );
+});
+
+layer(nodeServices, { excludeTestServices: true })("a request that is too long by", (it) => {
+  it.effect.each(TOO_LONG)("$name is sent in halves", halves);
+
+  it.effect.each(TOO_LONG)("$name fails when it holds one question", gaveUp);
+});

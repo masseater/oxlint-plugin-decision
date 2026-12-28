@@ -64,6 +64,9 @@ const goodFileRule = { ...goodRule, target: "file" };
 /** @hime5 oxlint-plugin-decision.test.config.decision-models-only */
 const DECISION_MODELS_ONLY = "model must be a decision model";
 
+/** @hime5 oxlint-plugin-decision.test.config.bad-id */
+const BAD_ID = "id must be lowercase words joined by hyphens";
+
 /** @hime5 oxlint-plugin-decision.test.config.bad-configs */
 const badConfigs: readonly (readonly [string, object, string])[] = [
   [
@@ -120,6 +123,42 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
     "a rule asks for an answer other than yes or no",
     { rules: [{ ...goodRule, answer: { kind: "classify" } }] },
     "answer",
+  ],
+  ["no rule is listed", { rules: [] }, "oxlint-plugin-decision: rules must list at least one rule"],
+  ["an id has a capital letter", { rules: [{ ...goodRule, id: "noPii" }] }, BAD_ID],
+  ["an id has two hyphens in a row", { rules: [{ ...goodRule, id: "no--pii" }] }, BAD_ID],
+  ["an id starts with a hyphen", { rules: [{ ...goodRule, id: "-pii" }] }, BAD_ID],
+  ["an id ends with a hyphen", { rules: [{ ...goodRule, id: "pii-" }] }, BAD_ID],
+  ["an id is empty", { rules: [{ ...goodRule, id: "" }] }, 'invalid rule ""'],
+  ["a question is empty", { rules: [{ ...goodRule, question: "" }] }, 'at ["question"]'],
+  ["a message is empty", { rules: [{ ...goodRule, message: "" }] }, 'at ["message"]'],
+  ["a target is unknown", { rules: [{ ...goodRule, target: "class" }] }, 'at ["target"]'],
+  ["a variable name is empty", { rules: [{ ...goodRule, env: [""] }] }, 'at ["env"][0]'],
+  ["a rule asks no model", { rules: [{ ...goodRule, model: [] }] }, 'at ["model"]'],
+  [
+    "a location question is empty",
+    { rules: [{ ...goodFileRule, location: { question: "" } }] },
+    'at ["location"]["question"]',
+  ],
+  [
+    "a location has an unknown field",
+    { rules: [{ ...goodFileRule, location: { question: "Where?", line: 1 } }] },
+    'at ["location"]["line"]',
+  ],
+  [
+    "the lines before a match are fewer than none",
+    { rules: [{ ...goodRule, context: { scope: "lines", before: -1 } }] },
+    'at ["context"]["before"]',
+  ],
+  [
+    "the lines after a match are not whole",
+    { rules: [{ ...goodRule, context: { scope: "lines", after: 0.5 } }] },
+    'at ["context"]["after"]',
+  ],
+  [
+    "an enclosing kind is unknown",
+    { rules: [{ ...goodRule, context: { scope: "enclosing", kind: "module" } }] },
+    'at ["context"]["kind"]',
   ],
   [
     "a context scope is unknown",
