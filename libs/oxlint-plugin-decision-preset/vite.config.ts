@@ -12,7 +12,7 @@ export default defineConfig({
   run: {
     tasks: {
       build: { command: "vp pack", cache: lockedCache() },
-      test: { command: "vp test run", cache: lockedCache() },
+      test: { command: "vp test run", dependsOn: ["build"], cache: lockedCache() },
     },
   },
 });
