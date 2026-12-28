@@ -198,6 +198,8 @@ const isWithinLimits = (sent: Sent, slack: number): boolean => {
 const repeatsText = ({ snippets, contexts }: Sent): boolean =>
   Arr.dedupe(snippets).length < snippets.length || Arr.dedupe(contexts).length < contexts.length;
 
+const isEmpty = ({ reads }: Sent): boolean => Arr.isReadonlyArrayEmpty(reads);
+
 const isOverfull = (sent: Sent): boolean =>
   sent.reads.length > ONE && !isWithinLimits(sent, WRAPPING_BYTES);
 
@@ -218,6 +220,9 @@ const isNeedless =
       one.contexts.length !== next.contexts.length;
     return !(perSnippet && isApart) && isWithinLimits(both, -WRAPPING_BYTES);
   };
+
+const sendsNeedless = (requests: readonly Sent[], perSnippet: boolean): boolean =>
+  pipe(Arr.zip(requests, Arr.drop(requests, ONE)), Arr.some(isNeedless(perSnippet)));
 
 const isMixed = ({ snippets, contexts }: Sent): boolean =>
   snippets.length > ONE || contexts.length > ONE;
@@ -260,7 +265,7 @@ oracleProperty<Plan, readonly string[]>({
   owns: ["src/providers/wire.ts#snippetWires", "src/providers/wire.ts#fileWires"],
   law: {
     statement:
-      "Every question is sent once, next to the snippet and the context it asks about, and its answer is read back for that question. A request never repeats a snippet or a context. A request for one snippet carries no other snippet or context. A request holds at most 64 questions and, unless it holds a single one, no more bytes than twice the tokens the model can read. A single question that is longer than that is marked as one that does not fit. No request is sent that these limits do not need.",
+      "Every question is sent once, next to the snippet and the context it asks about, and its answer is read back for that question. A request never repeats a snippet or a context. A request for one snippet carries no other snippet or context. A request holds at least one question and at most 64 and, unless it holds a single one, no more bytes than twice the tokens the model can read. A single question that is longer than that is marked as one that does not fit. No request is sent that these limits do not need.",
     authority: "libs/oxlint-plugin-decision/README.md",
     limits:
       "Up to 150 questions about sources of up to 270,000 bytes. The size of a request is checked to within 10,000 bytes.",
@@ -286,19 +291,17 @@ oracleProperty<Plan, readonly string[]>({
     observe("reads", Arr.sort(all.reads, Str.Order));
     observe("answers", Arr.sort(all.answers, Str.Order));
     observe("repeats", pipe(requests, Arr.some(repeatsText)));
+    observe("empty", pipe(requests, Arr.some(isEmpty)));
     observe("overfull", pipe(requests, Arr.some(isOverfull)));
     observe("misjudged", pipe(requests, Arr.some(isMisjudged)));
     observe("mixed", perSnippet && pipe(requests, Arr.some(isMixed)));
-    const needless = pipe(
-      Arr.zip(requests, Arr.drop(requests, ONE)),
-      Arr.some(isNeedless(perSnippet)),
-    );
-    observe("needless", needless);
+    observe("needless", sendsNeedless(requests, perSnippet));
   },
   check: (_plan, observations, asked) =>
     differs("reads", "every question once", valueAt(observations, "reads"), asked) ??
     differs("answers", "every answer", valueAt(observations, "answers"), asked) ??
     differs("repeats", "each text once", valueAt(observations, "repeats"), false) ??
+    differs("empty", "a question in each request", valueAt(observations, "empty"), false) ??
     differs("overfull", "a request within the limits", valueAt(observations, "overfull"), false) ??
     differs("misjudged", "what fits", valueAt(observations, "misjudged"), false) ??
     differs("mixed", "only its own snippet", valueAt(observations, "mixed"), false) ??

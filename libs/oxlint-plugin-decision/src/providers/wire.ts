@@ -177,7 +177,10 @@ const packed = <Asked extends Ask>(
       load = next;
     }
   }
-  return [...full, load];
+  return pipe(
+    [...full, load],
+    Arr.filter((one) => Arr.isReadonlyArrayNonEmpty(one.asks)),
+  );
 };
 
 const bySnippet = <Asked extends Ask>(asks: readonly Asked[]): readonly (readonly Asked[])[] => {
