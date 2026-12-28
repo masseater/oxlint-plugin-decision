@@ -1,14 +1,16 @@
 import { once, reasonOf } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Function as Fn, Option, pipe } from "effect";
+import { Array as Arr, Effect, Function as Fn, MutableRef, Option, Predicate, pipe } from "effect";
 import { startWorkerThread } from "synckit";
 
-import type { noAnswerReason } from "#/ask/index.ts";
+import type { NoAnswer } from "#/ask/index.ts";
 import { nowMs } from "#/now-ms.ts";
 import { runOrElse } from "#/run-or-else.ts";
 import { workerFile } from "#/worker-file.ts";
 
+import { posted } from "./posted-jobs.ts";
+import type { JobsCall } from "./posted-jobs.ts";
 import { unanswered } from "./settled.ts";
-import type { JobsCall, WorkerCall, WorkerReply } from "./worker-calls.ts";
+import type { WorkerCall, WorkerReply } from "./worker-calls.ts";
 
 /** @hime5 oxlint-plugin-decision.call-worker.margin-ms */
 const MARGIN_MS = 30_000;
@@ -18,8 +20,6 @@ const REST_MS = 60_000;
 
 /** @hime5 oxlint-plugin-decision.call-worker.synckit-timeout */
 const SYNCKIT_TIMEOUT = "Internal error: Atomics.wait() failed: timed-out";
-
-type NoAnswer = Parameters<typeof noAnswerReason>[0];
 
 /** @hime5 oxlint-plugin-decision.call-worker.running */
 interface Running {
@@ -40,12 +40,10 @@ const workers = new Map<number, Resting | Running>();
 const closeWorkers = (): void => {
   for (const worker of workers.values()) {
     if (worker.kind === "answered") {
-      runOrElse(
-        Effect.sync(() => {
-          worker.call({ kind: "close" });
-        }),
-        Fn.constVoid,
-      );
+      const closing = Effect.sync(() => {
+        worker.call({ kind: "close" });
+      });
+      runOrElse(Fn.constVoid)(closing);
     }
   }
 };
@@ -53,11 +51,31 @@ const closeWorkers = (): void => {
 /** @hime5 oxlint-plugin-decision.call-worker.close-at-exit */
 const closeAtExit = once(() => globalThis.process.once("exit", closeWorkers));
 
+const forgetOnceDead = (backstopMs: number, call: Running["call"]): void => {
+  globalThis.process.once("worker", (worker) => {
+    worker.on("error", Fn.constVoid);
+    worker.once("exit", () => {
+      const known = workers.get(backstopMs);
+      if (Predicate.isNotUndefined(known) && known.kind !== "resting" && known.call === call) {
+        workers.delete(backstopMs);
+      }
+    });
+  });
+};
+
 const startWorker = (backstopMs: number): Running => {
   closeAtExit();
+  const started = MutableRef.make(Option.none<Running["call"]>());
+  globalThis.process.nextTick(() => {
+    const call = MutableRef.get(started);
+    if (Option.isSome(call)) {
+      forgetOnceDead(backstopMs, call.value);
+    }
+  });
   const call = startWorkerThread<(message: WorkerCall) => WorkerReply>(workerFile(), {
     timeout: backstopMs,
   });
+  MutableRef.set(started, Option.some(call));
   return { kind: "started", call };
 };
 
@@ -71,10 +89,7 @@ const workerWith = (backstopMs: number): Resting | Running => {
   return restarted;
 };
 
-const settledWithout = (
-  { jobs, leftMs }: Omit<JobsCall, "kind">,
-  noAnswer: NoAnswer,
-): WorkerReply => ({
+const settledWithout = ({ jobs, leftMs }: JobsCall, noAnswer: NoAnswer): WorkerReply => ({
   settled: unanswered(
     pipe(
       jobs,
@@ -103,18 +118,16 @@ const failureOf = (backstopMs: number, thrown: unknown): NoAnswer => {
   return { kind: "failed", cause };
 };
 
-export const callWorker = (jobs: Omit<JobsCall, "kind">): WorkerReply => {
-  const backstopMs = jobs.timeoutMs + MARGIN_MS;
-  return runOrElse(
-    Effect.sync(() => {
-      const worker = workerWith(backstopMs);
-      if (worker.kind === "resting") {
-        return settledWithout(jobs, { kind: "resting", cause: worker.cause });
-      }
-      const reply = worker.call({ kind: "jobs", ...jobs });
-      workers.set(backstopMs, { ...worker, kind: "answered" });
-      return reply;
-    }),
-    (thrown) => settledWithout(jobs, failureOf(backstopMs, thrown)),
-  );
+export const callWorker = (call: JobsCall): WorkerReply => {
+  const backstopMs = call.timeoutMs + MARGIN_MS;
+  const settling = Effect.sync(() => {
+    const worker = workerWith(backstopMs);
+    if (worker.kind === "resting") {
+      return settledWithout(call, { kind: "resting", cause: worker.cause });
+    }
+    const reply = worker.call(posted(call));
+    workers.set(backstopMs, { ...worker, kind: "answered" });
+    return reply;
+  });
+  return settling.pipe(runOrElse((thrown) => settledWithout(call, failureOf(backstopMs, thrown))));
 };
