@@ -2,12 +2,12 @@ import type { Context, Location } from "@oxlint/plugins";
 import { Array as Arr, Record as Rec } from "effect";
 
 import { isOutOfBudget, noAnswerReason } from "#/ask/index.ts";
+import type { NoAnswer } from "#/ask/index.ts";
 import { warnOnce } from "#/notices.ts";
 
-import type { NoAnswer } from "./judge-matches.ts";
 import type { Match } from "./match.ts";
 import type { MESSAGES } from "./messages.ts";
-import { countUnjudged } from "./unjudged.ts";
+import { countUnansweredFile } from "./unanswered-files.ts";
 
 /** @hime5 oxlint-plugin-decision.failures.failure */
 export interface Failure {
@@ -22,15 +22,15 @@ interface JudgedFile {
   readonly fails: boolean;
 }
 
-/** @hime5 oxlint-plugin-decision.failures.unanswered */
-interface Unanswered {
+/** @hime5 oxlint-plugin-decision.failures.unanswered-report */
+interface UnansweredReport {
   readonly reporter: Context;
   readonly loc: Location;
   readonly reason: string;
   readonly questions: string;
 }
 
-export const failForUnanswered = ({ reporter, loc, reason, questions }: Unanswered): void => {
+export const failForUnanswered = ({ reporter, loc, reason, questions }: UnansweredReport): void => {
   reporter.report({ loc, messageId: "unanswered", data: { reason, questions } });
   globalThis.process.exitCode = 1;
 };
@@ -49,7 +49,7 @@ const warnAbout = (filename: string, { messageId, noAnswer }: Failure): void => 
   const reason = noAnswerReason(noAnswer);
   warnOnce(reason, `${reason} (${filename})`);
   if (messageId === "unanswered") {
-    countUnjudged(reason, filename);
+    countUnansweredFile(reason, filename);
   }
 };
 

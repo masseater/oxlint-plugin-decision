@@ -5,7 +5,7 @@ import { ruleOptionsSchema } from "#/options/index.ts";
 
 import { isSwitchedOff, unsetEnvOf } from "./environment.ts";
 import { fileBatch } from "./file-batch.ts";
-import type { DecisionRule, ResolvedOptions, SelectedNode } from "./match.ts";
+import type { DecisionRule, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { MESSAGES } from "./messages.ts";
 import { TARGET_NODE_TYPES } from "./nodes.ts";
 
@@ -18,7 +18,7 @@ const visitorFor =
     if (isSwitchedOff() || Arr.isReadonlyArrayNonEmpty(unsetEnvOf(env))) {
       return {};
     }
-    const collect = (node: SelectedNode): void => {
+    const collect = (node: SyntaxNode): void => {
       batch.collect(rule, node);
     };
     const nodeTypes: readonly string[] = TARGET_NODE_TYPES[target];

@@ -2,6 +2,7 @@ import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, Struct, pipe } from "effect";
 
 import { modelRefOf } from "#/providers/index.ts";
+import type { ModelRef } from "#/providers/index.ts";
 
 import { cutoffOf } from "./cutoff.ts";
 import { ruleOptionsIn } from "./rule-options.ts";
@@ -9,8 +10,6 @@ import { MATCH_ONLY } from "./rule.ts";
 import type { DecisionRule } from "./rule.ts";
 import { settingsIn } from "./settings.ts";
 import type { Settings } from "./settings.ts";
-
-type ModelRef = Option.Option.Value<ReturnType<typeof modelRefOf>>;
 
 /** @hime5 oxlint-plugin-decision.resolved-options.resolved-location */
 interface ResolvedLocation {

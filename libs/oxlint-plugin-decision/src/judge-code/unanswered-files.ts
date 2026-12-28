@@ -3,10 +3,10 @@ import { Console, Effect } from "effect";
 
 import { TOOL_NAME } from "#/tool-name.ts";
 
-/** @hime5 oxlint-plugin-decision.unjudged.files-by-reason */
+/** @hime5 oxlint-plugin-decision.unanswered-files.files-by-reason */
 const filesByReason = new Map<string, Set<string>>();
 
-/** @hime5 oxlint-plugin-decision.unjudged.plural-rules */
+/** @hime5 oxlint-plugin-decision.unanswered-files.plural-rules */
 const plurals = new Intl.PluralRules("en");
 
 const filesHave = (count: number): string => {
@@ -23,10 +23,10 @@ const printCounts = (): void => {
   }
 };
 
-/** @hime5 oxlint-plugin-decision.unjudged.print-at-exit */
+/** @hime5 oxlint-plugin-decision.unanswered-files.print-at-exit */
 const printAtExit = once(() => globalThis.process.once("exit", printCounts));
 
-export const countUnjudged = (reason: string, filename: string): void => {
+export const countUnansweredFile = (reason: string, filename: string): void => {
   printAtExit();
   filesByReason.getOrInsertComputed(reason, () => new Set<string>()).add(filename);
 };

@@ -1,26 +1,23 @@
 import { Array as Arr, pipe } from "effect";
 
-import type { noAnswerReason } from "#/ask/index.ts";
+import type { Ask, NoAnswer } from "#/ask/index.ts";
 import type { startAsking } from "#/settle-asks/index.ts";
 
 import { verdictAsk } from "./asks.ts";
-import type { Ask } from "./asks.ts";
 import type { Match, ModelRef } from "./match.ts";
 
 export type Asking = ReturnType<typeof startAsking>;
 
 export type Settled = ReturnType<Asking["settle"]>[number][number];
 
-export type NoAnswer = Parameters<typeof noAnswerReason>[0];
-
-/** @hime5 oxlint-plugin-decision.judge-matches.model-pass */
-export interface ModelPass {
+/** @hime5 oxlint-plugin-decision.judge-matches.model-matches */
+export interface ModelMatches {
   readonly model: ModelRef;
   readonly matches: readonly Match[];
 }
 
-/** @hime5 oxlint-plugin-decision.judge-matches.asked */
-export interface AskedAbout {
+/** @hime5 oxlint-plugin-decision.judge-matches.settled-ask */
+export interface SettledAsk {
   readonly ask: Ask;
   readonly settled: Settled;
 }
@@ -52,7 +49,7 @@ export interface Judged {
   readonly model: ModelRef;
   readonly match: Match;
   readonly index: number;
-  readonly verdict: AskedAbout;
+  readonly ruleAsk: SettledAsk;
   readonly outcome: Passed | Unanswered | Violated;
 }
 
@@ -81,14 +78,17 @@ const outcomeOf = (
   return { kind: "passed", ...verdict };
 };
 
-export const judgeMatches = (asking: Asking, passes: readonly ModelPass[]): readonly Judged[] => {
+export const judgeMatches = (
+  asking: Asking,
+  models: readonly ModelMatches[],
+): readonly Judged[] => {
   const asked = pipe(
-    passes,
+    models,
     Arr.map(({ model, matches }) => ({ model, asks: pipe(matches, Arr.map(verdictAsk)) })),
   );
   const settled = asking.settle(asked);
   return pipe(
-    Arr.zip(passes, Arr.zip(asked, settled)),
+    Arr.zip(models, Arr.zip(asked, settled)),
     Arr.flatMap(([{ model, matches }, [{ asks }, answers]]) =>
       pipe(
         Arr.zip(matches, Arr.zip(asks, answers)),
@@ -96,7 +96,7 @@ export const judgeMatches = (asking: Asking, passes: readonly ModelPass[]): read
           model,
           match,
           index,
-          verdict: { ask, settled: one },
+          ruleAsk: { ask, settled: one },
           outcome: outcomeOf(model, match, one),
         })),
       ),

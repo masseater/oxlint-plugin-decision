@@ -21,7 +21,7 @@ export const openrouter = {
   models: Schema.TemplateLiteral([Schema.String, "/", Schema.String]).check(
     Schema.isPattern(VENDOR_MODEL),
   ),
-  modelIds: '"openrouter/<vendor>/<model>"',
+  modelsText: '"openrouter/<vendor>/<model>"',
   endpoint: baseUrlFrom({
     env: "OPENROUTER_BASE_URL",
     fallback: "https://openrouter.ai/api/v1",

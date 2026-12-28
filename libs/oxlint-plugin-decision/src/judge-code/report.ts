@@ -5,7 +5,7 @@ import { explainerFor } from "./explain.ts";
 import { reportFailures } from "./failures.ts";
 import type { Failure } from "./failures.ts";
 import { judgeMatches } from "./judge-matches.ts";
-import type { Asking, Judged, ModelPass, Violation } from "./judge-matches.ts";
+import type { Asking, Judged, ModelMatches, Violation } from "./judge-matches.ts";
 import { placesOf } from "./locate.ts";
 import type { Place } from "./locate.ts";
 import type { ResolvedOptions } from "./match.ts";
@@ -37,18 +37,21 @@ const reportViolation = ({ match, outcome }: Violation, loc: Location): void => 
   });
 };
 
-const failureOf = ({ match, outcome }: Judged, { failure }: Place): Option.Option<Failure> => {
+const failureOf = (
+  { match, outcome }: Judged,
+  { noAnswer: unlocated }: Place,
+): Option.Option<Failure> => {
   if (outcome.kind === "unanswered") {
     return Option.some({ messageId: "unanswered", match, noAnswer: outcome.noAnswer });
   }
-  return failure.pipe(
+  return unlocated.pipe(
     Option.map((noAnswer): Failure => ({ messageId: "unlocated", match, noAnswer })),
   );
 };
 
-export const reportModels = (run: FileRun, passes: readonly ModelPass[]): void => {
+export const reportModels = (run: FileRun, models: readonly ModelMatches[]): void => {
   const started = performance.now();
-  const judged = judgeMatches(run.asking, passes);
+  const judged = judgeMatches(run.asking, models);
   const places = placesOf(run.asking, pipe(judged, Arr.filter(isViolation)));
   const explain = explainerFor({
     setting: run.explain,
@@ -62,7 +65,7 @@ export const reportModels = (run: FileRun, passes: readonly ModelPass[]): void =
       const place = Option.getOrElse(Option.fromUndefinedOr(places.get(one)), (): Place => ({
         loc: one.match.loc,
         asked: [],
-        failure: Option.none(),
+        noAnswer: Option.none(),
       }));
       explain(one, place);
       if (isViolation(one)) {

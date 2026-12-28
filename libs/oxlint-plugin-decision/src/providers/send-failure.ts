@@ -3,7 +3,7 @@ import { Array as Arr, Duration, Match, Option, Result, Schema, pipe } from "eff
 import { Headers } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 
-import type { noAnswerReason } from "#/ask/index.ts";
+import type { NoAnswerCause } from "#/ask/index.ts";
 import { nowMs } from "#/now-ms.ts";
 
 /** @hime5 oxlint-plugin-decision.send-failure.status */
@@ -44,8 +44,6 @@ const ErrorBody = Schema.Union([
   Schema.Struct({ detail: ErrorMessage }),
   Schema.Struct({ error: ErrorMessage }),
 ]);
-
-type NoAnswerCause = Parameters<typeof noAnswerReason>[0]["cause"];
 
 type HttpCause = Extract<NoAnswerCause, { readonly status: number }>;
 

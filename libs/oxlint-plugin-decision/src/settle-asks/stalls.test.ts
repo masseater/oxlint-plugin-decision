@@ -6,7 +6,7 @@ import { array, boolean, constant, constantFrom, nat, oneof, record } from "fast
 import { noAnswerReason } from "#/ask/index.ts";
 
 import { makeStalls } from "./stalls.ts";
-import type { Ending } from "./stalls.ts";
+import type { Timeliness } from "./stalls.ts";
 
 /** @hime5 oxlint-plugin-decision.test.stalls.runs */
 const RUNS = 400;
@@ -57,7 +57,7 @@ interface Seen {
   readonly outcomes: readonly string[];
 }
 
-const endingOf = (late: boolean, message: string): Ending => {
+const timelinessOf = (late: boolean, message: string): Timeliness => {
   if (late) {
     return { kind: "late", cause: { kind: "crash", message } };
   }
@@ -142,7 +142,7 @@ oracleProperty<readonly File[], readonly string[]>({
       Arr.map(({ endpoint, now, late, reason }) => {
         const stalled = stalls.at(endpoint, now);
         if (Option.isNone(stalled)) {
-          stalls.finish({ endpoint, now, ending: endingOf(late, reason) });
+          stalls.finish({ endpoint, now, timeliness: timelinessOf(late, reason) });
         }
         return pipe(
           stalled,

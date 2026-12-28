@@ -22,7 +22,6 @@ interface Causes {
   readonly "invalid-answer": UnusableAnswer;
   readonly "invalid-response": Told;
   readonly network: Told;
-  readonly "no-reply": unknown;
   readonly "out-of-budget": RefusedRequest;
   readonly refusal: UnusableAnswer;
   readonly rejected: RefusedRequest;
@@ -39,7 +38,7 @@ export type NoAnswerCause = {
 }[keyof Causes];
 
 /** @hime5 oxlint-plugin-decision.no-answer.no-answer */
-interface NoAnswer {
+export interface NoAnswer {
   readonly kind: "failed" | "late" | "resting";
   readonly cause: NoAnswerCause;
 }
@@ -53,7 +52,6 @@ export const noAnswerReason = ({ cause }: NoAnswer): string =>
   Match.value(cause).pipe(
     Match.discriminatorsExhaustive("kind")({
       timeout: () => "timeout",
-      "no-reply": () => "the worker gave no answer",
       crash: messageOf,
       unconfigured: messageOf,
       network: ({ message }) => `network: ${message}`,

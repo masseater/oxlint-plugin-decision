@@ -14,7 +14,7 @@ const NoulAnswer = Schema.Struct({ type: Schema.Literal("noul"), noul: Probabili
 const ChoiceAnswer = Schema.Struct({
   type: Schema.Literal("choice"),
   choice: Schema.String,
-  probabilities: Schema.optional(Schema.Record(Schema.String, Probability)),
+  probabilities: Schema.Record(Schema.String, Probability),
 });
 
 /** @hime5 oxlint-plugin-decision.answer.answer */
@@ -23,7 +23,7 @@ const AnswerSchema = Schema.Union([NoulAnswer, ChoiceAnswer]);
 /** @hime5 oxlint-plugin-decision.answer.refusal-answer */
 const RefusalAnswer = Schema.Struct({ type: Schema.Literal("refusal") });
 
-type Answer = typeof AnswerSchema.Type;
+export type Answer = typeof AnswerSchema.Type;
 
 /** @hime5 oxlint-plugin-decision.answer.reply */
 interface Reply {
@@ -39,7 +39,7 @@ export const probabilitiesOf = (answer: Answer): Readonly<Record<string, number>
   if (answer.type === "noul") {
     return { yes: answer.noul };
   }
-  return answer.probabilities ?? {};
+  return answer.probabilities;
 };
 
 const isAnswerTo = (ask: Ask, answer: Answer): boolean => {

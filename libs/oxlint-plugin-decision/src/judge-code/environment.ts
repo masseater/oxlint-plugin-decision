@@ -1,6 +1,7 @@
 import { Array as Arr, Config, Option, Schema, String as Str, pipe } from "effect";
 
 import { warnOnce } from "#/notices.ts";
+import { OUTSIDE_CI } from "#/options/index.ts";
 import { runOrElse } from "#/run-or-else.ts";
 
 import type { ResolvedOptions } from "./match.ts";
@@ -13,22 +14,6 @@ const SWITCH_ENV = "OXLINT_PLUGIN_DECISION";
 
 /** @hime5 oxlint-plugin-decision.environment.ci-env */
 const CI_ENV = "CI";
-
-/** @hime5 oxlint-plugin-decision.environment.run-policy */
-interface RunPolicy {
-  readonly asks: boolean;
-  readonly fails: boolean;
-}
-
-/** @hime5 oxlint-plugin-decision.environment.outside-ci */
-const OUTSIDE_CI: RunPolicy = { asks: true, fails: false };
-
-/** @hime5 oxlint-plugin-decision.environment.in-ci */
-const IN_CI: Readonly<Record<ResolvedOptions["ci"], RunPolicy>> = {
-  off: { asks: false, fails: false },
-  skip: { asks: true, fails: false },
-  fail: { asks: true, fails: true },
-};
 
 const isLowerOffWord = Schema.is(OffWord);
 
@@ -59,13 +44,9 @@ export const isSwitchedOff = (): boolean => {
   return isOff;
 };
 
-export const policyFor = (ci: ResolvedOptions["ci"]): RunPolicy =>
-  Option.match(envOf(CI_ENV), {
-    onNone: () => OUTSIDE_CI,
-    onSome: (value) => {
-      if (isOffWord(value)) {
-        return OUTSIDE_CI;
-      }
-      return IN_CI[ci];
-    },
-  });
+export const policyFor = (ci: ResolvedOptions["ci"]): ResolvedOptions["ci"] => {
+  if (Option.exists(envOf(CI_ENV), (value) => !isOffWord(value))) {
+    return ci;
+  }
+  return OUTSIDE_CI;
+};

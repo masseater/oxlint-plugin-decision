@@ -1,12 +1,12 @@
 import { defineDecisionRule } from "@r_masseater/oxlint-plugin-decision";
 import { Option } from "effect";
 
-type SelectedNode = Parameters<NonNullable<Parameters<typeof defineDecisionRule>[0]["select"]>>[0];
+type SyntaxNode = Parameters<NonNullable<Parameters<typeof defineDecisionRule>[0]["select"]>>[0];
 
-/** @hime5 oxlint-plugin-decision-preset.use-effect.hooks */
+/** @hime5 oxlint-plugin-decision-preset.unnecessary-use-effect.effect-hooks */
 const EFFECT_HOOKS: ReadonlySet<string> = new Set(["useEffect", "useLayoutEffect"]);
 
-const calleeNameOf = (callee: SelectedNode): Option.Option<string> => {
+const calleeNameOf = (callee: SyntaxNode): Option.Option<string> => {
   if (callee.type === "Identifier") {
     return Option.some(callee.name);
   }
@@ -16,7 +16,7 @@ const calleeNameOf = (callee: SelectedNode): Option.Option<string> => {
   return Option.none();
 };
 
-const callsEffectHook = (node: SelectedNode): boolean => {
+const callsEffectHook = (node: SyntaxNode): boolean => {
   if (node.type !== "CallExpression") {
     return false;
   }

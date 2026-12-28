@@ -3,7 +3,7 @@ import { MutableRef, Option } from "effect";
 
 import { judgeFile } from "./judge-file.ts";
 import type { Part } from "./judge-file.ts";
-import type { DecisionRule, Match, ResolvedOptions, SelectedNode } from "./match.ts";
+import type { DecisionRule, Match, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { isSelected, reportLocOf } from "./nodes.ts";
 import { sourceOf, truncateSnippet } from "./snippet.ts";
 
@@ -25,14 +25,14 @@ const CLOSED: BatchState = { kind: "closed" };
 /** @hime5 oxlint-plugin-decision.file-batch.file-batch */
 interface FileBatch {
   readonly join: (rule: DecisionRule, reporter: Context) => void;
-  readonly collect: (rule: DecisionRule, node: SelectedNode) => void;
+  readonly collect: (rule: DecisionRule, node: SyntaxNode) => void;
   readonly finish: () => void;
   readonly drop: () => void;
 }
 
 const matchOf = (
   { reporter, rule }: Part,
-  node: SelectedNode,
+  node: SyntaxNode,
   maxSnippetChars: number,
 ): Option.Option<Match> =>
   sourceOf(reporter, node, rule.context).pipe(

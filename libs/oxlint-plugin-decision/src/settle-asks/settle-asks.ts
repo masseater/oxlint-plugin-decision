@@ -10,6 +10,7 @@ import {
 } from "effect";
 
 import { callWorker, savedOnes, unanswered } from "#/call-worker/index.ts";
+import type { SettledByKey } from "#/call-worker/index.ts";
 import { warnOnce } from "#/notices.ts";
 import { nowMs } from "#/now-ms.ts";
 import { readSaved } from "#/saved-answers/index.ts";
@@ -17,11 +18,9 @@ import { readSaved } from "#/saved-answers/index.ts";
 import { jobsFor } from "./jobs.ts";
 import type { Jobs, ModelAsks } from "./jobs.ts";
 import { makeStalls } from "./stalls.ts";
-import type { Ending } from "./stalls.ts";
+import type { Timeliness } from "./stalls.ts";
 
 type Job = Jobs[number];
-
-type SettledByKey = ReturnType<typeof callWorker>["settled"];
 
 type Settled = SettledByKey[string];
 
@@ -34,7 +33,7 @@ interface TimeLimit {
 /** @hime5 oxlint-plugin-decision.settle-asks.progress */
 interface Progress {
   readonly usedMs: number;
-  readonly endings: ReadonlyMap<string, Ending>;
+  readonly timeliness: ReadonlyMap<string, Timeliness>;
 }
 
 /** @hime5 oxlint-plugin-decision.settle-asks.asking */
@@ -44,7 +43,7 @@ interface Asking {
 }
 
 /** @hime5 oxlint-plugin-decision.settle-asks.in-time */
-const IN_TIME: Ending = { kind: "in-time" };
+const IN_TIME: Timeliness = { kind: "in-time" };
 
 /** @hime5 oxlint-plugin-decision.settle-asks.stalls */
 const stalls = makeStalls();
@@ -72,32 +71,32 @@ const missingJobs = (jobs: Jobs, saved: SettledByKey): Jobs =>
     Arr.filter(({ asks }) => Arr.isReadonlyArrayNonEmpty(asks)),
   );
 
-const lateIn = ({ asks }: Job, settled: SettledByKey): Option.Option<Ending> =>
+const lateIn = ({ asks }: Job, settled: SettledByKey): Option.Option<Timeliness> =>
   pipe(
     asks,
     Arr.findFirst(({ key }) => {
       const { [key]: one } = settled;
       if (Predicate.isUndefined(one) || one.kind !== "late") {
-        return Option.none<Ending>();
+        return Option.none<Timeliness>();
       }
-      return Option.some<Ending>({ kind: "late", cause: one.cause });
+      return Option.some<Timeliness>({ kind: "late", cause: one.cause });
     }),
   );
 
-const endingsWith = (
-  before: Progress["endings"],
+const timelinessWith = (
+  before: Progress["timeliness"],
   jobs: Jobs,
   settled: SettledByKey,
-): Progress["endings"] => {
-  const endings = new Map(before);
+): Progress["timeliness"] => {
+  const timeliness = new Map(before);
   for (const job of jobs) {
-    const known = endings.get(job.endpoint) ?? IN_TIME;
-    endings.set(
+    const known = timeliness.get(job.endpoint) ?? IN_TIME;
+    timeliness.set(
       job.endpoint,
       Option.getOrElse(lateIn(job, settled), () => known),
     );
   }
-  return endings;
+  return timeliness;
 };
 
 const stalledOnes = (jobs: Jobs): readonly [SettledByKey, Jobs] => {
@@ -119,12 +118,12 @@ const askWorker = (
   if (Arr.isReadonlyArrayEmpty(jobs)) {
     return {};
   }
-  const { usedMs, endings } = MutableRef.get(progress);
+  const { usedMs, timeliness } = MutableRef.get(progress);
   const leftMs = Num.clamp(timeoutMs - usedMs, { minimum: 0, maximum: timeoutMs });
   const { settled, troubles, tookMs } = callWorker({ cwd, leftMs, timeoutMs, jobs });
   MutableRef.set(progress, {
     usedMs: usedMs + tookMs,
-    endings: endingsWith(endings, jobs, settled),
+    timeliness: timelinessWith(timeliness, jobs, settled),
   });
   for (const trouble of troubles) {
     warnOnce(trouble, trouble);
@@ -133,7 +132,7 @@ const askWorker = (
 };
 
 export const startAsking = (limit: TimeLimit): Asking => {
-  const progress = MutableRef.make<Progress>({ usedMs: 0, endings: new Map() });
+  const progress = MutableRef.make<Progress>({ usedMs: 0, timeliness: new Map() });
   return {
     settle: (models): readonly (readonly Settled[])[] => {
       const jobs = jobsFor(models);
@@ -144,7 +143,6 @@ export const startAsking = (limit: TimeLimit): Asking => {
       const saved = savedOnes(readSaved(limit.cwd, asks));
       const [stalled, open] = stalledOnes(missingJobs(jobs, saved));
       const settled = {
-        ...unanswered(asks, { kind: "failed", cause: { kind: "no-reply" } }),
         ...saved,
         ...stalled,
         ...askWorker(limit, progress, open),
@@ -161,8 +159,8 @@ export const startAsking = (limit: TimeLimit): Asking => {
     },
     finish: (): void => {
       const now = nowMs();
-      for (const [endpoint, ending] of MutableRef.get(progress).endings) {
-        stalls.finish({ endpoint, now, ending });
+      for (const [endpoint, timeliness] of MutableRef.get(progress).timeliness) {
+        stalls.finish({ endpoint, now, timeliness });
       }
     },
   };

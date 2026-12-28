@@ -2,6 +2,7 @@ import {
   Array as Arr,
   Context,
   Effect,
+  Function as Fn,
   Layer,
   MutableRef,
   Option,
@@ -10,9 +11,12 @@ import {
   pipe,
 } from "effect";
 
-import { claim, keysOf, ownerOf, settle } from "./claims.ts";
+import type { KeyedAsk } from "#/ask/index.ts";
+import { Troubles } from "#/troubles.ts";
+
+import { claim, keysOf, ownerOf, saveAnswers } from "./claims.ts";
 import type { Claimed } from "./claims.ts";
-import type { KeyedAsks, SavedAnswers } from "./database.ts";
+import type { SavedAnswers } from "./database.ts";
 import { closeShelf, makeShelf, wakeShelf, withShelf } from "./shelf.ts";
 import type { Shelf, StoreServices, Used } from "./shelf.ts";
 
@@ -25,7 +29,7 @@ const SHARE_OF_HOLD = 4;
 /** @hime5 oxlint-plugin-decision.answer-store.claim-request */
 interface ClaimRequest {
   readonly cwd: string;
-  readonly asks: KeyedAsks;
+  readonly asks: readonly KeyedAsk[];
   readonly holdMs: number;
 }
 
@@ -36,8 +40,8 @@ interface SaveRequest {
   readonly done: readonly string[];
 }
 
-/** @hime5 oxlint-plugin-decision.answer-store.place */
-interface Place {
+/** @hime5 oxlint-plugin-decision.answer-store.folder-answers */
+interface FolderAnswers {
   readonly shelf: Shelf;
   readonly unsaved: MutableRef.MutableRef<SavedAnswers>;
 }
@@ -45,45 +49,44 @@ interface Place {
 /** @hime5 oxlint-plugin-decision.answer-store.keeper */
 interface Keeper {
   readonly owner: string;
-  readonly placeAt: (cwd: string) => Place;
-  readonly places: () => readonly Place[];
-  readonly troubles: MutableRef.MutableRef<readonly string[]>;
+  readonly answersAt: (cwd: string) => FolderAnswers;
+  readonly folders: () => readonly FolderAnswers[];
 }
 
 const makeKeeper = (owner: string): Keeper => {
-  const places = new Map<string, Place>();
+  const folders = new Map<string, FolderAnswers>();
   return {
     owner,
-    placeAt: (cwd): Place =>
-      places.getOrInsertComputed(cwd, () => ({
+    answersAt: (cwd): FolderAnswers =>
+      folders.getOrInsertComputed(cwd, () => ({
         shelf: makeShelf(cwd),
         unsaved: MutableRef.make<SavedAnswers>({}),
       })),
-    places: (): readonly Place[] => [...places.values()],
-    troubles: MutableRef.make<readonly string[]>([]),
+    folders: (): readonly FolderAnswers[] => [...folders.values()],
   };
 };
 
-const noted =
-  ({ troubles }: Keeper) =>
-  <Value>(used: Used<Value>): Option.Option<Value> => {
-    if (used.kind === "done") {
-      return Option.some(used.value);
-    }
-    if (used.kind === "failed") {
-      MutableRef.update(troubles, Arr.append(used.trouble));
-    }
-    return Option.none();
-  };
+const noted = <Value>(used: Used<Value>): Effect.Effect<Option.Option<Value>, never, Troubles> => {
+  if (used.kind === "done") {
+    return Effect.succeedSome(used.value);
+  }
+  if (used.kind === "resting") {
+    return Effect.succeedNone;
+  }
+  return Troubles.pipe(
+    Effect.flatMap(({ add }) => add(used.trouble)),
+    Effect.as(Option.none()),
+  );
+};
 
-const forget = ({ unsaved }: Place, saved: SavedAnswers): void => {
+const forget = ({ unsaved }: FolderAnswers, saved: SavedAnswers): void => {
   MutableRef.update(
     unsaved,
     Rec.filter((answer, key) => saved[key] !== answer),
   );
 };
 
-const withoutShelf = (unsaved: SavedAnswers, asks: KeyedAsks): Claimed => {
+const withoutShelf = (unsaved: SavedAnswers, asks: readonly KeyedAsk[]): Claimed => {
   const wanted = new Set(keysOf(asks));
   return {
     saved: pipe(
@@ -100,20 +103,20 @@ const withoutShelf = (unsaved: SavedAnswers, asks: KeyedAsks): Claimed => {
 
 const claimIn =
   (keeper: Keeper) =>
-  ({ cwd, asks, holdMs }: ClaimRequest): Effect.Effect<Claimed, never, StoreServices> =>
+  ({ cwd, asks, holdMs }: ClaimRequest): Effect.Effect<Claimed, never, StoreServices | Troubles> =>
     Effect.suspend(() => {
-      const place = keeper.placeAt(cwd);
-      const unsaved = MutableRef.get(place.unsaved);
-      return withShelf(place.shelf, {
+      const folder = keeper.answersAt(cwd);
+      const unsaved = MutableRef.get(folder.unsaved);
+      return withShelf(folder.shelf, {
         work: claim({ owner: keeper.owner, unsaved, asks, holdMs }),
         patienceMs: Math.min(LONGEST_WAIT_MS, holdMs / SHARE_OF_HOLD),
       }).pipe(
-        Effect.map(noted(keeper)),
+        Effect.flatMap(noted),
         Effect.map(
           Option.match({
-            onNone: () => withoutShelf(MutableRef.get(place.unsaved), asks),
+            onNone: () => withoutShelf(MutableRef.get(folder.unsaved), asks),
             onSome: (claimed) => {
-              forget(place, unsaved);
+              forget(folder, unsaved);
               return claimed;
             },
           }),
@@ -121,29 +124,31 @@ const claimIn =
       );
     });
 
-const forgetKept =
-  (keeper: Keeper, place: Place, answers: SavedAnswers) =>
-  (used: Used<void>): void => {
-    if (Option.isSome(noted(keeper)(used))) {
-      forget(place, answers);
-    }
-  };
-
 const saveIn =
   (keeper: Keeper) =>
-  ({ cwd, answers, done }: SaveRequest): Effect.Effect<void, never, StoreServices> =>
+  ({ cwd, answers, done }: SaveRequest): Effect.Effect<void, never, StoreServices | Troubles> =>
     Effect.suspend(() => {
-      const place = keeper.placeAt(cwd);
-      MutableRef.update(place.unsaved, (rest) => ({ ...rest, ...answers }));
-      return withShelf(place.shelf, {
-        work: settle({ owner: keeper.owner, answers, done }),
+      const folder = keeper.answersAt(cwd);
+      MutableRef.update(folder.unsaved, (rest) => ({ ...rest, ...answers }));
+      return withShelf(folder.shelf, {
+        work: saveAnswers({ owner: keeper.owner, answers, done }),
         patienceMs: LONGEST_WAIT_MS,
-      }).pipe(Effect.map(forgetKept(keeper, place, answers)));
+      }).pipe(
+        Effect.flatMap(noted),
+        Effect.map(
+          Option.match({
+            onNone: Fn.constVoid,
+            onSome: () => {
+              forget(folder, answers);
+            },
+          }),
+        ),
+      );
     });
 
-const closePlace =
+const closeFolder =
   (keeper: Keeper) =>
-  ({ shelf, unsaved }: Place): Effect.Effect<void, never, StoreServices> =>
+  ({ shelf, unsaved }: FolderAnswers): Effect.Effect<void, never, StoreServices | Troubles> =>
     Effect.gen(function* close() {
       const answers = MutableRef.get(unsaved);
       if (!Rec.isEmptyReadonlyRecord(answers)) {
@@ -158,7 +163,6 @@ export class AnswerStore extends Context.Service<
   {
     readonly claim: (request: ClaimRequest) => Effect.Effect<Claimed>;
     readonly save: (request: SaveRequest) => Effect.Effect<void>;
-    readonly troubles: Effect.Effect<readonly string[]>;
   }
 >()("@r_masseater/oxlint-plugin-decision/saved-answers/answer-store/AnswerStore") {}
 
@@ -169,11 +173,11 @@ export class AnswerStore extends Context.Service<
 export const answerStoreLayer = Layer.effect(
   AnswerStore,
   Effect.gen(function* make() {
-    const services = yield* Effect.context<StoreServices>();
+    const services = yield* Effect.context<StoreServices | Troubles>();
     const mark = yield* Random.next;
     const keeper = makeKeeper(ownerOf(String(mark)));
     yield* Effect.addFinalizer(() =>
-      Effect.forEach(keeper.places(), closePlace(keeper), { concurrency: 1 }).pipe(
+      Effect.forEach(keeper.folders(), closeFolder(keeper), { concurrency: 1 }).pipe(
         Effect.provideContext(services),
       ),
     );
@@ -182,7 +186,6 @@ export const answerStoreLayer = Layer.effect(
         Effect.provideContext(claimIn(keeper)(request), services),
       save: (request): Effect.Effect<void> =>
         Effect.provideContext(saveIn(keeper)(request), services),
-      troubles: Effect.sync(() => MutableRef.getAndSet(keeper.troubles, [])),
     };
   }),
 );

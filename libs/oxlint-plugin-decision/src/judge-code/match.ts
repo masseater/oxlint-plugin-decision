@@ -10,7 +10,7 @@ export type DecisionRule = Parameters<ResolvedOptions["ruleFor"]>[0];
 
 export type ModelRef = ResolvedRule["models"][number];
 
-export type SelectedNode = Parameters<NonNullable<ResolvedRule["select"]>>[0];
+export type SyntaxNode = Parameters<NonNullable<ResolvedRule["select"]>>[0];
 
 /** @hime5 oxlint-plugin-decision.match.source */
 export interface Source {

@@ -1,11 +1,9 @@
 import { Option } from "effect";
 
-import type { questionAt } from "#/ask/index.ts";
+import type { Ask } from "#/ask/index.ts";
 
 import type { Match } from "./match.ts";
 import { linesText, numberedLines } from "./numbered-lines.ts";
-
-export type Ask = Parameters<typeof questionAt>[0];
 
 export type LineRanges = Extract<Ask["about"], { readonly ranges: unknown }>["ranges"];
 
@@ -25,6 +23,6 @@ export const verdictAsk = (match: Match): Ask =>
 
 export const lineAsk = (
   match: Match,
-  { question: place }: Option.Option.Value<Match["location"]>,
+  { question: location }: Option.Option.Value<Match["location"]>,
   ranges: LineRanges,
-): Ask => askAbout(match, { kind: "line", question: match.rule.question, place, ranges });
+): Ask => askAbout(match, { kind: "line", question: match.rule.question, location, ranges });

@@ -12,6 +12,9 @@ const Limit = Schema.Int.check(Schema.isGreaterThanOrEqualTo(SMALLEST_LIMIT));
 /** @hime5 oxlint-plugin-decision.settings.ci-behavior */
 const CiBehaviorSchema = Schema.Enum({ off: "off", skip: "skip", fail: "fail" } as const);
 
+/** @hime5 oxlint-plugin-decision.settings.outside-ci */
+export const OUTSIDE_CI = CiBehaviorSchema.enums.skip;
+
 /** @hime5 oxlint-plugin-decision.settings.explain-format */
 const ExplainFormatSchema = Schema.Enum({ text: "text", json: "json" } as const);
 

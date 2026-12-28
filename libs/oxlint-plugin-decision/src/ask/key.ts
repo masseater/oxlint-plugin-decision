@@ -12,7 +12,7 @@ interface AskedModel {
 }
 
 /** @hime5 oxlint-plugin-decision.key.keyed-ask */
-interface KeyedAsk extends Ask {
+export interface KeyedAsk extends Ask {
   readonly key: string;
 }
 

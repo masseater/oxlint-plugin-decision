@@ -6,7 +6,7 @@ import { startAsking } from "#/settle-asks/index.ts";
 
 import { policyFor, unsetEnvOf } from "./environment.ts";
 import { failForUnanswered } from "./failures.ts";
-import type { ModelPass } from "./judge-matches.ts";
+import type { ModelMatches } from "./judge-matches.ts";
 import type { Match, ModelRef, ResolvedOptions, ResolvedRule } from "./match.ts";
 import { reportModels } from "./report.ts";
 
@@ -63,33 +63,36 @@ const matchesFor = ({ id }: ModelRef, matches: readonly Match[]): readonly Match
     ),
   );
 
-const passesOf = (
+const modelMatchesOf = (
   { parts, matches }: CollectedFile,
-  { asks, fails }: ReturnType<typeof policyFor>,
-): readonly ModelPass[] => {
-  if (!asks) {
+  fails: boolean,
+): readonly ModelMatches[] =>
+  pipe(
+    modelsOf([...parts.values()]),
+    Arr.filter(([model, reporter]) => isAvailable(model, reporter, fails)),
+    Arr.map(([model]) => ({ model, matches: matchesFor(model, matches) })),
+    Arr.filter((one) => Arr.isReadonlyArrayNonEmpty(one.matches)),
+  );
+
+const reportFile = (file: CollectedFile, fails: boolean): void => {
+  const { cwd, filename } = file.first;
+  const { explain, timeoutMs } = file.options;
+  const models = modelMatchesOf(file, fails);
+  if (Arr.isReadonlyArrayNonEmpty(models)) {
+    const asking = startAsking({ cwd, timeoutMs });
+    reportModels({ cwd, filename, explain, fails, asking }, models);
+    asking.finish();
+  }
+};
+
+export const judgeFile = (file: CollectedFile): void => {
+  const policy = policyFor(file.options.ci);
+  if (policy === "off") {
     warnOnce(
       "ci-off",
       'CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.',
     );
-    return [];
-  }
-  return pipe(
-    modelsOf([...parts.values()]),
-    Arr.filter(([model, reporter]) => isAvailable(model, reporter, fails)),
-    Arr.map(([model]) => ({ model, matches: matchesFor(model, matches) })),
-    Arr.filter((pass) => Arr.isReadonlyArrayNonEmpty(pass.matches)),
-  );
-};
-
-export const judgeFile = (file: CollectedFile): void => {
-  const { cwd, filename } = file.first;
-  const { ci, explain, timeoutMs } = file.options;
-  const policy = policyFor(ci);
-  const passes = passesOf(file, policy);
-  if (Arr.isReadonlyArrayNonEmpty(passes)) {
-    const asking = startAsking({ cwd, timeoutMs });
-    reportModels({ cwd, filename, explain, fails: policy.fails, asking }, passes);
-    asking.finish();
+  } else {
+    reportFile(file, policy === "fail");
   }
 };

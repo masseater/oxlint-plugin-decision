@@ -1,21 +1,20 @@
 import { layerDigest } from "@effect/platform-node-shared/NodeCrypto";
 import { reasonOf } from "@r_masseater/quinvaro";
 import { Cause, Effect, Exit, Function as Fn, ManagedRuntime } from "effect";
-import type { Option } from "effect";
 
 import { keyedAsks } from "#/ask/index.ts";
-import type { questionAt } from "#/ask/index.ts";
-import type { callWorker } from "#/call-worker/index.ts";
+import type { Ask } from "#/ask/index.ts";
+import type { JobsCall } from "#/call-worker/index.ts";
 import { optionsError } from "#/options-error.ts";
-import type { modelRefOf } from "#/providers/index.ts";
+import type { ModelRef } from "#/providers/index.ts";
 
 /** @hime5 oxlint-plugin-decision.jobs.model-asks */
 export interface ModelAsks {
-  readonly model: Option.Option.Value<ReturnType<typeof modelRefOf>>;
-  readonly asks: readonly Parameters<typeof questionAt>[0][];
+  readonly model: ModelRef;
+  readonly asks: readonly Ask[];
 }
 
-export type Jobs = Parameters<typeof callWorker>[0]["jobs"];
+export type Jobs = JobsCall["jobs"];
 
 /** @hime5 oxlint-plugin-decision.jobs.digests */
 const digests = ManagedRuntime.make(layerDigest);

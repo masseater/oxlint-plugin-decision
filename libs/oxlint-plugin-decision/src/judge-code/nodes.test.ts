@@ -5,7 +5,7 @@ import { Array as Arr, Option, Record as Rec, String as Str, Struct, pipe } from
 import { constantFrom, nat, record } from "fast-check";
 import { RuleTester } from "oxlint/plugins-dev";
 
-import type { ResolvedRule, SelectedNode } from "./match.ts";
+import type { ResolvedRule, SyntaxNode } from "./match.ts";
 import { TARGET_NODE_TYPES, reportLocOf, snippetNodeFor, textOf } from "./nodes.ts";
 
 type Target = ResolvedRule["target"];
@@ -114,13 +114,13 @@ const runNow = (_name: string, run: () => unknown): void => {
 const readNodes = <Value>(
   code: string,
   types: readonly string[],
-  read: (context: Context, node: SelectedNode) => Value,
+  read: (context: Context, node: SyntaxNode) => Value,
 ): readonly Value[] => {
   const values: Value[] = [];
   RuleTester.describe = runNow;
   RuleTester.it = runNow;
   const create = (context: Context): VisitorWithHooks => {
-    const visit = (node: SelectedNode): void => {
+    const visit = (node: SyntaxNode): void => {
       values.push(read(context, node));
     };
     return pipe(

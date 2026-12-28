@@ -20,7 +20,7 @@ interface AskedVerdict {
 interface AskedLine {
   readonly kind: "line";
   readonly question: string;
-  readonly place: string;
+  readonly location: string;
   readonly ranges: readonly LineRange[];
 }
 
@@ -82,9 +82,9 @@ export const rangeChosen = (
     }),
   );
 
-const lineQuestion = ({ question, place, ranges }: AskedLine, ref: string): ChoiceQuestion => ({
+const lineQuestion = ({ question, location, ranges }: AskedLine, ref: string): ChoiceQuestion => ({
   type: "choice",
-  instructions: `Consider only the numbered source in state.snippets.${ref}. If it violates this rule, select the line (or range containing that line) to annotate. Rule: ${question} Location: ${place} If multiple violations exist, select the earliest one. Select ${UNKNOWN_CHOICE} if no violation exists or its location is unclear.`,
+  instructions: `Consider only the numbered source in state.snippets.${ref}. If it violates this rule, select the line (or range containing that line) to annotate. Rule: ${question} Location: ${location} If multiple violations exist, select the earliest one. Select ${UNKNOWN_CHOICE} if no violation exists or its location is unclear.`,
   criteria: {
     ...pipe(ranges, Arr.map(optionOf), Rec.fromEntries),
     [UNKNOWN_CHOICE]: "No clear source location for this violation",

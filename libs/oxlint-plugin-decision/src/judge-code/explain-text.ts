@@ -25,8 +25,8 @@ interface AskedMatch {
   readonly questions: readonly ExplainQuestion[];
 }
 
-/** @hime5 oxlint-plugin-decision.explain-text.ending */
-type Ending =
+/** @hime5 oxlint-plugin-decision.explain-text.explained-outcome */
+type ExplainedOutcome =
   | {
       readonly kind: "answered";
       readonly served: string;
@@ -39,7 +39,7 @@ type Ending =
 /** @hime5 oxlint-plugin-decision.explain-text.explanation */
 export interface Explanation {
   readonly about: AskedMatch;
-  readonly ending: Ending;
+  readonly outcome: ExplainedOutcome;
 }
 
 const probabilitiesText = (probabilities: Readonly<Record<string, number>>): string =>
@@ -53,33 +53,33 @@ const probabilitiesText = (probabilities: Readonly<Record<string, number>>): str
       ),
   });
 
-const servedText = (ending: Ending): string => {
-  if (ending.kind === "unanswered") {
+const servedText = (outcome: ExplainedOutcome): string => {
+  if (outcome.kind === "unanswered") {
     return "";
   }
-  const served = ` (served ${ending.served})`;
-  return Bool.match(ending.cached, {
+  const served = ` (served ${outcome.served})`;
+  return Bool.match(outcome.cached, {
     onTrue: () => `${served} cached=yes`,
     onFalse: () => `${served} cached=no`,
   });
 };
 
-const verdictText = ({ about, ending }: Explanation): string => {
-  if (ending.kind === "unanswered") {
-    return `error: ${ending.error}`;
+const verdictText = ({ about, outcome }: Explanation): string => {
+  if (outcome.kind === "unanswered") {
+    return `error: ${outcome.error}`;
   }
-  const reported = Bool.match(ending.reported, {
+  const reported = Bool.match(outcome.reported, {
     onTrue: () => "reported",
     onFalse: () => "not reported",
   });
-  return `yes ${twoDecimals(ending.yes)}, cutoff ${twoDecimals(about.cutoff)}, ${reported}`;
+  return `yes ${twoDecimals(outcome.yes)}, cutoff ${twoDecimals(about.cutoff)}, ${reported}`;
 };
 
 const asText = (explanation: Explanation): string => {
-  const { about, ending } = explanation;
+  const { about, outcome } = explanation;
   return pipe(
     [
-      `${TOOL_NAME} explain: ${about.file}:${String(about.line)}:${String(about.column)} [${about.rule}] ${about.model}${servedText(ending)} ${String(about.durationMs)}ms`,
+      `${TOOL_NAME} explain: ${about.file}:${String(about.line)}:${String(about.column)} [${about.rule}] ${about.model}${servedText(outcome)} ${String(about.durationMs)}ms`,
       `  state: ${String(about.state.chars)} chars ${toJson(about.state.head)}`,
       ...pipe(
         about.questions,
@@ -94,11 +94,11 @@ const asText = (explanation: Explanation): string => {
   );
 };
 
-const asJson = ({ about, ending }: Explanation): string => {
-  if (ending.kind === "unanswered") {
-    return toJson({ ...about, error: ending.error, reported: false });
+const asJson = ({ about, outcome }: Explanation): string => {
+  if (outcome.kind === "unanswered") {
+    return toJson({ ...about, error: outcome.error, reported: false });
   }
-  const { served, cached, yes, reported } = ending;
+  const { served, cached, yes, reported } = outcome;
   return toJson({ ...about, served, cached, yes, reported });
 };
 

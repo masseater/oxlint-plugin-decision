@@ -13,17 +13,17 @@ type Frozen<Value> = Value extends (...args: never) => unknown
     ? { readonly [Key in keyof Value]: Frozen<Value[Key]> }
     : Value;
 
-/** @hime5 oxlint-plugin-decision.rule.selected-node */
-type SelectedNode = Frozen<ESTree.Node>;
+/** @hime5 oxlint-plugin-decision.rule.syntax-node */
+type SyntaxNode = Frozen<ESTree.Node>;
 
-/** @hime5 oxlint-plugin-decision.rule.select-match */
-interface SelectMatch {
+/** @hime5 oxlint-plugin-decision.rule.select-candidate */
+interface SelectCandidate {
   readonly name: string | undefined;
   readonly context: Context;
 }
 
 /** @hime5 oxlint-plugin-decision.rule.select */
-type Select = (node: SelectedNode, match: SelectMatch) => boolean;
+type Select = (node: SyntaxNode, candidate: SelectCandidate) => boolean;
 
 /** @hime5 oxlint-plugin-decision.rule.id-pattern */
 const RULE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;

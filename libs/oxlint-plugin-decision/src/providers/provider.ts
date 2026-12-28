@@ -23,7 +23,7 @@ export interface DecisionProvider {
   readonly name: string;
   readonly requiredEnv: readonly string[];
   readonly models: Schema.Codec<string>;
-  readonly modelIds: string;
+  readonly modelsText: string;
   readonly endpoint: Config.Config<string>;
   readonly wires: typeof fileWires;
   readonly call: (

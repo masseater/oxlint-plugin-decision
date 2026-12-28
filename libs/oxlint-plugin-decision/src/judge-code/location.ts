@@ -2,13 +2,12 @@ import type { Location } from "@oxlint/plugins";
 import { Array as Arr, Number as Num, Option, Record as Rec, String as Str, pipe } from "effect";
 
 import { probabilitiesOf, rangeChosen } from "#/ask/index.ts";
+import type { Answer } from "#/ask/index.ts";
 
 import type { LineRanges } from "./asks.ts";
 import { numberedLines } from "./numbered-lines.ts";
 
 export type LineRange = LineRanges[number];
-
-type Answer = Parameters<typeof probabilitiesOf>[0];
 
 /** @hime5 oxlint-plugin-decision.location.choice-option-limit */
 const CHOICE_OPTION_LIMIT = 254;
