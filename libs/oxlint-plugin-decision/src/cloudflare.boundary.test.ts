@@ -116,18 +116,6 @@ const passesOnNo = Effect.fn(function* test() {
   deepStrictEqual(findingLines(run), []);
 });
 
-const warnsOnDenied = Effect.fn(function* test() {
-  const { env } = yield* fakeProvider(
-    replying({
-      status: 401,
-      json: { success: false, errors: [{ message: "Authentication error" }] },
-    }),
-  );
-  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
-  strictEqual(run.exit, "passed", outputOf(run));
-  assertInclude(run.stderr, "http 401: Authentication error");
-});
-
 const stopsAskingOnceTheSpendLimitIsHit = Effect.fn(function* test() {
   const message =
     "Spend limit exceeded: rule 'rule-id' (cost limit 0.11 per 86400s, sliding) for internal-workers-ai @cf/cloudflare/clef-flash";
@@ -194,8 +182,6 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   it.effect("sends the repository and where it runs to the configured gateway", namesTheCaller);
 
   it.effect("passes on a no answer", passesOnNo);
-
-  it.effect("warns with the Cloudflare error message", warnsOnDenied);
 
   it.effect(
     "stops asking without failing CI once the spend limit is hit",

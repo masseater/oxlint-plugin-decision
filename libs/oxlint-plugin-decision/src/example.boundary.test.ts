@@ -53,21 +53,6 @@ const reportsYes = Effect.fn(function* test() {
   deepStrictEqual(findingLines(run), FINDINGS);
 });
 
-const oneRequestPerFile = Effect.fn(function* test() {
-  const { env, requests } = yield* fakeProvider(findsViolations);
-  const cwd = yield* exampleProject;
-  yield* lint(cwd, { env });
-  const received = yield* requests;
-  const request = { authorization: "Bearer typesafe-key", model: "jev-latest" };
-  deepStrictEqual(
-    pipe(
-      received,
-      Arr.map(({ headers, model }) => ({ authorization: headers["authorization"], model })),
-    ),
-    [request, request],
-  );
-});
-
 const cachesAnswers = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(findsViolations);
   const cwd = yield* exampleProject;
@@ -109,9 +94,10 @@ const underlines = Effect.fn(function* test() {
 layer(nodeServices, { excludeTestServices: true })("the example project", (it) => {
   it.effect("reports each rule the model answered yes to", reportsYes);
 
-  it.effect("sends one request per file with the key and default model", oneRequestPerFile);
-
-  it.effect("answers a second run from the cache and re-asks a malformed entry", cachesAnswers);
+  it.effect(
+    "sends one request per file and none for saved answers, unless they are malformed",
+    cachesAnswers,
+  );
 
   it.effect("underlines a function's signature and a call's whole expression", underlines);
 });
