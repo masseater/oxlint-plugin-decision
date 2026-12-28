@@ -1,84 +1,40 @@
-import type { Plugin, RuleMeta } from "@oxlint/plugins";
+import type { Plugin } from "@oxlint/plugins";
 import { usageMeter } from "@r_masseater/node-repo/usage";
-import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Record as Rec, Struct, pipe } from "effect";
 
-import { PREFIX, checkRules, resolveOptions } from "#/decision/index.ts";
-import type {
-  DecisionOptions,
-  DecisionPlugin,
-  DecisionPluginSetup,
-  DecisionProvider,
-  DecisionRule,
-  ResolvedOptions,
-  ResolvedRule,
-} from "#/decision/index.ts";
-import { RULE_OPTIONS_SCHEMA, overrideRule, sharedFile, visitorFor } from "#/judge-code/index.ts";
-
-import { decisionProviders } from "./providers/index.ts";
+import { judgingRules } from "#/judge-code/index.ts";
+import { checkedRules, codeSettings, optionsFrom } from "#/options/index.ts";
 
 /** @hime5 oxlint-plugin-decision.plugin.default-name */
 const DEFAULT_NAME = "decision";
 
-const metaOf = (rule: DecisionRule): RuleMeta => ({
-  type: "problem",
-  docs: { description: rule.question },
-  schema: RULE_OPTIONS_SCHEMA,
-  messages: {
-    yes: "[{{id}}] {{model}} answered yes ({{score}} >= {{cutoff}}): {{question}}",
-    unanswered: `${PREFIX}: {{reason}}; {{questions}} questions about this file have no answer`,
-    unlocated: `${PREFIX}: {{reason}} while locating [{{id}}]; the finding is reported at the file level`,
-  },
-});
+type Settings = Parameters<typeof codeSettings>[0];
 
-const optionsOf = (setup: DecisionPluginSetup): DecisionOptions =>
-  Struct.omit(setup, ["name", "rules"]);
+/** @hime5 oxlint-plugin-decision.plugin.decision-plugin-setup */
+interface DecisionPluginSetup extends Settings {
+  readonly name?: string;
+  readonly rules: Parameters<typeof checkedRules>[0];
+}
 
-/** @hime5 oxlint-plugin-decision.plugin.resolve */
-type Resolve = (settings: unknown) => ResolvedOptions;
+/** @hime5 oxlint-plugin-decision.plugin.decision-plugin */
+interface DecisionPlugin {
+  readonly meta: { readonly name: string };
+  readonly rules: Readonly<Record<string, object>>;
+}
 
-const memoized = (resolve: Resolve): Resolve => {
-  const resolved = new Map<string, ResolvedOptions>();
-  return (settings) => {
-    const key = toJson([settings]);
-    return resolved.getOrInsertComputed(key, () => resolve(settings));
+export const createDecisionPlugin = ({
+  name = DEFAULT_NAME,
+  rules,
+  ...written
+}: DecisionPluginSetup): DecisionPlugin => {
+  const judging = {
+    name,
+    rules: checkedRules(rules),
+    optionsFor: optionsFrom(codeSettings(written)),
   };
-};
-
-const memoizedRules = (
-  providers: Readonly<Record<string, DecisionProvider>>,
-): ((rule: ResolvedRule, options: unknown) => ResolvedRule) => {
-  const resolved = new WeakMap<ResolvedRule, Map<string, ResolvedRule>>();
-  return (rule, options) => {
-    const known = resolved.getOrInsertComputed(rule, () => new Map<string, ResolvedRule>());
-    const key = toJson([options]);
-    return known.getOrInsertComputed(key, () => overrideRule(rule, options, providers));
-  };
-};
-
-export const createDecisionPlugin = (setup: DecisionPluginSetup): DecisionPlugin => {
-  const name = setup.name ?? DEFAULT_NAME;
-  const rules = checkRules(setup.rules);
-  const options = optionsOf(setup);
-  const resolve = memoized((settings) =>
-    resolveOptions({ options, settings }, rules, decisionProviders),
-  );
-  resolve({});
-  const shared = sharedFile(
-    (settings) => resolve(settings[name]),
-    memoizedRules(decisionProviders),
-  );
-
-  const created = Rec.fromEntries(
-    pipe(
-      rules,
-      Arr.map((rule) => [rule.id, { meta: metaOf(rule), createOnce: visitorFor(shared, rule) }]),
-    ),
-  );
   return {
     meta: { name },
     rules: usageMeter(import.meta.url)
       .within(name)
-      .rules(created),
+      .rules(judgingRules(judging)),
   } satisfies Plugin;
 };

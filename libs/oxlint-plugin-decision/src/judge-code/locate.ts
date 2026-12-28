@@ -1,27 +1,17 @@
 import type { Location } from "@oxlint/plugins";
-import { Array as Arr, Function as Fn, Option, Record as Rec, Result, pipe } from "effect";
+import { Array as Arr, Option, Record as Rec, Result, pipe } from "effect";
 
-import {
-  EVERY_LINE,
-  lineAsk,
-  locates,
-  locationCandidates,
-  locationOfLine,
-  selectedLocation,
-} from "#/decision/index.ts";
-import type { Ask, LineRange, LocatedMatch, Match, Settled } from "#/decision/index.ts";
-import { settleAsks } from "#/settle-asks/index.ts";
-import type { Asking } from "#/settle-asks/index.ts";
-
-import type { AskedAbout, Judged, Violation } from "./judge-matches.ts";
-
-/** @hime5 oxlint-plugin-decision.locate.data-first-arity */
-const DATA_FIRST_ARITY = 2;
+import { lineAsk } from "./asks.ts";
+import type { Ask, LineRanges } from "./asks.ts";
+import type { AskedAbout, Asking, Judged, NoAnswer, Settled, Violation } from "./judge-matches.ts";
+import { EVERY_LINE, rangesWithin, locationOfLine, selectedRange } from "./location.ts";
+import type { LineRange } from "./location.ts";
+import type { Match } from "./match.ts";
 
 /** @hime5 oxlint-plugin-decision.locate.spot */
 interface Spot {
   readonly loc: Location;
-  readonly failure: Option.Option<string>;
+  readonly failure: Option.Option<NoAnswer>;
 }
 
 /** @hime5 oxlint-plugin-decision.locate.place */
@@ -30,36 +20,34 @@ export interface Place extends Spot {
 }
 
 /** @hime5 oxlint-plugin-decision.locate.places */
-export type Places = ReadonlyMap<Judged, Place>;
+type Places = ReadonlyMap<Judged, Place>;
 
 /** @hime5 oxlint-plugin-decision.locate.search */
 interface Search {
   readonly violation: Violation;
-  readonly match: Match & LocatedMatch;
+  readonly location: Option.Option.Value<Match["location"]>;
   readonly within: LineRange;
   readonly asked: readonly AskedAbout[];
 }
 
 /** @hime5 oxlint-plugin-decision.locate.line-question */
 interface LineQuestion extends Search {
-  readonly candidates: Readonly<Record<string, LineRange>>;
+  readonly ranges: LineRanges;
   readonly ask: Ask;
 }
 
 /** @hime5 oxlint-plugin-decision.locate.found */
 type Found = readonly [Judged, Place];
 
-const searchFor = (violation: Violation): Option.Option<Search> => {
-  const { match } = violation;
-  if (locates(match)) {
-    return Option.some({ violation, match, within: EVERY_LINE, asked: [] });
-  }
-  return Option.none();
-};
+const searchFor = (violation: Violation): Option.Option<Search> =>
+  violation.match.location.pipe(
+    Option.map((location) => ({ violation, location, within: EVERY_LINE, asked: [] })),
+  );
 
 const lineQuestion = (search: Search): LineQuestion => {
-  const candidates = locationCandidates(search.match.snippet, search.within);
-  return { ...search, candidates, ask: lineAsk(search.match, candidates) };
+  const { match } = search.violation;
+  const ranges = rangesWithin(match.snippet, search.within);
+  return { ...search, ranges, ask: lineAsk(match, search.location, ranges) };
 };
 
 const askedOf = (
@@ -67,8 +55,7 @@ const askedOf = (
   questions: readonly LineQuestion[],
 ): readonly (readonly [LineQuestion, Settled])[] => {
   const byModel = Rec.values(Arr.groupBy(questions, ({ violation }) => violation.model.id));
-  const answers = settleAsks(
-    asking,
+  const answers = asking.settle(
     pipe(
       byModel,
       Arr.map((same) => ({
@@ -86,17 +73,19 @@ const askedOf = (
   );
 };
 
-const placeAt = (loc: Location, failure = Option.none<string>()): Result.Result<Spot, LineRange> =>
-  Result.succeed({ loc, failure });
+const placeAt = (
+  loc: Location,
+  failure = Option.none<NoAnswer>(),
+): Result.Result<Spot, LineRange> => Result.succeed({ loc, failure });
 
 const spotOf = (
-  { match, candidates }: LineQuestion,
+  { violation: { match }, location, ranges }: LineQuestion,
   settled: Settled,
 ): Result.Result<Spot, LineRange> => {
-  if (!settled.ok) {
-    return placeAt(match.loc, Option.some(settled.reason));
+  if (settled.kind !== "answered") {
+    return placeAt(match.loc, Option.some(settled));
   }
-  return Option.match(selectedLocation(settled.answer, candidates, match.rule.location.cutoff), {
+  return Option.match(selectedRange(settled.answer, ranges, location.cutoff), {
     onNone: () => placeAt(match.loc),
     onSome: (within) => {
       if (within.start === within.end) {
@@ -111,20 +100,17 @@ const readLine = ([question, settled]: readonly [LineQuestion, Settled]): Result
   Found,
   Search
 > => {
-  const { violation, match, ask } = question;
+  const { violation, location, ask } = question;
   const asked = Arr.append(question.asked, { ask, settled });
   return spotOf(question, settled).pipe(
     Result.mapBoth({
       onSuccess: (spot): Found => [violation, { ...spot, asked }],
-      onFailure: (within): Search => ({ violation, match, within, asked }),
+      onFailure: (within): Search => ({ violation, location, within, asked }),
     }),
   );
 };
 
-export const placesOf: {
-  (violations: readonly Violation[]): (asking: Asking) => Places;
-  (asking: Asking, violations: readonly Violation[]): Places;
-} = Fn.dual(DATA_FIRST_ARITY, (asking: Asking, violations: readonly Violation[]): Places => {
+export const placesOf = (asking: Asking, violations: readonly Violation[]): Places => {
   const places = new Map<Judged, Place>();
   let searches: readonly Search[] = pipe(violations, Arr.map(searchFor), Arr.getSomes);
   while (Arr.isReadonlyArrayNonEmpty(searches)) {
@@ -136,4 +122,4 @@ export const placesOf: {
     searches = wider;
   }
   return places;
-});
+};

@@ -1,26 +1,24 @@
 import { once } from "@r_masseater/quinvaro";
-import { Boolean as Bool, Console, Effect, Function as Fn } from "effect";
+import { Console, Effect } from "effect";
 
-import { PREFIX } from "#/decision/index.ts";
-
-/** @hime5 oxlint-plugin-decision.unjudged.data-first-arity */
-const DATA_FIRST_ARITY = 2;
-
-/** @hime5 oxlint-plugin-decision.unjudged.one-file */
-const ONE_FILE = 1;
+import { TOOL_NAME } from "#/tool-name.ts";
 
 /** @hime5 oxlint-plugin-decision.unjudged.files-by-reason */
 const filesByReason = new Map<string, Set<string>>();
 
-const filesHave = (count: number): string =>
-  Bool.match(count === ONE_FILE, {
-    onTrue: () => "1 file has",
-    onFalse: () => `${String(count)} files have`,
-  });
+/** @hime5 oxlint-plugin-decision.unjudged.plural-rules */
+const plurals = new Intl.PluralRules("en");
+
+const filesHave = (count: number): string => {
+  if (plurals.select(count) === "one") {
+    return `${String(count)} file has`;
+  }
+  return `${String(count)} files have`;
+};
 
 const printCounts = (): void => {
   for (const [reason, files] of filesByReason) {
-    const line = `${PREFIX}: ${filesHave(files.size)} questions without an answer: ${reason}`;
+    const line = `${TOOL_NAME}: ${filesHave(files.size)} questions without an answer: ${reason}`;
     Effect.runFork(Console.warn(line));
   }
 };
@@ -28,10 +26,7 @@ const printCounts = (): void => {
 /** @hime5 oxlint-plugin-decision.unjudged.print-at-exit */
 const printAtExit = once(() => globalThis.process.once("exit", printCounts));
 
-export const countUnjudged: {
-  (filename: string): (reason: string) => void;
-  (reason: string, filename: string): void;
-} = Fn.dual(DATA_FIRST_ARITY, (reason: string, filename: string): void => {
+export const countUnjudged = (reason: string, filename: string): void => {
   printAtExit();
   filesByReason.getOrInsertComputed(reason, () => new Set<string>()).add(filename);
-});
+};

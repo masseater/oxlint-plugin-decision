@@ -1,13 +1,17 @@
-import { Array as Arr, Function as Fn, Option, pipe } from "effect";
+import { Array as Arr, pipe } from "effect";
 
-import { verdictAsk } from "#/decision/index.ts";
-import type { Ask, Match, ModelRef, Settled } from "#/decision/index.ts";
-import { noulOf } from "#/read-answer.ts";
-import { settleAsks } from "#/settle-asks/index.ts";
-import type { Asking } from "#/settle-asks/index.ts";
+import type { noAnswerReason } from "#/ask/index.ts";
+import type { startAsking } from "#/settle-asks/index.ts";
 
-/** @hime5 oxlint-plugin-decision.judge-matches.data-first-arity */
-const DATA_FIRST_ARITY = 2;
+import { verdictAsk } from "./asks.ts";
+import type { Ask } from "./asks.ts";
+import type { Match, ModelRef } from "./match.ts";
+
+export type Asking = ReturnType<typeof startAsking>;
+
+export type Settled = ReturnType<Asking["settle"]>[number][number];
+
+export type NoAnswer = Parameters<typeof noAnswerReason>[0];
 
 /** @hime5 oxlint-plugin-decision.judge-matches.model-pass */
 export interface ModelPass {
@@ -24,25 +28,24 @@ export interface AskedAbout {
 /** @hime5 oxlint-plugin-decision.judge-matches.unanswered */
 interface Unanswered {
   readonly kind: "unanswered";
-  readonly reason: string;
+  readonly noAnswer: NoAnswer;
+}
+
+/** @hime5 oxlint-plugin-decision.judge-matches.verdict */
+interface Verdict {
+  readonly yes: number;
+  readonly served: string;
 }
 
 /** @hime5 oxlint-plugin-decision.judge-matches.passed */
-interface Passed {
+interface Passed extends Verdict {
   readonly kind: "passed";
-  readonly yes: number;
-  readonly served: string;
 }
 
 /** @hime5 oxlint-plugin-decision.judge-matches.violated */
-interface Violated {
+interface Violated extends Verdict {
   readonly kind: "violated";
-  readonly yes: number;
-  readonly served: string;
 }
-
-/** @hime5 oxlint-plugin-decision.judge-matches.outcome */
-type Outcome = Passed | Unanswered | Violated;
 
 /** @hime5 oxlint-plugin-decision.judge-matches.judged */
 export interface Judged {
@@ -50,7 +53,7 @@ export interface Judged {
   readonly match: Match;
   readonly index: number;
   readonly verdict: AskedAbout;
-  readonly outcome: Outcome;
+  readonly outcome: Passed | Unanswered | Violated;
 }
 
 /** @hime5 oxlint-plugin-decision.judge-matches.violation */
@@ -58,48 +61,45 @@ export interface Violation extends Judged {
   readonly outcome: Violated;
 }
 
-const outcomeOf = ({ provider }: ModelRef, { rule }: Match, settled: Settled): Outcome => {
-  if (!settled.ok) {
-    return { kind: "unanswered", reason: settled.reason };
+const outcomeOf = (
+  { provider }: ModelRef,
+  { rule }: Match,
+  settled: Settled,
+): Judged["outcome"] => {
+  if (settled.kind !== "answered") {
+    return { kind: "unanswered", noAnswer: settled };
   }
   const { answer, model } = settled;
-  return Option.match(noulOf(answer), {
-    onNone: (): Outcome => ({ kind: "unanswered", reason: `${model} gave no valid answer` }),
-    onSome: ({ noul }): Outcome => {
-      const served = `${provider.name}/${model}`;
-      if (noul >= rule.cutoff) {
-        return { kind: "violated", yes: noul, served };
-      }
-      return { kind: "passed", yes: noul, served };
-    },
-  });
+  if (answer.type !== "noul") {
+    const cause = { kind: "invalid-answer", model } as const;
+    return { kind: "unanswered", noAnswer: { kind: "failed", cause } };
+  }
+  const verdict = { yes: answer.noul, served: `${provider.name}/${model}` };
+  if (verdict.yes >= rule.cutoff) {
+    return { kind: "violated", ...verdict };
+  }
+  return { kind: "passed", ...verdict };
 };
 
-export const judgeMatches: {
-  (passes: readonly ModelPass[]): (asking: Asking) => readonly Judged[];
-  (asking: Asking, passes: readonly ModelPass[]): readonly Judged[];
-} = Fn.dual(DATA_FIRST_ARITY, (asking: Asking, passes: readonly ModelPass[]): readonly Judged[] => {
-  const prepared = pipe(
+export const judgeMatches = (asking: Asking, passes: readonly ModelPass[]): readonly Judged[] => {
+  const asked = pipe(
     passes,
-    Arr.map(({ model, matches }) => ({
-      model,
-      matches,
-      asks: pipe(matches, Arr.map(verdictAsk)),
-    })),
+    Arr.map(({ model, matches }) => ({ model, asks: pipe(matches, Arr.map(verdictAsk)) })),
   );
+  const settled = asking.settle(asked);
   return pipe(
-    Arr.zip(prepared, settleAsks(asking, prepared)),
-    Arr.flatMap(([{ model, matches, asks }, answers]) =>
+    Arr.zip(passes, Arr.zip(asked, settled)),
+    Arr.flatMap(([{ model, matches }, [{ asks }, answers]]) =>
       pipe(
         Arr.zip(matches, Arr.zip(asks, answers)),
-        Arr.map(([match, [ask, settled]], index) => ({
+        Arr.map(([match, [ask, one]], index) => ({
           model,
           match,
           index,
-          verdict: { ask, settled },
-          outcome: outcomeOf(model, match, settled),
+          verdict: { ask, settled: one },
+          outcome: outcomeOf(model, match, one),
         })),
       ),
     ),
   );
-});
+};

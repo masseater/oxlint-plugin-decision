@@ -3,7 +3,10 @@ import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Option, pipe } from "effect";
 import { array, boolean, constant, constantFrom, nat, oneof, record } from "fast-check";
 
+import { noAnswerReason } from "#/ask/index.ts";
+
 import { makeStalls } from "./stalls.ts";
+import type { Ending } from "./stalls.ts";
 
 /** @hime5 oxlint-plugin-decision.test.stalls.runs */
 const RUNS = 400;
@@ -53,6 +56,13 @@ interface Seen {
   readonly asked: readonly TimedFile[];
   readonly outcomes: readonly string[];
 }
+
+const endingOf = (late: boolean, message: string): Ending => {
+  if (late) {
+    return { kind: "late", cause: { kind: "crash", message } };
+  }
+  return { kind: "in-time" };
+};
 
 const timed = (files: readonly File[]): readonly TimedFile[] => {
   let now = START;
@@ -132,9 +142,13 @@ oracleProperty<readonly File[], readonly string[]>({
       Arr.map(({ endpoint, now, late, reason }) => {
         const stalled = stalls.at(endpoint, now);
         if (Option.isNone(stalled)) {
-          stalls.finish({ endpoint, now, late: Option.liftPredicate(reason, () => late) });
+          stalls.finish({ endpoint, now, ending: endingOf(late, reason) });
         }
-        return Option.getOrElse(stalled, () => ASKED);
+        return pipe(
+          stalled,
+          Option.map((cause) => noAnswerReason({ kind: "resting", cause })),
+          Option.getOrElse(() => ASKED),
+        );
       }),
     );
     observe("seen", seen);
