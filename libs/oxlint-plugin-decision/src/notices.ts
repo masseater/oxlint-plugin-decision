@@ -5,14 +5,14 @@ import { TOOL_NAME } from "#/tool-name.ts";
 /** @hime5 oxlint-plugin-decision.notices.given */
 const given = new Set<string>();
 
-export const isFirstNotice = (notice: string): boolean => {
+export const noteFirst = (notice: string): boolean => {
   const isFirst = !given.has(notice);
   given.add(notice);
   return isFirst;
 };
 
 export const warnOnce = (notice: string, message: string): void => {
-  if (isFirstNotice(notice)) {
+  if (noteFirst(notice)) {
     Effect.runFork(Console.warn(`${TOOL_NAME}: ${message}`));
   }
 };

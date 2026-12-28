@@ -1,7 +1,7 @@
 import type { Context } from "@oxlint/plugins";
-import { Array as Arr, pipe } from "effect";
+import { Array as Arr, Result, pipe } from "effect";
 
-import { isFirstNotice, warnOnce } from "#/notices.ts";
+import { noteFirst, warnOnce } from "#/notices.ts";
 import { startAsking } from "#/settle-asks/index.ts";
 
 import { policyFor, unsetEnvOf } from "./environment.ts";
@@ -20,27 +20,12 @@ export interface Part {
 }
 
 /** @hime5 oxlint-plugin-decision.judge-file.collected-file */
-interface CollectedFile {
+export interface CollectedFile {
   readonly options: ResolvedOptions;
   readonly first: Context;
   readonly parts: ReadonlyMap<string, Part>;
   readonly matches: readonly Match[];
 }
-
-const isAvailable = ({ provider }: ModelRef, reporter: Context, fails: boolean): boolean => {
-  const { name, requiredEnv } = provider;
-  const unset = unsetEnvOf(requiredEnv);
-  if (Arr.isReadonlyArrayEmpty(unset)) {
-    return true;
-  }
-  const reason = `${pipe(unset, Arr.join(", "))} is not set`;
-  if (!fails) {
-    warnOnce(`missing:${name}`, `${reason}, skipping ${name} models`);
-  } else if (isFirstNotice(`raised-missing:${name}`)) {
-    failForUnanswered({ reporter, loc: FILE_START, reason, questions: `the ${name}` });
-  }
-  return false;
-};
 
 const modelsOf = (parts: readonly Part[]): readonly (readonly [ModelRef, Context])[] => {
   const byId = new Map<string, readonly [ModelRef, Context]>();
@@ -50,6 +35,34 @@ const modelsOf = (parts: readonly Part[]): readonly (readonly [ModelRef, Context
     }
   }
   return [...byId.values()];
+};
+
+/** @hime5 oxlint-plugin-decision.judge-file.missing-credentials */
+interface MissingCredentials {
+  readonly provider: string;
+  readonly reporter: Context;
+  readonly unset: readonly string[];
+}
+
+const withCredentials = ([model, reporter]: readonly [ModelRef, Context]): Result.Result<
+  ModelRef,
+  MissingCredentials
+> => {
+  const { name, requiredEnv } = model.provider;
+  const unset = unsetEnvOf(requiredEnv);
+  if (Arr.isReadonlyArrayEmpty(unset)) {
+    return Result.succeed(model);
+  }
+  return Result.fail({ provider: name, reporter, unset });
+};
+
+const reportMissing = ({ provider, reporter, unset }: MissingCredentials, fails: boolean): void => {
+  const reason = `${pipe(unset, Arr.join(", "))} is not set`;
+  if (!fails) {
+    warnOnce(`missing:${provider}`, `${reason}, skipping ${provider} models`);
+  } else if (noteFirst(`raised-missing:${provider}`)) {
+    failForUnanswered({ reporter, loc: FILE_START, reason, questions: `the ${provider}` });
+  }
 };
 
 const matchesFor = ({ id }: ModelRef, matches: readonly Match[]): readonly Match[] =>
@@ -64,20 +77,23 @@ const matchesFor = ({ id }: ModelRef, matches: readonly Match[]): readonly Match
   );
 
 const modelMatchesOf = (
-  { parts, matches }: CollectedFile,
-  fails: boolean,
+  models: readonly ModelRef[],
+  matches: readonly Match[],
 ): readonly ModelMatches[] =>
   pipe(
-    modelsOf([...parts.values()]),
-    Arr.filter(([model, reporter]) => isAvailable(model, reporter, fails)),
-    Arr.map(([model]) => ({ model, matches: matchesFor(model, matches) })),
+    models,
+    Arr.map((model) => ({ model, matches: matchesFor(model, matches) })),
     Arr.filter((one) => Arr.isReadonlyArrayNonEmpty(one.matches)),
   );
 
-const reportFile = (file: CollectedFile, fails: boolean): void => {
-  const { cwd, filename } = file.first;
-  const { explain, timeoutMs } = file.options;
-  const models = modelMatchesOf(file, fails);
+const reportFile = ({ first, options, parts, matches }: CollectedFile, fails: boolean): void => {
+  const { cwd, filename } = first;
+  const { explain, timeoutMs } = options;
+  const [usable, missing] = Arr.partition(modelsOf([...parts.values()]), withCredentials);
+  for (const one of missing) {
+    reportMissing(one, fails);
+  }
+  const models = modelMatchesOf(usable, matches);
   if (Arr.isReadonlyArrayNonEmpty(models)) {
     const asking = startAsking({ cwd, timeoutMs });
     reportModels({ cwd, filename, explain, fails, asking }, models);
