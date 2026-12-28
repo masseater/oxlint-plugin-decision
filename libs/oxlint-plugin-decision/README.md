@@ -3,23 +3,16 @@
 > [!WARNING]
 > This package is experimental. Use at your own risk.
 
-[Oxlint](https://oxc.rs/docs/guide/usage/linter.html) rules written in plain English, answered by decision models.
+An [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) plugin that turns a plain-English question about your code into a lint rule and lets a decision model answer it.
 
-The default is [Clef](https://developers.cloudflare.com/workers-ai/models/clef-flash/) on Workers AI through [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/).
-Jev through the Typesafe System One API, and any decision model that [OpenRouter](https://openrouter.ai/docs/api-reference/decisions) serves, also work.
-It never asks a chat model.
+A decision model does not write text. It returns a probability for a yes/no question, which makes it fast and cheap enough to run over a codebase. The default is [Clef](https://developers.cloudflare.com/workers-ai/models/clef-flash/) on Cloudflare Workers AI. Jev through the Typesafe System One API, and any decision model that [OpenRouter](https://openrouter.ai/docs/api-reference/decisions) serves, also work. The plugin never asks a chat model.
 
-A rule is a question about a function, a call, a JSX element or a whole file. Each match is sent to one or more decision models with the question. The plugin reports an error when the probability of yes clears the cutoff, which is 0.9 for every rule unless the rule moves it by a signed `cutoffOffset`.
-
-Decision models do not write text. They return a probability for a yes/no question, or pick one of the options you list. That makes them fast and cheap enough to run over a codebase. It is also why every rule here is a yes/no question.
-
-This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugin-jev) by [Robert Soriano](https://github.com/wobsoriano). It asks Clef on Workers AI, Jev through the Typesafe System One API, or a decision model on OpenRouter.
+This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugin-jev) by [Robert Soriano](https://github.com/wobsoriano).
 
 ## Core Concepts
 
-- **Question rule**: a rule written in plain English about a function, a call, a JSX element or a file.
-- **Decision model**: a model that returns a probability or picks a listed option, never free text.
-- **Cutoff**: the probability an answer must reach to be reported, 0.9 unless `cutoffOffset` moves it.
+- **Rule**: a question about a function, a call, a JSX element or a whole file, where yes means a problem. Every match is sent to the model with the question.
+- **Cutoff**: the probability of yes at which a match is reported. It is 0.9 unless the rule moves it with a signed `cutoffOffset`.
 
 ## Install
 
@@ -29,23 +22,11 @@ export CLOUDFLARE_ACCOUNT_ID="..."
 export CLOUDFLARE_API_TOKEN="..."   # an account API token with Workers AI Read
 ```
 
-The default model, `cloudflare/@cf/cloudflare/clef-flash`, runs on Workers AI and needs no other key. Requests go through the AI Gateway named `default`, or the one in `CLOUDFLARE_AI_GATEWAY_ID`. Without the two variables, the plugin warns once and reports nothing.
-
-The types and the settings check accept only the decision models in this table.
-
-| Model                                                                 | Reads                                                  |
-| --------------------------------------------------------------------- | ------------------------------------------------------ |
-| `cloudflare/@cf/cloudflare/clef`, `clef-2`, `clef-flash`, `clef-omni` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`        |
-| `typesafe/jev-latest`, `jev-preview`, `jev-<major>.<minor>.<patch>`   | `TYPESAFE_API_KEY`, `TYPESAFE_BASE_URL` (optional)     |
-| `openrouter/<vendor>/<model>`                                         | `OPENROUTER_API_KEY`, `OPENROUTER_BASE_URL` (optional) |
-
-`TYPESAFE_BASE_URL` points the `typesafe` provider at any endpoint that serves System One.
-
-The `openrouter` provider sends the part after `openrouter/` to the OpenRouter Decisions API as it is, so a model OpenRouter adds works without a release of this package. [The list of decision models](https://openrouter.ai/api/v1/models?output_modalities=decisions) is public. A model that is not a decision model fails at the first request. `OPENROUTER_BASE_URL` points the provider at any endpoint that serves the same API.
+Without the two variables, the plugin warns once and reports nothing.
 
 ## Write your rules
 
-The plugin ships no rules of its own; [@r_masseater/oxlint-plugin-decision-preset](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision-preset) has a few that fit most projects. You write each rule with `defineDecisionRule` in a plugin file of your own and pass the rules to `createDecisionPlugin`. Then you load that file from `oxlint.config.ts`.
+The plugin ships no rules of its own; [@r_masseater/oxlint-plugin-decision-preset](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision-preset) has a few that fit most projects. Write yours in a plugin file.
 
 ```js
 // decision-plugin.mjs
@@ -71,7 +52,7 @@ export default createDecisionPlugin({
 });
 ```
 
-Each rule becomes an oxlint rule named `<plugin name>/<rule id>`. You turn rules on and set their severity one by one, like any other oxlint rule. The plugin name defaults to `decision`.
+Load that file and turn each rule on as `<plugin name>/<rule id>`. The plugin name defaults to `decision`.
 
 ```ts
 // oxlint.config.ts
@@ -86,19 +67,40 @@ export default defineConfig({
 });
 ```
 
-Jev gets the questions about a file in one request, and the other models get one request for each snippet with every question about it, so another rule about the same code adds a question and no request. Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`. The same question about the same code is not asked again, wherever in the project that code is.
+Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request. Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, and the same question about the same code is not asked again, wherever in the project that code is.
 
-When the `CI` environment variable is set, the plugin asks no model and every rule passes, unless `createDecisionPlugin` or `settings.<plugin name>` in `oxlint.config.ts` has `ci`. With `ci: "fail"` it asks in CI and fails the run when a question gets no answer; with `ci: "skip"` it asks and only warns about those questions.
+## Run the rules in CI
 
-A rule with `env: ["NAME"]` runs only while every listed environment variable is set. Setting `OXLINT_PLUGIN_DECISION=off` asks no decision model for any rule.
+When the `CI` environment variable is set, the plugin asks no model and every rule passes, unless `createDecisionPlugin` or `settings.<plugin name>` in `oxlint.config.ts` sets `ci`:
 
-## Credits
+- `ci: "fail"` asks in CI, and fails the run when the credentials are missing or a question gets no answer. An answer that says the credit or budget is spent only warns.
+- `ci: "skip"` asks in CI, and only warns about those questions.
 
-The rules that check a claim the code makes about itself are adapted from [jev-lint](https://github.com/mizchi/jev-lint) by mizchi.
+To run a rule only where an environment variable is set, give it `env: ["NAME"]`. To ask no model for any rule, set `OXLINT_PLUGIN_DECISION=off`.
+
+## Use another model
+
+Set `model` for the plugin or for one rule. The types and the settings check accept only these decision models.
+
+| Model                                                                 | Credentials                                     |
+| --------------------------------------------------------------------- | ----------------------------------------------- |
+| `cloudflare/@cf/cloudflare/clef`, `clef-2`, `clef-flash`, `clef-omni` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
+| `typesafe/jev-latest`, `jev-preview`, `jev-<major>.<minor>.<patch>`   | `TYPESAFE_API_KEY`                              |
+| `openrouter/<vendor>/<model>`                                         | `OPENROUTER_API_KEY`                            |
+
+The default is `cloudflare/@cf/cloudflare/clef-flash`. The part after `openrouter/` goes to OpenRouter as it is, so use an id from its [list of decision models](https://openrouter.ai/api/v1/models?output_modalities=decisions). Any other model fails at the first request.
+
+These variables are optional.
+
+| Variable                                                              | Effect                                                                                                                               |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare go through, `default` when it is not set |
+| `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                          |
+| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another endpoint that serves the same API                                                                                            |
 
 ## Agent skills
 
-The package ships agent skills in `skills/`. Add `permissions: { "@r_masseater/oxlint-plugin-decision": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links them into the skill directories of your agents.
+The package ships agent skills for writing and tuning rules in `skills/`. Add `permissions: { "@r_masseater/oxlint-plugin-decision": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links them into the skill directories of your agents.
 
 ## License
 

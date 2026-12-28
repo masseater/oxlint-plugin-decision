@@ -1,21 +1,19 @@
 # @r_masseater/oxlint-plugin-decision-preset
 
-Rules for [@r_masseater/oxlint-plugin-decision](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision) that are worth turning on in most projects. Each one is a question that a decision model answers about your code.
+Ready-made rules for [@r_masseater/oxlint-plugin-decision](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision) that are worth turning on in most projects. Each one is a question that a decision model answers about your code.
 
 > [!WARNING]
 > This package is experimental. Use at your own risk.
 
 ## Core Concepts
 
-- **Preset rule**: a ready-written question worth asking in most projects.
-- **Plugin**: the rules load as `decision-preset`, or can be added to a plugin of your own.
+- **Preset rule**: a question already written for you. You turn it on by name, or import it as an object.
+- **`decision-preset`**: the ready-made plugin that holds every preset rule. Its name is the prefix of the rule ids and the key of its settings.
 
 ## Rules
 
-- `exclusive-status` asks about a file. It reports one piece of state kept in several boolean flags or optional fields whose combinations can contradict each other, where a discriminated union with one status would do.
-- `unnecessary-use-effect` asks about a call to `useEffect` or `useLayoutEffect`. It reports an effect that only derives a value, adjusts state, chains state updates, notifies a parent or runs what a user event caused, the cases that [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) shows how to write without an effect.
-
-The questions and cutoffs are in `src/`. Both reports are written in Japanese; to change one, spread the rule and give it another `message`.
+- `exclusive-status` finds files that keep one state in several flags or optional fields that can contradict each other.
+- `unnecessary-use-effect` finds effects that [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) shows how to write without an effect.
 
 ## Use
 
@@ -23,7 +21,7 @@ The questions and cutoffs are in `src/`. Both reports are written in Japanese; t
 vp add -D oxlint @r_masseater/oxlint-plugin-decision @r_masseater/oxlint-plugin-decision-preset
 ```
 
-Load the ready-made plugin and turn the rules on by name. The plugin is named `decision-preset`.
+Load the ready-made plugin and turn the rules on by name.
 
 ```ts
 // oxlint.config.ts
@@ -38,7 +36,11 @@ export default defineConfig({
 });
 ```
 
-To put the rules into a plugin of your own, next to rules you wrote, import them:
+Give the plugin the credentials of a model as [its README](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision) says; without them, or when the `CI` environment variable is set, the rules ask no model and pass. To ask in CI too, add `settings: { "decision-preset": { ci: "fail" } }`.
+
+## Add the rules to your own plugin
+
+Import the rules to put them next to rules you wrote. Their messages are written in Japanese; give a rule another `message` to change it.
 
 ```js
 import { createDecisionPlugin } from "@r_masseater/oxlint-plugin-decision";
@@ -46,11 +48,9 @@ import { exclusiveStatus, unnecessaryUseEffect } from "@r_masseater/oxlint-plugi
 
 export default createDecisionPlugin({
   name: "team",
-  rules: [exclusiveStatus, unnecessaryUseEffect],
+  rules: [exclusiveStatus, { ...unnecessaryUseEffect, message: "This effect is not needed." }],
 });
 ```
-
-The credentials and the models are the ones of the plugin; see its README. When the `CI` environment variable is set, the rules ask no model and pass; add `settings: { "decision-preset": { ci: "fail" } }` to `oxlint.config.ts` to ask in CI too.
 
 ## Agent skills
 
