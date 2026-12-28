@@ -111,7 +111,7 @@ By default the model sees only the match. `context` adds surrounding source, whi
 - `{ scope: "lines", before, after }`: numbered lines around the match, 5 before and 5 after by default.
 - `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, class or block; the top-level statement that holds the match when there is none.
 - `{ scope: "file" }`: the whole file; needs `letTheModelReadTheWholeFile: true`.
-- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. Use it for rules that compare a comment with the code it describes.
+- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. A comment that ends a line of other code belongs to that code and is not sent. Use it for rules that compare a comment with the code it describes.
 
 ### Point at a line inside the match with `location`
 

@@ -42,7 +42,7 @@ Text records look like this:
 
 ```text
 oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-latest (served typesafe/jev-1.16.0) cached=no 812ms
-  state: 46 chars "console.log(\"loaded\", user.email, user.phone)"
+  state: 45 chars "console.log(\"loaded\", user.email, user.phone)"
   s0: yes=0.95
     Consider only snippet "s0" in state.snippets. Does this call write personal data, such as an email or phone number, to a log or console?
   verdict: yes 0.95, cutoff 0.90, reported
@@ -60,9 +60,10 @@ JSON records carry the same data as `file`, `line`, `column`, `rule`, `model`, `
 Find the cause in this order:
 
 1. The rule is not turned on as `"<plugin name>/<rule id>"` in `oxlint.config.ts`.
-2. stderr says `<VARIABLE> is not set, skipping <provider> models`: the credentials are missing.
+2. stderr says `OXLINT_PLUGIN_DECISION is off`: unset that variable. Or it says `<VARIABLE> is not set, skipping <provider> models`: the credentials are missing.
 3. stderr says `CI is set, so no decision model is asked`: `CI` is set and `ci` is `"off"` (the default). Set `ci: "fail"` or `"skip"`.
-4. No node matched: `select` returned `false`, `context: { scope: "comment" }` skips matches without a comment above them, or the code is not of the target's node types (`new X()` is not a `call`).
+4. A variable that the rule names in `env` is unset or empty. stderr says nothing about it.
+5. No node matched: `select` returned `false`, `context: { scope: "comment" }` skips matches without a comment above them, or the code is not of the target's node types (`new X()` is not a `call`).
 
 ### A record with `error`
 
