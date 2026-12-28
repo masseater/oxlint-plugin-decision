@@ -199,9 +199,10 @@ const endsForAWarning = Effect.fn(function* test({
     {
       exit: run.exit,
       line: seen.line,
-      isOnlyWarned: Str.includes(`did not answer where a violation is`)(run.stderr),
+      isOnlyWarned: Str.includes("so it is reported where the code starts")(run.stderr),
+      failsTheRun: Str.includes("so the run fails")(run.stderr),
     },
-    { exit, line: 1, isOnlyWarned: exit === "passed" },
+    { exit, line: 1, isOnlyWarned: exit === "passed", failsTheRun: exit === "failed" },
     outputOf(run),
   );
   assertInclude(outputOf(run), reason);

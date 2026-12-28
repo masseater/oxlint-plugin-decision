@@ -23,53 +23,79 @@ interface FailureScope {
   readonly policy: AskingPolicy;
 }
 
+/** @hime5 oxlint-plugin-decision.failures.texts */
+const TEXTS = {
+  unanswered: {
+    passes: "the decision model did not answer about some code, so it passes",
+    fails: "the decision model did not answer about some code, so the run fails",
+  },
+  unlocated: {
+    passes:
+      "the decision model did not answer where a violation is, so it is reported where the code starts",
+    fails: "the decision model did not answer where a violation is, so the run fails",
+  },
+} as const satisfies Readonly<Record<Failure["kind"], object>>;
+
+/** @hime5 oxlint-plugin-decision.failures.request-id */
+const REQUEST_ID = /[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/giu;
+
+const withoutRequestIds = Str.replaceAll(REQUEST_ID, "");
+
+/** @hime5 oxlint-plugin-decision.failures.warning */
+interface Warning {
+  readonly kind: Failure["kind"];
+  readonly outcome: "fails" | "passes";
+  readonly reason: string;
+  readonly file: string;
+}
+
+const warnAbout = ({ kind, outcome, reason, file }: Warning): void => {
+  const text = TEXTS[kind][outcome];
+  warnOnce(`${text} ${withoutRequestIds(reason)}`, `${text}: ${reason} (first in ${file})`);
+};
+
+const failRun = (failed: Omit<Warning, "outcome">): void => {
+  warnAbout({ ...failed, outcome: "fails" });
+  globalThis.process.exitCode = 1;
+};
+
 /** @hime5 oxlint-plugin-decision.failures.unanswered-report */
 interface UnansweredReport {
+  readonly file: string;
   readonly reporter: Context;
   readonly loc: Location;
   readonly reason: string;
   readonly questions: string;
 }
 
-export const failForUnanswered = ({ reporter, loc, reason, questions }: UnansweredReport): void => {
+export const failForUnanswered = ({
+  file,
+  reporter,
+  loc,
+  reason,
+  questions,
+}: UnansweredReport): void => {
   reporter.report({ loc, messageId: "unanswered", data: { reason, questions } });
-  globalThis.process.exitCode = 1;
+  failRun({ kind: "unanswered", reason, file });
 };
 
 export const reasonOf = ({ model, noAnswer }: Pick<Failure, "model" | "noAnswer">): string =>
   `${model.id}: ${noAnswerReason(noAnswer)}`;
 
-const failInCi = (failure: Failure, same: readonly Failure[]): void => {
+const failInCi = (file: string, failure: Failure, same: readonly Failure[]): void => {
   const { kind, match } = failure;
   const { reporter, loc, rule } = match;
   const reason = reasonOf(failure);
   if (kind === "unanswered") {
-    failForUnanswered({ reporter, loc, reason, questions: String(same.length) });
+    failForUnanswered({ file, reporter, loc, reason, questions: String(same.length) });
   } else {
     reporter.report({ loc, messageId: "unlocated", data: { id: rule.id, reason } });
-    globalThis.process.exitCode = 1;
+    failRun({ kind, reason, file });
   }
 };
 
-/** @hime5 oxlint-plugin-decision.failures.warnings */
-const WARNINGS = {
-  unanswered: "the decision model did not answer about some code, so it passes",
-  unlocated:
-    "the decision model did not answer where a violation is, so it is reported where the code starts",
-} as const satisfies Readonly<Record<Failure["kind"], string>>;
-
-/** @hime5 oxlint-plugin-decision.failures.request-id */
-const REQUEST_ID = /[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/giu;
-
 const kindOfFailure = (failure: Failure): string =>
-  `${failure.kind} ${Str.replaceAll(REQUEST_ID, "")(reasonOf(failure))}`;
-
-const warnAbout = (file: string, failure: Failure): void => {
-  warnOnce(
-    kindOfFailure(failure),
-    `${WARNINGS[failure.kind]}: ${reasonOf(failure)} (first in ${file})`,
-  );
-};
+  `${failure.kind} ${withoutRequestIds(reasonOf(failure))}`;
 
 export const reportFailures = (
   { file, policy }: FailureScope,
@@ -78,9 +104,9 @@ export const reportFailures = (
   for (const same of Rec.values(Arr.groupBy(failures, kindOfFailure))) {
     const first = Arr.headNonEmpty(same);
     if (policy === CI_BEHAVIOR.fail && !isOutOfBudget(first.noAnswer)) {
-      failInCi(first, same);
+      failInCi(file, first, same);
     } else {
-      warnAbout(file, first);
+      warnAbout({ kind: first.kind, outcome: "passes", reason: reasonOf(first), file });
     }
   }
 };

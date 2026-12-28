@@ -10,7 +10,7 @@ import type { AskingPolicy } from "./environment.ts";
 import { failForUnanswered } from "./failures.ts";
 import type { ModelMatches } from "./judge-matches.ts";
 import type { Match, ModelRef, ResolvedOptions, ResolvedRule } from "./match.ts";
-import { reportModels } from "./report.ts";
+import { fileIn, reportModels } from "./report.ts";
 
 /** @hime5 oxlint-plugin-decision.judge-file.file-start */
 const FILE_START = { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } } as const;
@@ -62,13 +62,15 @@ const withCredentials = ([model, reporter]: readonly [ModelRef, Context]): Resul
 
 const reportMissing = (
   { provider, reporter, unset }: MissingCredentials,
+  file: string,
   policy: AskingPolicy,
 ): void => {
   const reason = `${pipe(unset, Arr.join(", "))} is not set`;
   if (policy === CI_BEHAVIOR.skip) {
     warnOnce(`missing:${provider}`, `${reason}, skipping ${provider} models`);
   } else if (noteFirst(`raised-missing:${provider}`)) {
-    failForUnanswered({ reporter, loc: FILE_START, reason, questions: `the ${provider}` });
+    const questions = `the ${provider}`;
+    failForUnanswered({ file, reporter, loc: FILE_START, reason, questions });
   }
 };
 
@@ -93,20 +95,23 @@ const modelMatchesOf = (
     Arr.filter((one) => Arr.isReadonlyArrayNonEmpty(one.matches)),
   );
 
-const reportFile = (
-  { first, options, activeRules, matches }: CollectedFile,
-  policy: AskingPolicy,
-): void => {
+const askingFor = ({ first, options }: CollectedFile): ReturnType<typeof startAsking> => {
   const { cwd, filename, sourceCode } = first;
-  const { explain, timeoutMs } = options;
+  const linted = `${filename}\n${sourceCode.text}`;
+  return startAsking({ cwd, timeoutMs: options.timeoutMs, linted });
+};
+
+const reportFile = (collected: CollectedFile, policy: AskingPolicy): void => {
+  const { first, options, activeRules, matches } = collected;
+  const file = fileIn(first);
   const [usable, missing] = Arr.partition(modelsOf([...activeRules.values()]), withCredentials);
   for (const one of missing) {
-    reportMissing(one, policy);
+    reportMissing(one, file, policy);
   }
   const models = modelMatchesOf(usable, matches);
   if (Arr.isReadonlyArrayNonEmpty(models)) {
-    const asking = startAsking({ cwd, timeoutMs, linted: `${filename}\n${sourceCode.text}` });
-    reportModels({ cwd, filename, explain, policy, asking }, models);
+    const asking = askingFor(collected);
+    reportModels({ file, explain: options.explain, policy, asking }, models);
     asking.finish();
   }
 };

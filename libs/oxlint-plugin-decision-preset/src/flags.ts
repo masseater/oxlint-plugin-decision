@@ -12,7 +12,7 @@ const FLAG_NAMES =
   /^(?:Boolean|Option|OptionFrom\w*|optional|optionalKey|UndefinedOr|NullOr|NullishOr|useState|useReducer|useRef)$/u;
 
 /** @hime5 oxlint-plugin-decision-preset.flags.called-flag-names */
-const CALLED_FLAG_NAMES = /^(?:boolean|nullable|nullish|optionalWith)$/u;
+const CALLED_FLAG_NAMES = /^(?:boolean|nullable|nullish|Optional|optionalWith)$/u;
 
 /** @hime5 oxlint-plugin-decision-preset.flags.comparisons */
 const COMPARISONS: ReadonlySet<string> = new Set([
@@ -134,9 +134,12 @@ const isOptional = (node: SyntaxNode): boolean =>
   "optional" in node &&
   node.optional === true;
 
+const declaresAlone = (node: SyntaxNode): boolean =>
+  isOptional(node) || node.type === "CallExpression";
+
 const flagIn = ({ node, owner }: Owned): Option.Option<SyntaxNode> =>
   Option.liftPredicate(node, () => isFlag(node) || isOptional(node)).pipe(
-    Option.map((flag) => Option.getOrElse(owner, () => flag)),
+    Option.flatMap((flag) => Option.orElse(owner, () => Option.liftPredicate(flag, declaresAlone))),
   );
 
 const nodesIn = function* nodesIn(

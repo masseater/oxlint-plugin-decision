@@ -1,7 +1,12 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
-import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
+import {
+  diagnosticsIn,
+  findingLines,
+  outputOf,
+  placesIn,
+} from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, yes } from "@r_masseater/oxlint-trial/replies";
@@ -120,6 +125,29 @@ const withoutTraces = Effect.fn(function* test({ env }: (typeof TELEMETRY)[numbe
   deepStrictEqual({ before, notices: notices.length }, { before: "", notices: 1 }, run.stderr);
 });
 
+const withRefusedTraces = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider(answering(yes));
+  const run = yield* lintOnce({
+    files: FILES,
+    setup: { rules: [LOG_RULE] },
+    format: "json",
+    env: {
+      ...env,
+      OTEL_TRACES_EXPORTER: "otlp",
+      OTEL_EXPORTER_OTLP_ENDPOINT: `${String(env["TYPESAFE_BASE_URL"])}/refusing`,
+    },
+  });
+  const { length } = yield* diagnosticsIn(run);
+  const [before, ...notices] = Str.split("oxlint-plugin-decision: trouble with the traces: ")(
+    run.stderr,
+  );
+  deepStrictEqual(
+    { findings: length, before, notices: notices.length },
+    { findings: PLACES.length, before: "", notices: 1 },
+    outputOf(run),
+  );
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.traced */
 const TRACED = [
   "/v1/systemone",
@@ -181,6 +209,8 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
   );
 
   it.effect("sends traces without the code, the questions and the credentials", sendsTraces);
+
+  it.effect("leaves stdout to the report when the traces are refused", withRefusedTraces);
 
   it.effect.each(TELEMETRY)("is asked when OpenTelemetry is set to $name", withoutTraces);
 });
@@ -284,9 +314,21 @@ const UNUSABLE_URLS = [
     holds: "a password",
     url: `http://me:${USER_INFO}@127.0.0.1`,
   },
+  {
+    name: "TYPESAFE_BASE_URL",
+    model: "typesafe/jev-latest",
+    holds: "a query",
+    url: `http://127.0.0.1/v1?key=${USER_INFO}`,
+  },
+  {
+    name: "OPENROUTER_BASE_URL",
+    model: "openrouter/acme/decider",
+    holds: "a fragment",
+    url: `http://127.0.0.1/v1#${USER_INFO}`,
+  },
 ] as const;
 
-const hidesThePassword = Effect.fn(function* test({
+const hidesTheSecret = Effect.fn(function* test({
   name,
   model,
   url,
@@ -298,7 +340,9 @@ const hidesThePassword = Effect.fn(function* test({
   deepStrictEqual(
     {
       exits: [passing.run.exit, failing.run.exit],
-      isSaid: Str.includes(`${name} must be an HTTP URL without a user name or password`)(printed),
+      isSaid: Str.includes(
+        `${name} must be an HTTP URL without a user name, password, query or fragment`,
+      )(printed),
       isShown: Str.includes(USER_INFO)(printed),
     },
     { exits: ["passed", "failed"], isSaid: true, isShown: false },
@@ -362,7 +406,7 @@ layer(nodeServices, { excludeTestServices: true })("without the credentials", (i
 
   it.effect.each(BROKEN_KEYS)("$name with a line break is named and not sent", namesTheBrokenKey);
 
-  it.effect.each(UNUSABLE_URLS)("$name with $holds is named without its value", hidesThePassword);
+  it.effect.each(UNUSABLE_URLS)("$name with $holds is named without its value", hidesTheSecret);
 
   it.effect("a run says once for each provider what is missing", saysItOnce);
 

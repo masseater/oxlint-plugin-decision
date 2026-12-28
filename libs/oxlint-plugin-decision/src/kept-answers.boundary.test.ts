@@ -107,7 +107,7 @@ const thousandsAtOnce = Effect.fn(function* test() {
   const { lintProject } = yield* keptProject(
     { "a.js": pipe(statements, Arr.join("\n")) },
     findsLogs,
-    { ...SETUP, model: "cloudflare/@cf/cloudflare/clef-flash", timeoutMs: 20_000 },
+    { ...SETUP, model: "cloudflare/@cf/cloudflare/clef-flash" },
   );
   const { run, seen } = yield* lintProject;
   deepStrictEqual(seen, { findings: THOUSANDS, asked: THOUSANDS }, run.stderr);

@@ -1,6 +1,8 @@
 import { trimSlashes } from "@r_masseater/quinvaro";
 import { Array as Arr, Config, ConfigProvider, Option, Schema, String as Str, pipe } from "effect";
 
+import { optionalSetting } from "./optional-setting.ts";
+
 const withoutTrailingSlashes = trimSlashes({ trailing: true });
 
 /** @hime5 oxlint-plugin-decision.base-url.setting */
@@ -20,15 +22,16 @@ interface RequestUrl {
 
 const decodeUrl = Schema.decodeOption(Schema.URLFromString);
 
-const isPlainHttp = ({ protocol, username, password }: Readonly<URL>): boolean =>
-  pipe(HTTP_SCHEMES, Arr.contains(protocol)) && Str.isEmpty(username) && Str.isEmpty(password);
+const isPlainHttp = ({ protocol, username, password, search, hash }: Readonly<URL>): boolean =>
+  pipe(HTTP_SCHEMES, Arr.contains(protocol)) &&
+  pipe([username, password, search, hash], Arr.every(Str.isEmpty));
 
 export const requestUrl = ({ env, url }: RequestUrl): Config.Config<string> =>
   decodeUrl(url).pipe(
     Option.filter(isPlainHttp),
     Option.match({
       onNone: () => {
-        const message = `${env} must be an HTTP URL without a user name or password`;
+        const message = `${env} must be an HTTP URL without a user name, password, query or fragment`;
         return Config.fail(new ConfigProvider.SourceError({ message }));
       },
       onSome: () => Config.succeed(url),
@@ -36,7 +39,6 @@ export const requestUrl = ({ env, url }: RequestUrl): Config.Config<string> =>
   );
 
 export const baseUrlFrom = ({ env, fallback }: BaseUrlSetting): Config.Config<string> =>
-  Config.String(env).pipe(
-    Config.withDefault(fallback),
+  optionalSetting({ env, read: Config.String, fallback }).pipe(
     Config.map((url) => withoutTrailingSlashes(Str.trim(url))),
   );

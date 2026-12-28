@@ -51,6 +51,10 @@ const MAY_HOLD_FLAGS: readonly string[] = [
   "class Panel { accessor isOpen = this.width > 0; accessor isBusy = !this.idle; }",
   "abstract class Both { abstract isOpen: boolean; abstract isBusy: boolean; }",
   "type OpenOrBusy = { isOpen: boolean } | { isBusy: boolean };",
+  "type Pair = [boolean, boolean];",
+  "const Box = Type.Object({ data: Type.Optional(Data), error: Type.Optional(Text) });",
+  "make((table) => { table.boolean('is_running'); table.boolean('has_failed'); });",
+  "make((table) => { table.text('data').nullable(); table.text('error').nullable(); });",
 ];
 
 /** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.holds-none */
@@ -78,6 +82,19 @@ const HOLDS_NONE: readonly string[] = [
   "interface Labels { [key: string]: string | null | undefined }",
   "const useUser = () => useState<User | null>(null);",
   "class Host { constructor(o) { this.host = o.host || 'x'; this.port = o.port || 80; } }",
+  "function isEmpty(value) { if (value) { return false; } return true; }",
+  "const first = (all) => { if (all) { return Option.some(all[0]); } return Option.none(); };",
+  "test(() => { expect(isA(1)).toBe(true); expect(isA(2)).toBe(false); });",
+  "toggle(true, false);",
+  "const Opt = Type.Object({ open: Type.Optional(Type.Boolean()) });",
+  'const theme = { color: "red", size: 2 };',
+  "const pair = { left: one, right: two };",
+  "const wide = width + 1, tall = height * 2;",
+  "const left = -one, top = -two;",
+  "const nick = user.nick ?? other, mail = user.mail ?? other;",
+  "user?.door?.open?.();",
+  "door.mode = one ? true : false;",
+  "class Cap { accessor isOpen: boolean = false }",
   `const sum = 0${Str.repeat(MANY_TERMS)(" + 1")};`,
 ];
 

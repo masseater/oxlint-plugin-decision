@@ -1,5 +1,16 @@
 import { reasonOf } from "@r_masseater/quinvaro";
-import { Array as Arr, Cause, Effect, Order, Predicate, Record as Rec, Result, pipe } from "effect";
+import {
+  Array as Arr,
+  Cause,
+  Effect,
+  Number as Num,
+  Option,
+  Order,
+  Predicate,
+  Record as Rec,
+  Result,
+  pipe,
+} from "effect";
 
 import { answerTo, isTooLong } from "#/ask/index.ts";
 import type { KeyedAsk, NoAnswer } from "#/ask/index.ts";
@@ -16,6 +27,9 @@ import type { DecisionResponse, RequestToSend, Services } from "./ask-provider.t
 
 /** @hime5 oxlint-plugin-decision.settle-jobs.look-again-every */
 const LOOK_AGAIN_EVERY = "50 millis";
+
+/** @hime5 oxlint-plugin-decision.settle-jobs.look-meanwhile-every */
+const LOOK_MEANWHILE_EVERY = "1 second";
 
 /** @hime5 oxlint-plugin-decision.settle-jobs.halves */
 const HALVES = 2;
@@ -109,25 +123,26 @@ const giveBack = Effect.fnUntraced(function* giveBack(
   return settled;
 });
 
-const smallestFirst = (asks: readonly KeyedAsk[]): readonly KeyedAsk[] =>
-  Arr.sort(
-    asks,
-    Order.mapInput(
-      Order.Number,
-      ({ snippet, about }: KeyedAsk) => snippet.length + about.question.length,
-    ),
-  );
+const bytesOf =
+  (asking: ModelAsking) =>
+  (ask: KeyedAsk): number =>
+    pipe(
+      wiresFor(asking, [ask]),
+      Arr.map(({ bytes }) => bytes),
+      Num.sumAll,
+    );
 
 const splitOrGiveBack =
   (asking: ModelAsking, asks: readonly KeyedAsk[], askAgain: Settle) =>
   (noAnswer: NoAnswer): Settling => {
-    const [smallest, others] = Arr.splitAt(smallestFirst(asks), ONE);
-    if (!isTooLong(noAnswer) || Arr.isReadonlyArrayEmpty(others)) {
+    if (!isTooLong(noAnswer) || asks.length === ONE) {
       return giveBack(asking, asks, noAnswer);
     }
     if (!sharesContext(asks)) {
       return inHalves(asks, askAgain);
     }
+    const smallestFirst = pipe(asks, Arr.sortWith(bytesOf(asking), Order.Number));
+    const [smallest, others] = pipe(smallestFirst, Arr.splitAt(ONE));
     return Effect.gen(function* trySmallest() {
       const tried = yield* askAgain(smallest);
       if (pipe(Rec.values(tried), Arr.some(isRefusedAsTooLong))) {
@@ -162,12 +177,48 @@ const lookAgain = (asking: ModelAsking, asks: readonly KeyedAsk[], settle: Settl
   return Effect.andThen(Effect.sleep(LOOK_AGAIN_EVERY), settle(asks));
 };
 
+const isOpenIn =
+  (settled: SettledByKey) =>
+  ({ key }: KeyedAsk): boolean =>
+    !Option.exists(Rec.get(settled, key), ({ kind }) => kind === "answered");
+
+const withSaved = (
+  { cwd }: ModelAsking,
+  asks: readonly KeyedAsk[],
+  settled: SettledByKey,
+): Settling =>
+  Effect.gen(function* look() {
+    const store = yield* AnswerStore;
+    const open = pipe(asks, Arr.filter(isOpenIn(settled)));
+    const saved = yield* store.look({ cwd, asks: open });
+    return merged([settled, savedOnes(saved)]);
+  });
+
+const onceAllSaved = (
+  asking: ModelAsking,
+  asks: readonly KeyedAsk[],
+  settled: SettledByKey = {},
+): Settling =>
+  Effect.gen(function* watch() {
+    yield* Effect.sleep(LOOK_MEANWHILE_EVERY);
+    const known = yield* withSaved(asking, asks, settled);
+    if (pipe(asks, Arr.some(isOpenIn(known)))) {
+      return yield* onceAllSaved(asking, asks, known);
+    }
+    return known;
+  });
+
+const askOrLook = (asking: ModelAsking, asks: readonly KeyedAsk[]): Settling =>
+  Effect.raceFirst(askAll(asking, asks), onceAllSaved(asking, asks)).pipe(
+    Effect.flatMap((settled) => withSaved(asking, asks, settled)),
+  );
+
 const settleAll = (asking: ModelAsking, asks: readonly KeyedAsk[]): Settling =>
   Effect.gen(function* settle() {
     const store = yield* AnswerStore;
     const { saved, mine, others } = yield* store.claim({ ...asking, asks });
     const parts = yield* Effect.all(
-      [askAll(asking, mine), lookAgain(asking, others, (some) => settleAll(asking, some))],
+      [askOrLook(asking, mine), lookAgain(asking, others, (some) => settleAll(asking, some))],
       { concurrency: "unbounded" },
     );
     return merged([savedOnes(saved), ...parts]);

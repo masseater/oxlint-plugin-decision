@@ -11,7 +11,7 @@ import {
   writeFiles,
 } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, inTurn, yes } from "@r_masseater/oxlint-trial/replies";
+import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Fiber, Latch, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -20,6 +20,9 @@ type Replier = ReturnType<typeof answering>;
 
 /** @hime5 oxlint-plugin-decision.test.waiting-runs.setup */
 const SETUP = { timeoutMs: 60_000, rules: [LOG_RULE] };
+
+/** @hime5 oxlint-plugin-decision.test.waiting-runs.twice */
+const TWICE = 2;
 
 const saysYes = answering(yes);
 
@@ -54,8 +57,55 @@ const waitingRun = Effect.fn(function* test() {
   const first = yield* waiting.ended;
   deepStrictEqual(
     { ...seen, stderr: run.stderr, first: placesIn(first) },
-    { findings: 1, asked: 2, stderr: "", first: [] },
+    { findings: 1, asked: 2, stderr: "", first: ["a.js:1:1"] },
   );
+});
+
+const overtakenRun = Effect.fn(function* test() {
+  const wasAsked = yield* Latch.make();
+  const slow: Replier = (received) =>
+    Effect.andThen(wasAsked.open, Effect.delay(saysYes(received), "3 seconds"));
+  const reply = yield* inTurn([slow], () => Effect.never);
+  const { cwd, env, lintProject } = yield* oneCall(reply, { ...SETUP, timeoutMs: 4000 });
+  const slowRun = yield* Effect.tap(startLint(cwd, { env }), () => wasAsked.await);
+  yield* writeFiles(cwd, pluginFiles({ setup: SETUP }));
+  const { run, seen } = yield* lintProject.pipe(Effect.timeout("20 seconds"), Effect.orDie);
+  const first = yield* slowRun.ended;
+  deepStrictEqual(
+    { ...seen, stderr: run.stderr, first: placesIn(first) },
+    { findings: 1, asked: 2, stderr: "", first: ["a.js:1:1"] },
+  );
+});
+
+const isAboutOne = ({ snippet }: { readonly snippet: string }): boolean => snippet === "log(1)";
+
+/** @hime5 oxlint-plugin-decision.test.waiting-runs.refuses-one */
+const refusesOne = Effect.gen(function* refusesOne() {
+  const otherAsked = yield* Latch.make();
+  const refuses = replying({ status: 400, json: { errors: [{ message: "odd" }] } });
+  const reply: Replier = (received) => {
+    if (pipe(received.asked, Arr.some(isAboutOne))) {
+      return refuses(received);
+    }
+    return Effect.andThen(otherAsked.open, Effect.never);
+  };
+  return { reply, otherAsked };
+});
+
+const refusedQuestion = Effect.fn(function* test() {
+  const { reply, otherAsked } = yield* refusesOne;
+  const { cwd, env, asked, lintProject } = yield* oneCall(reply, {
+    ...SETUP,
+    model: "cloudflare/@cf/cloudflare/clef-flash",
+  });
+  yield* writeFiles(cwd, { "a.js": "log(1);\nlog(2);\n" });
+  const waiting = yield* Effect.tap(startLint(cwd, { env }), () => otherAsked.await);
+  yield* writeFiles(cwd, { "a.js": "log(1);\n" });
+  const { run } = yield* lintProject.pipe(Effect.timeout("10 seconds"), Effect.orDie);
+  yield* waiting.kill;
+  const again = yield* asked.pipe(Effect.map(Arr.filter(isAboutOne)));
+  deepStrictEqual(again.length, TWICE, run.stderr);
+  assertInclude(run.stderr, "http 400: odd");
 });
 
 const hurriedRun = Effect.fn(function* test() {
@@ -116,6 +166,10 @@ layer(nodeServices, { excludeTestServices: true })("an answer another run waits 
   it.effect("is used as a saved one when it comes", sharedAnswer);
 
   it.effect("is asked for again when it takes too long", waitingRun);
+
+  it.effect("is used when it comes before the answer to this run", overtakenRun);
+
+  it.effect("is asked for at once when the other run got none", refusedQuestion);
 
   it.effect(
     "is missing when the time of this run ends first, and the other questions are asked",

@@ -42,6 +42,8 @@ export default defineConfig({
 });
 ```
 
+Oxlint lints `node_modules` unless a `.gitignore` names it, and each match there is a paid question. In a project without one, add `node_modules` to `ignorePatterns`.
+
 Result: `oxlint` reports `decision-preset(exclusive-status)` on code that keeps one state in `isLoading`, `isError` and `data` together, and `decision-preset(unnecessary-use-effect)` on a `useEffect` that only copies a prop into state.
 
 ## Core Patterns

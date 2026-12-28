@@ -4,7 +4,7 @@ import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, inTurn, yes } from "@r_masseater/oxlint-trial/replies";
+import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Latch, Number as Num, Order, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -69,6 +69,9 @@ const CASES = [
   { ...CLEF, name: "64 questions about one call", rules: 64, sent: "64" },
   { ...CLEF, name: "65 questions about one call", rules: 65, sent: "64 1" },
 ] as const;
+
+/** @hime5 oxlint-plugin-decision.test.request-sizes.call-chars */
+const CALL_CHARS = 40;
 
 const callOf = (index: number, chars: number): string => {
   const { length } = "log()";
@@ -208,8 +211,33 @@ const inLittleMemory = Effect.fn(function* test({
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.request-sizes.many-calls */
+const MANY_CALLS = 1000;
+
+const stopsWhenRefused = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(
+    replying({ status: 401, json: { errors: [{ message: "bad key" }] } }),
+  );
+  const lines = Arr.makeBy(MANY_CALLS, (index) => `${callOf(index, CALL_CHARS)};\n`);
+  const setup = {
+    model: CLEF.model,
+    timeoutMs: 60_000,
+    rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } }],
+  };
+  const run = yield* lintOnce({ files: { "a.js": pipe(lines, Arr.join("")) }, setup, env });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { exit: run.exit, isStopped: length < MANY_CALLS },
+    { exit: "passed", isStopped: true },
+    `${String(length)} requests`,
+  );
+  assertInclude(run.stderr, "http 401: bad key");
+});
+
 layer(nodeServices, { excludeTestServices: true })("the requests about one file", (it) => {
   it.effect("are sent at the same time", atTheSameTime);
+
+  it.effect("are not all sent once the key is refused", stopsWhenRefused);
 
   it.effect.each(LARGE)(
     "fit into 200 MB for $calls calls next to the whole file ($model)",

@@ -13,6 +13,7 @@ import {
 import { baseUrlFrom, requestUrl } from "#/providers/base-url.ts";
 import { Callers } from "#/providers/caller.ts";
 import { credentialFrom, headerValueFrom } from "#/providers/credential.ts";
+import { optionalSetting } from "#/providers/optional-setting.ts";
 import { PRINTABLE_ASCII } from "#/providers/printable-ascii.ts";
 import type { DecisionProvider } from "#/providers/provider.ts";
 import { snippetWires } from "#/providers/wire.ts";
@@ -27,14 +28,19 @@ const ACCOUNT_ID = "CLOUDFLARE_ACCOUNT_ID";
 /** @hime5 oxlint-plugin-decision.cloudflare.base-url */
 const BASE_URL = "CLOUDFLARE_API_BASE_URL";
 
-/** @hime5 oxlint-plugin-decision.cloudflare.default-gateway */
-const DEFAULT_GATEWAY = "default";
-
 /** @hime5 oxlint-plugin-decision.cloudflare.settings */
 const settings = Config.all({
   token: credentialFrom(API_TOKEN),
-  gateway: headerValueFrom("CLOUDFLARE_AI_GATEWAY_ID").pipe(Config.withDefault(DEFAULT_GATEWAY)),
-  collectLog: Config.Boolean("CLOUDFLARE_AI_GATEWAY_COLLECT_LOG").pipe(Config.withDefault(false)),
+  gateway: optionalSetting({
+    env: "CLOUDFLARE_AI_GATEWAY_ID",
+    read: headerValueFrom,
+    fallback: "default",
+  }),
+  collectLog: optionalSetting({
+    env: "CLOUDFLARE_AI_GATEWAY_COLLECT_LOG",
+    read: Config.Boolean,
+    fallback: false,
+  }),
 });
 
 /** @hime5 oxlint-plugin-decision.cloudflare.models */
