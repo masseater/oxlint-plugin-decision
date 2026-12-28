@@ -356,6 +356,9 @@ importers:
       '@r_masseater/oxlint-plugin-decision':
         specifier: workspace:*
         version: link:../oxlint-plugin-decision
+      '@r_masseater/oxlint-trial':
+        specifier: workspace:*
+        version: link:../oxlint-trial
       '@r_masseater/quinvaro':
         specifier: 'catalog:'
         version: 0.5.1(@r_masseater/glossary@0.2.1)(effect@4.2.2)(minimatch@11.0.28)

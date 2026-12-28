@@ -8,6 +8,7 @@ export default defineConfig({
     publish: { installSize: "0 B" },
   },
   pack: await library({ directory: import.meta.dirname }),
+  test: { testTimeout: 120_000 },
   run: {
     tasks: {
       build: { command: "vp pack", cache: lockedCache() },

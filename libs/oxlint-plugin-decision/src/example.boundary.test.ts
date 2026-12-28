@@ -106,17 +106,6 @@ const underlines = Effect.fn(function* test() {
   ]);
 });
 
-const offInCi = Effect.fn(function* test() {
-  const cwd = yield* exampleProject;
-  const run = yield* lint(cwd, { env: { CI: "1" } });
-  strictEqual(run.exit, "passed", outputOf(run));
-  assertInclude(
-    run.stderr,
-    'CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.',
-  );
-  deepStrictEqual(findingLines(run), []);
-});
-
 const skipsOutsideCi = Effect.fn(function* test() {
   const cwd = yield* exampleProject;
   const run = yield* lint(cwd, { env: {} });
@@ -133,8 +122,6 @@ layer(nodeServices, { excludeTestServices: true })("the example project", (it) =
   it.effect("answers a second run from the cache and re-asks a malformed entry", cachesAnswers);
 
   it.effect("underlines a function's signature and a call's whole expression", underlines);
-
-  it.effect("asks no model by default under CI", offInCi);
 
   it.effect("warns and skips when the key is missing outside CI", skipsOutsideCi);
 });

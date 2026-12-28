@@ -4,21 +4,14 @@ import { assertFalse, assertInclude, deepStrictEqual, strictEqual } from "@effec
 import { findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { replying } from "@r_masseater/oxlint-trial/replies";
+import { answering, replying, yes } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Option, Record as Rec, String as Str, pipe } from "effect";
 
+import { CALL_RULE } from "./call-rule.test.fixture.ts";
 import { defineDecisionRule } from "./index.ts";
 
-/** @hime5 oxlint-plugin-decision.test.failure.call-rule */
-const callRule = defineDecisionRule({
-  id: "any-call",
-  target: "call",
-  question: "Does this call write personal data to a log?",
-  cutoffOffset: -0.1,
-});
-
 /** @hime5 oxlint-plugin-decision.test.failure.gated-rule */
-const gatedRule = defineDecisionRule({ ...callRule, env: ["DECISION_TEST_RULE_ENV"] });
+const gatedRule = defineDecisionRule({ ...CALL_RULE, env: ["DECISION_TEST_RULE_ENV"] });
 
 /** @hime5 oxlint-plugin-decision.test.failure.files */
 const FILES = { "log.js": "console.log(user.email, user.phone);\n" };
@@ -33,13 +26,6 @@ const outOfBudget = replying({
   json: { detail: { message: "Workspace weekly budget of $5.00 exceeded." } },
 });
 
-const skipsWithoutEnv = Effect.fn(function* test() {
-  const { env } = yield* fakeProvider(refusesTheKey);
-  const run = yield* lintOnce({ files: FILES, setup: { rules: [gatedRule] }, env });
-  strictEqual(run.exit, "passed", outputOf(run));
-  assertFalse(Str.includes(REASON)(run.stderr), run.stderr);
-});
-
 const runsWithEnv = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(refusesTheKey);
   const run = yield* lintOnce({
@@ -51,45 +37,31 @@ const runsWithEnv = Effect.fn(function* test() {
 });
 
 const keepsOtherRules = Effect.fn(function* test() {
-  const { env } = yield* fakeProvider(refusesTheKey);
-  const setup = { rules: [gatedRule, { ...callRule, id: "other-call" }] };
+  const { env } = yield* fakeProvider(answering(yes));
+  const setup = { rules: [gatedRule, { ...CALL_RULE, id: "other-call" }] };
   const run = yield* lintOnce({ files: FILES, setup, env });
-  assertInclude(run.stderr, REASON);
+  deepStrictEqual(
+    findingLines(run),
+    [
+      `log.js:1:1: [other-call] typesafe/jev-latest answered yes (0.95 >= 0.80): ${CALL_RULE.question} [Error/decision(other-call)]`,
+    ],
+    outputOf(run),
+  );
 });
 
 layer(nodeServices, { excludeTestServices: true })(
   "a rule that needs an environment variable",
   (it) => {
-    it.effect("is skipped while the variable is unset", skipsWithoutEnv);
-
     it.effect("runs once the variable is set", runsWithEnv);
 
     it.effect("leaves the other rules running", keepsOtherRules);
   },
 );
 
-const switchedOff = Effect.fn(function* test() {
-  const { env, requests } = yield* fakeProvider(refusesTheKey);
-  const run = yield* lintOnce({
-    files: FILES,
-    setup: { rules: [callRule] },
-    env: { ...env, OXLINT_PLUGIN_DECISION: "off" },
-  });
-  strictEqual(run.exit, "passed", outputOf(run));
-  assertFalse(Str.includes(REASON)(run.stderr), run.stderr);
-  assertInclude(run.stderr, "OXLINT_PLUGIN_DECISION is off");
-  const sent = yield* requests;
-  deepStrictEqual(sent, []);
-});
-
-layer(nodeServices, { excludeTestServices: true })("the plugin switch", (it) => {
-  it.effect("asks no decision model when it is off", switchedOff);
-});
-
 const warnsOnceAndPasses = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(refusesTheKey);
   const files = { ...FILES, "other.js": FILES["log.js"] };
-  const run = yield* lintOnce({ files, setup: { rules: [callRule] }, env });
+  const run = yield* lintOnce({ files, setup: { rules: [CALL_RULE] }, env });
   strictEqual(run.exit, "passed", outputOf(run));
   deepStrictEqual(findingLines(run), []);
   const isAbout = Str.includes(REASON);
@@ -113,7 +85,7 @@ const stopsAsking = Effect.fn(function* test() {
     Arr.map((name) => [`${name}.js`, `console.log(user.email, user.phone, ${name});\n`] as const),
     Rec.fromEntries,
   );
-  const run = yield* lintOnce({ files, setup: { timeoutMs: 1000, rules: [callRule] }, env });
+  const run = yield* lintOnce({ files, setup: { timeoutMs: 1000, rules: [CALL_RULE] }, env });
   const { length } = yield* requests;
   deepStrictEqual({ exit: run.exit, asked: length }, { exit: "passed", asked: 2 }, outputOf(run));
   assertInclude(
@@ -124,7 +96,7 @@ const stopsAsking = Effect.fn(function* test() {
 
 const failsInCi = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(refusesTheKey);
-  const setup = { ci: "fail", rules: [callRule] };
+  const setup = { ci: "fail", rules: [CALL_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env: { ...env, CI: "true" } });
   strictEqual(run.exit, "failed", outputOf(run));
   assertFalse(Str.includes(REASON)(run.stderr), run.stderr);
@@ -138,7 +110,7 @@ const countsByReason = Effect.fn(function* test() {
     return refusesTheKey(received);
   });
   const model = ["typesafe/jev-latest", "cloudflare/@cf/cloudflare/clef-flash"];
-  const setup = { ci: "fail", model, rules: [callRule] };
+  const setup = { ci: "fail", model, rules: [CALL_RULE] };
   const files = { "log.js": "ok();\nok(1);\nok(2);\n" };
   const run = yield* lintOnce({ files, setup, env: { ...env, CI: "true" } });
   deepStrictEqual(findingLines(run), [
@@ -149,7 +121,7 @@ const countsByReason = Effect.fn(function* test() {
 
 const warnsInCiWhenOutOfBudget = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(outOfBudget);
-  const setup = { ci: "fail", rules: [callRule] };
+  const setup = { ci: "fail", rules: [CALL_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env: { ...env, CI: "true" } });
   strictEqual(run.exit, "passed", outputOf(run));
   deepStrictEqual(findingLines(run), []);
@@ -158,7 +130,7 @@ const warnsInCiWhenOutOfBudget = Effect.fn(function* test() {
 
 const explainsTheFailure = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(refusesTheKey);
-  const setup = { explain: "json", rules: [callRule] };
+  const setup = { explain: "json", rules: [CALL_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env });
   assertInclude(run.stderr, `"error":"${REASON}"`);
   assertInclude(run.stderr, '"reported":false');

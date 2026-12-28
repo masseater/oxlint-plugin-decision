@@ -7,15 +7,7 @@ import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { yes, answering } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Order, String as Str, pipe } from "effect";
 
-import { defineDecisionRule } from "./index.ts";
-
-/** @hime5 oxlint-plugin-decision.test.rule-options.call-rule */
-const callRule = defineDecisionRule({
-  id: "any-call",
-  target: "call",
-  question: "Does this call write personal data to a log?",
-  cutoffOffset: -0.1,
-});
+import { CALL_RULE } from "./call-rule.test.fixture.ts";
 
 /** @hime5 oxlint-plugin-decision.test.rule-options.files */
 const FILES = { "log.js": "console.log(user.email, user.phone);\n" };
@@ -26,7 +18,7 @@ const perRuleModel = Effect.fn(function* test() {
     files: FILES,
     setup: {
       model: "typesafe/jev-latest",
-      rules: [callRule, { ...callRule, id: "other-call", model: "typesafe/jev-1.13.0" }],
+      rules: [CALL_RULE, { ...CALL_RULE, id: "other-call", model: "typesafe/jev-1.13.0" }],
     },
     rules: {
       "decision/any-call": "error",
@@ -56,7 +48,7 @@ const keepsTheModel = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(answering(yes));
   yield* lintOnce({
     files: FILES,
-    setup: { rules: [{ ...callRule, model: "typesafe/jev-1.13.0" }] },
+    setup: { rules: [{ ...CALL_RULE, model: "typesafe/jev-1.13.0" }] },
     rules: { "decision/any-call": ["error", {}] },
     env,
   });
@@ -74,7 +66,7 @@ const badRuleOptions = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(answering(yes));
   const run = yield* lintOnce({
     files: FILES,
-    setup: { rules: [callRule] },
+    setup: { rules: [CALL_RULE] },
     rules: { "decision/any-call": ["error", { model: "nowhere" }] },
     env,
     format: "default",

@@ -12,15 +12,8 @@ import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, yesIf } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
 
+import { CALL_RULE } from "./call-rule.test.fixture.ts";
 import { defineDecisionRule } from "./index.ts";
-
-/** @hime5 oxlint-plugin-decision.test.selection.call-rule */
-const callRule = defineDecisionRule({
-  id: "any-call",
-  target: "call",
-  question: "Does this call write personal data to a log?",
-  cutoffOffset: -0.1,
-});
 
 /** @hime5 oxlint-plugin-decision.test.selection.function-rule */
 const functionRule = defineDecisionRule({
@@ -71,7 +64,7 @@ const byName = Effect.fn(function* test() {
 
 const byCallee = Effect.fn(function* test() {
   const rule = defineDecisionRule({
-    ...callRule,
+    ...CALL_RULE,
     select: (node): boolean =>
       node.type === "CallExpression" &&
       node.callee.type === "MemberExpression" &&
@@ -85,7 +78,7 @@ const byCallee = Effect.fn(function* test() {
 
 const byElement = Effect.fn(function* test() {
   const rule = defineDecisionRule({
-    ...callRule,
+    ...CALL_RULE,
     target: "jsx",
     select: (_node, { name = "" }): boolean => /[A-Z]/u.test(name),
   });
@@ -123,12 +116,12 @@ const withComment = Effect.fn(function* test() {
 const refusesNonFunction = Effect.fn(function* test() {
   const run = yield* lintOnce({
     files: { "pass.js": "ok();\n" },
-    setup: { rules: [{ ...callRule, select: "console" }] },
+    setup: { rules: [{ ...CALL_RULE, select: "console" }] },
     env: {},
     format: "default",
   });
   notDeepStrictEqual(run.exit, "passed");
-  assertInclude(outputOf(run), "select");
+  assertInclude(outputOf(run), 'at ["select"]');
 });
 
 layer(nodeServices, { excludeTestServices: true })("choosing what to ask about", (it) => {

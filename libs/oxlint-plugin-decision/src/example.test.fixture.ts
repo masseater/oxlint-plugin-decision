@@ -1,4 +1,4 @@
-/** @hime5 oxlint-plugin-decision.test.fixture.example-fail-js */
+/** @hime5 oxlint-plugin-decision.test.example.fail-js */
 export const EXAMPLE_FAIL_JS = `import { db, mailer, llm } from "./deps.js";
 
 export async function getUser(id) {
@@ -13,7 +13,7 @@ export function summarizeTicket(message) {
 }
 `;
 
-/** @hime5 oxlint-plugin-decision.test.fixture.example-pass-js */
+/** @hime5 oxlint-plugin-decision.test.example.pass-js */
 export const EXAMPLE_PASS_JS = `import { db, mailer, llm } from "./deps.js";
 
 export async function getUser(id) {
@@ -34,7 +34,7 @@ export function summarizeTicket(message) {
 }
 `;
 
-/** @hime5 oxlint-plugin-decision.test.fixture.example-oxlint-config-ts */
+/** @hime5 oxlint-plugin-decision.test.example.oxlint-config-ts */
 export const EXAMPLE_OXLINT_CONFIG_TS = `export default {
   jsPlugins: ["./plugin.mjs"],
   ignorePatterns: ["plugin.mjs", "oxlint.config.ts"],
@@ -47,7 +47,7 @@ export const EXAMPLE_OXLINT_CONFIG_TS = `export default {
 };
 `;
 
-/** @hime5 oxlint-plugin-decision.test.fixture.example-plugin-mjs */
+/** @hime5 oxlint-plugin-decision.test.example.plugin-mjs */
 export const EXAMPLE_PLUGIN_MJS = `import { createDecisionPlugin, defineDecisionRule } from "@r_masseater/oxlint-plugin-decision";
 
 const noPiiInLogs = defineDecisionRule({

@@ -50,6 +50,7 @@
     "@effect/sql-sqlite-node": "catalog:",
     "@effect/vitest": "catalog:",
     "@r_masseater/oxlint-plugin-decision": "workspace:*",
+    "@r_masseater/oxlint-trial": "workspace:*",
     "@r_masseater/quinvaro": "catalog:",
     "effect": "catalog:stack",
     "oxlint": "catalog:",

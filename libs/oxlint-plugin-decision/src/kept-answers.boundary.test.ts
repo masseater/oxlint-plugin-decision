@@ -114,28 +114,19 @@ layer(nodeServices, { excludeTestServices: true })("a saved answer", (it) => {
 /** @hime5 oxlint-plugin-decision.test.kept-answers.not-saved */
 const NOT_SAVED = "answers are not saved";
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.not-a-database */
-const NOT_A_DATABASE = "not a database";
-
 /** @hime5 oxlint-plugin-decision.test.kept-answers.saved */
 const SAVED = savedAnswersIn(".");
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.obstacles */
-const OBSTACLES = [
-  { name: "is not a database", file: SAVED.file, warning: "" },
-  { name: "has no folder to be in", file: SAVED.folder, warning: NOT_SAVED },
-] as const;
-
-const unusable = Effect.fn(function* test({ file, warning }: (typeof OBSTACLES)[number]) {
-  const files = { "a.js": TWO, "b.js": FOUR, [file]: NOT_A_DATABASE };
+const withoutFolder = Effect.fn(function* test() {
+  const files = { "a.js": TWO, "b.js": FOUR, [SAVED.folder]: "a file, not a folder" };
   const { lintProject } = yield* keptProject(files);
   const { run, seen } = yield* lintProject;
   deepStrictEqual(seen, { findings: 6, asked: 4 }, outputOf(run));
-  assertInclude(run.stderr, warning);
+  assertInclude(run.stderr, NOT_SAVED);
 });
 
 const repaired = Effect.fn(function* test() {
-  const files = { "a.js": TWO, "b.js": FOUR, [SAVED.file]: NOT_A_DATABASE };
+  const files = { "a.js": TWO, "b.js": FOUR, [SAVED.file]: "not a database" };
   const { lintProject } = yield* keptProject(files);
   const first = yield* lintProject;
   const second = yield* lintProject;
@@ -225,7 +216,7 @@ const savedAtTheEnd = Effect.fn(function* test() {
 });
 
 layer(nodeServices, { excludeTestServices: true })("the file with the saved answers", (it) => {
-  it.effect.each(OBSTACLES)("stops no rule when it $name", unusable);
+  it.effect("stops no rule when it has no folder to be in", withoutFolder);
 
   it.effect("is made anew when it is not a database", repaired);
 

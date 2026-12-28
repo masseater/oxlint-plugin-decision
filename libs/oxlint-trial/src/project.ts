@@ -43,7 +43,7 @@ interface Project extends PluginUse {
 
 /** @hime5 oxlint-trial.project.how */
 interface How {
-  readonly env: Files;
+  readonly env: Readonly<Record<string, string>>;
   readonly format?: "unix" | "json" | "default";
 }
 

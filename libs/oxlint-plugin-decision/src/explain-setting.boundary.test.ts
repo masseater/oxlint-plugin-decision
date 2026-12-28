@@ -9,7 +9,7 @@ import { Effect, String as Str } from "effect";
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
 /** @hime5 oxlint-plugin-decision.test.explain-setting.source */
-const SOURCE = "const user = load();\n\nlog(user,\n  user.email);\n";
+const SOURCE = "const user = load();\n\nlog(user,\n  user.email);\nfree();\n";
 
 /** @hime5 oxlint-plugin-decision.test.explain-setting.rules */
 const RULES = [
@@ -35,7 +35,7 @@ const answersMost = answering((asked) => {
 
 /** @hime5 oxlint-plugin-decision.test.explain-setting.as-text */
 const AS_TEXT = `oxlint-plugin-decision explain: a.js:3:1 [leaks] typesafe/jev-latest (served typesafe/decider) cached=no 0ms
-  state: 47 chars "const user = load(); log(user, user.email);"
+  state: 55 chars "const user = load(); log(user, user.email); free();"
   s0: yes=0.95
     Consider only snippet "s0" in state.snippets. Does this file leak?
   s0_location: L3=0.95 unknown=0.05
@@ -51,6 +51,11 @@ oxlint-plugin-decision explain: a.js:3:1 [logs] typesafe/jev-latest (served type
   s2: yes=0.95
     Consider only snippet "s2" in state.snippets. state.contexts.c2 shows the source around it; use it only to understand the snippet. Does this call log?
   verdict: yes 0.95, cutoff 0.90, reported
+oxlint-plugin-decision explain: a.js:5:1 [logs] typesafe/jev-latest (served typesafe/decider) cached=no 0ms
+  state: 6 chars "free()"
+  s3: yes=0.05
+    Consider only snippet "s3" in state.snippets. state.contexts.c3 shows the source around it; use it only to understand the snippet. Does this call log?
+  verdict: yes 0.05, cutoff 0.90, not reported
 `;
 
 const explainedWith = Effect.fn(function* explainedWith(
@@ -98,6 +103,7 @@ const formOf = (printed: string): string => {
 /** @hime5 oxlint-plugin-decision.test.explain-setting.choices */
 const CHOICES = [
   { name: "the option is json", how: { option: "json" }, env: {}, form: "json" },
+  { name: "the option is true", how: { option: true }, env: {}, form: "text" },
   {
     name: "a setting is json and the option is text",
     how: { option: "text", settings: { explain: "json" } },

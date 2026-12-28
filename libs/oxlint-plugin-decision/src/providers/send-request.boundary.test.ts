@@ -9,16 +9,16 @@ import { AppContexts } from "./app-context.ts";
 import { providerNamed, sendRequest } from "./index.ts";
 import type { WireRequest } from "./wire.ts";
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.unauthorized */
+/** @hime5 oxlint-plugin-decision.test.send-request.unauthorized */
 const UNAUTHORIZED = 401;
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.key */
+/** @hime5 oxlint-plugin-decision.test.send-request.key */
 const KEY = "sk-or-test";
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.answers */
+/** @hime5 oxlint-plugin-decision.test.send-request.answers */
 const ANSWERS = { first: { type: "noul", noul: 0.95 }, second: { type: "refusal" } };
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.wire */
+/** @hime5 oxlint-plugin-decision.test.send-request.wire */
 const WIRE: WireRequest = {
   model: "typesafe/jev-1.16",
   state: { snippets: { main: "const value = 1;" } },
@@ -28,17 +28,17 @@ const WIRE: WireRequest = {
   },
 };
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.logged-call */
+/** @hime5 oxlint-plugin-decision.test.send-request.logged-call */
 interface LoggedCall {
   readonly url: string;
   readonly authorization: string;
   readonly model: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.body */
+/** @hime5 oxlint-plugin-decision.test.send-request.body */
 const Body = Schema.Struct({ model: Schema.String });
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.calls */
+/** @hime5 oxlint-plugin-decision.test.send-request.calls */
 const calls = Ref.makeUnsafe<readonly LoggedCall[]>([]);
 
 const handler: Effect.Effect<
@@ -72,7 +72,7 @@ const handler: Effect.Effect<
   });
 });
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.mock-layer */
+/** @hime5 oxlint-plugin-decision.test.send-request.mock-layer */
 const MockLayer = HttpRouter.serve(HttpRouter.add("POST", "/api/v1/decisions", handler), {
   disableLogger: true,
   disableListenLog: true,
@@ -89,7 +89,7 @@ const askWith = Effect.fn(function* askWith(key: string) {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.sends-bearer */
+/** @hime5 oxlint-plugin-decision.test.send-request.sends-bearer */
 const sendsBearer = Effect.gen(function* check() {
   yield* Ref.set(calls, []);
   const response = yield* askWith(KEY);
@@ -100,7 +100,7 @@ const sendsBearer = Effect.gen(function* check() {
   ]);
 });
 
-/** @hime5 oxlint-plugin-decision.test.openrouter.reports-error-message */
+/** @hime5 oxlint-plugin-decision.test.send-request.reports-error-message */
 const reportsErrorMessage = Effect.gen(function* check() {
   const failure = yield* Effect.flip(askWith("wrong"));
   deepStrictEqual(failure, {

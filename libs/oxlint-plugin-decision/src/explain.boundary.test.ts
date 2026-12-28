@@ -1,22 +1,14 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertFalse, assertInclude, deepStrictEqual } from "@effect/vitest/utils";
+import { assertFalse, deepStrictEqual } from "@effect/vitest/utils";
 import { explanationsIn } from "@r_masseater/oxlint-trial/explanations";
 import { placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lint, lintOnce, makeProject, writeFiles } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, choose, lineWith, yesIf } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
 
-import { defineDecisionRule } from "./index.ts";
-
-/** @hime5 oxlint-plugin-decision.test.explain.call-rule */
-const callRule = defineDecisionRule({
-  id: "any-call",
-  target: "call",
-  question: "Does this call write personal data to a log?",
-  cutoffOffset: -0.1,
-});
+import { CALL_RULE } from "./call-rule.test.fixture.ts";
 
 /** @hime5 oxlint-plugin-decision.test.explain.files */
 const FILES = { "log.js": "ok();\nconsole.log(user.email, user.phone);\n" };
@@ -31,22 +23,8 @@ const findsLogs = answering(
 
 const silentByDefault = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(findsLogs);
-  const run = yield* lintOnce({ files: FILES, setup: { rules: [callRule] }, env });
+  const run = yield* lintOnce({ files: FILES, setup: { rules: [CALL_RULE] }, env });
   assertFalse(Str.includes("explain")(run.stderr), run.stderr);
-  deepStrictEqual(placesIn(run), LEAK);
-});
-
-const textFromOption = Effect.fn(function* test() {
-  const { env } = yield* fakeProvider(findsLogs);
-  const setup = { explain: true, rules: [callRule] };
-  const run = yield* lintOnce({ files: FILES, setup, env });
-  assertInclude(
-    run.stderr,
-    "oxlint-plugin-decision explain: log.js:2:1 [any-call] typesafe/jev-latest (served typesafe/mock-decider) cached=no",
-  );
-  assertInclude(run.stderr, "  s1: yes=0.95\n    Consider only snippet");
-  assertInclude(run.stderr, "  verdict: yes 0.95, cutoff 0.80, reported");
-  assertInclude(run.stderr, "  verdict: yes 0.05, cutoff 0.80, not reported");
   deepStrictEqual(placesIn(run), LEAK);
 });
 
@@ -54,7 +32,7 @@ const jsonFromEnv = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(findsLogs);
   const run = yield* lintOnce({
     files: FILES,
-    setup: { rules: [callRule] },
+    setup: { rules: [CALL_RULE] },
     env: { ...env, OXLINT_DECISION_EXPLAIN: "json" },
   });
   const common = {
@@ -100,56 +78,6 @@ const jsonFromEnv = Effect.fn(function* test() {
   ]);
 });
 
-const modelPerRule = Effect.fn(function* test() {
-  const { env } = yield* fakeProvider(findsLogs);
-  const run = yield* lintOnce({
-    files: { "log.js": "console.log(user.email, user.phone);\n" },
-    setup: {
-      explain: "json",
-      model: "typesafe/jev-latest",
-      rules: [callRule, { ...callRule, id: "other-call" }],
-    },
-    rules: {
-      "decision/any-call": "error",
-      "decision/other-call": ["error", { model: "typesafe/jev-1.14.0" }],
-    },
-    env,
-  });
-  const models = pipe(
-    explanationsIn(run),
-    Arr.map(({ rule, model }) => `${rule} ${model}`),
-    (all) => Arr.sort(all, Order.String),
-  );
-  deepStrictEqual(models, ["any-call typesafe/jev-latest", "other-call typesafe/jev-1.14.0"]);
-});
-
-const cachedOnSecondRun = Effect.fn(function* test() {
-  const { env } = yield* fakeProvider(findsLogs);
-  const cwd = yield* makeProject({
-    files: FILES,
-    setup: { explain: "json", rules: [callRule] },
-  });
-  const cachedIn = lint(cwd, { env }).pipe(
-    Effect.map(explanationsIn),
-    Effect.map(Arr.map(({ line, cached }) => ({ line, cached }))),
-  );
-  const first = yield* cachedIn;
-  const second = yield* cachedIn;
-  deepStrictEqual(
-    { first, second },
-    {
-      first: [
-        { line: 1, cached: false },
-        { line: 2, cached: false },
-      ],
-      second: [
-        { line: 1, cached: true },
-        { line: 2, cached: true },
-      ],
-    },
-  );
-});
-
 /** @hime5 oxlint-plugin-decision.test.explain.every-question-source */
 const SOURCE = "const one = 1;\nlog(one);\n";
 
@@ -177,8 +105,9 @@ const locatesLogs = answering((asked) => {
 const answersIn = (run: Parameters<typeof explanationsIn>[0]): unknown =>
   pipe(
     explanationsIn(run),
-    Arr.map(({ rule, line, served, cached, questions }) => ({
+    Arr.map(({ rule, line, model, served, cached, questions }) => ({
       about: `${rule}:${String(line)}`,
+      model,
       served,
       cached,
       questions: pipe(
@@ -198,12 +127,20 @@ const OF_FILE = {
 
 /** @hime5 oxlint-plugin-decision.test.explain.by-each-model */
 const BY_EACH_MODEL = [
-  { ...OF_FILE, served: "typesafe/jev-latest" },
-  { ...OF_FILE, served: "openrouter/typesafe/jev-1.16" },
+  { ...OF_FILE, model: "typesafe/jev-latest", served: "typesafe/jev-latest" },
+  {
+    ...OF_FILE,
+    model: "openrouter/typesafe/jev-1.16",
+    served: "openrouter/typesafe/jev-1.16",
+  },
 ];
 
 /** @hime5 oxlint-plugin-decision.test.explain.of-call */
-const OF_CALL = { served: "typesafe/jev-1.16.0", cached: false };
+const OF_CALL = {
+  model: "typesafe/jev-1.16.0",
+  served: "typesafe/jev-1.16.0",
+  cached: false,
+};
 
 const everyQuestion = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(locatesLogs);
@@ -228,16 +165,7 @@ const everyQuestion = Effect.fn(function* test() {
 layer(nodeServices, { excludeTestServices: true })("explain mode", (it) => {
   it.effect("prints nothing extra unless it is turned on", silentByDefault);
 
-  it.effect(
-    "prints each match's question, probabilities and verdict when the option is on",
-    textFromOption,
-  );
-
   it.effect("prints JSON lines with each question the model is asked", jsonFromEnv);
-
-  it.effect("names the model each rule was asked with", modelPerRule);
-
-  it.effect("says when an answer came from the cache", cachedOnSecondRun);
 
   it.effect("shows every question of a match and whether its answers were saved", everyQuestion);
 });

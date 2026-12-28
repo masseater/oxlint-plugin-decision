@@ -77,12 +77,12 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   [
     "a location cutoffOffset is below -0.4",
     { rules: [{ ...goodFileRule, location: { question: "Where?", cutoffOffset: -0.41 } }] },
-    "cutoffOffset",
+    'at ["location"]["cutoffOffset"]',
   ],
   [
     "a rule cutoffOffset is below -0.4",
     { rules: [{ ...goodRule, cutoffOffset: -0.41 }] },
-    "cutoffOffset",
+    'at ["cutoffOffset"]',
   ],
   [
     "a location cutoffOffset is above 0.1",
@@ -92,7 +92,7 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   [
     "a rule sets the absolute cutoff the offset replaced",
     { rules: [{ ...goodRule, cutoff: 0.8 }] },
-    "cutoff",
+    'at ["cutoff"]',
   ],
   [
     "a plugin-level field is unknown",
@@ -122,7 +122,7 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   [
     "a rule asks for an answer other than yes or no",
     { rules: [{ ...goodRule, answer: { kind: "classify" } }] },
-    "answer",
+    'at ["answer"]',
   ],
   ["no rule is listed", { rules: [] }, "oxlint-plugin-decision: rules must list at least one rule"],
   ["an id has a capital letter", { rules: [{ ...goodRule, id: "noPii" }] }, BAD_ID],
@@ -163,7 +163,7 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   [
     "a context scope is unknown",
     { rules: [{ ...goodRule, context: { scope: "repo" } }] },
-    "context",
+    'at ["context"]["scope"]',
   ],
 ];
 

@@ -7,15 +7,7 @@ import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { no, yes, answering } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
 
-import { defineDecisionRule } from "./index.ts";
-
-/** @hime5 oxlint-plugin-decision.test.project.call-rule */
-const callRule = defineDecisionRule({
-  id: "any-call",
-  target: "call",
-  question: "Does this call write personal data to a log?",
-  cutoffOffset: -0.1,
-});
+import { CALL_RULE } from "./call-rule.test.fixture.ts";
 
 /** @hime5 oxlint-plugin-decision.test.project.log-line */
 const LOG_LINE = "console.log(user.email, user.phone);\n";
@@ -29,7 +21,7 @@ const askedTwins = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(answering(no));
   const text = "first();\nf<T>(x);\nlast();\n";
   const files = { "same.js": text, "same.ts": text };
-  const run = yield* lintOnce({ files, setup: { rules: [callRule] }, env });
+  const run = yield* lintOnce({ files, setup: { rules: [CALL_RULE] }, env });
   strictEqual(run.exit, "passed", outputOf(run));
   const received = yield* requests;
   const snippets = pipe(
@@ -48,7 +40,7 @@ const uncapped = Effect.fn(function* test() {
     Arr.join("\n"),
   );
   const files = { "rows.js": `${rows}\n` };
-  const run = yield* lintOnce({ files, setup: { rules: [callRule] }, env });
+  const run = yield* lintOnce({ files, setup: { rules: [CALL_RULE] }, env });
   const received = yield* requests;
   deepStrictEqual(
     pipe(
@@ -71,7 +63,7 @@ const modelsAsked = (
 
 const perModel = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(saysYes);
-  const setup = { model: ["typesafe/jev-latest", "typesafe/jev-1.14.0"], rules: [callRule] };
+  const setup = { model: ["typesafe/jev-latest", "typesafe/jev-1.14.0"], rules: [CALL_RULE] };
   const run = yield* lintOnce({ files: { "log.js": LOG_LINE }, setup, env });
   const models = yield* modelsAsked(requests);
   deepStrictEqual(models, ["jev-1.14.0", "jev-latest"]);
@@ -88,7 +80,7 @@ const ruleModel = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(saysYes);
   const setup = {
     model: "typesafe/jev-latest",
-    rules: [{ ...callRule, model: "typesafe/jev-1.14.0" }],
+    rules: [{ ...CALL_RULE, model: "typesafe/jev-1.14.0" }],
   };
   yield* lintOnce({ files: { "log.js": LOG_LINE }, setup, env });
   const models = yield* modelsAsked(requests);
@@ -104,7 +96,7 @@ const AROUND_LINES = "L2| function handler() {\nL3|   console.log(user.email, us
 
 const contextSent = Effect.fn(function* contextSent(context: object, source: string) {
   const { env, requests } = yield* fakeProvider(saysYes);
-  const setup = { rules: [{ ...callRule, context }] };
+  const setup = { rules: [{ ...CALL_RULE, context }] };
   yield* lintOnce({ files: { "log.js": source }, setup, env });
   const received = yield* requests;
   return pipe(

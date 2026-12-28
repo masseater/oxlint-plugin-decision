@@ -1,3 +1,4 @@
+import { groupsOf } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -49,8 +50,7 @@ export const choose = ({ choice, probability }: Chosen): unknown => ({
 const covers =
   (line: number) =>
   (choice: string): boolean =>
-    Option.fromNullishOr(LINES.exec(choice)).pipe(
-      Option.flatMap(({ groups }) => Option.fromUndefinedOr(groups)),
+    groupsOf(LINES)(choice).pipe(
       Option.exists(({ first, last = first }) =>
         Num.between(line, { minimum: Number(first), maximum: Number(last) }),
       ),

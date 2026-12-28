@@ -5,7 +5,7 @@ import { RuleTester } from "vite-plus/lint/plugins-dev";
 
 import { unnecessaryUseEffect } from "./unnecessary-use-effect.ts";
 
-/** @hime5 oxlint-plugin-decision-preset.test.use-effect.probe */
+/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.probe */
 const probe: Rule = {
   meta: { messages: { selected: "selected" } },
   create: (context) => ({
@@ -21,10 +21,10 @@ const runImmediately = (_name: string, body: () => void): void => {
   body();
 };
 
-/** @hime5 oxlint-plugin-decision-preset.test.use-effect.hooks */
+/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.hooks */
 type Hooks = Readonly<{ describe: typeof RuleTester.describe; it: typeof RuleTester.it }>;
 
-/** @hime5 oxlint-plugin-decision-preset.test.use-effect.immediate-hooks */
+/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.immediate-hooks */
 const immediateHooks = Effect.sync((): Hooks => {
   const previous = { describe: RuleTester.describe, it: RuleTester.it };
   RuleTester.describe = runImmediately;
@@ -38,7 +38,7 @@ const restoreHooks = (previous: Hooks): Effect.Effect<void> =>
     RuleTester.it = previous.it;
   });
 
-/** @hime5 oxlint-plugin-decision-preset.test.use-effect.run-probe */
+/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.run-probe */
 const runProbe = Effect.sync(() => {
   new RuleTester({ languageOptions: { parserOptions: { lang: "tsx" } } }).run("selects", probe, {
     valid: [

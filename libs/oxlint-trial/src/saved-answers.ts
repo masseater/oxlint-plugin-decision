@@ -2,13 +2,13 @@ import { SqliteClient } from "@effect/sql-sqlite-node";
 import { toJson } from "@r_masseater/quinvaro";
 import { Context, Effect, Layer } from "effect";
 
-/** @hime5 oxlint-trial.saved-answers.saved */
-interface SavedAnswers {
+/** @hime5 oxlint-trial.saved-answers.place */
+interface AnswersPlace {
   readonly folder: string;
   readonly file: string;
 }
 
-export const savedAnswersIn = (cwd: string): SavedAnswers => {
+export const savedAnswersIn = (cwd: string): AnswersPlace => {
   const folder = `${cwd}/node_modules/.cache/oxlint-plugin-decision`;
   return { folder, file: `${folder}/answers.db` };
 };
