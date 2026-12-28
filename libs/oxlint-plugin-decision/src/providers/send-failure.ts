@@ -1,6 +1,6 @@
 import { includesAny, reasonOf } from "@r_masseater/quinvaro";
 import { Array as Arr, Duration, Match, Option, Predicate, Result, Schema, pipe } from "effect";
-import { Headers } from "effect/http";
+import { Headers, Url } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 
 import type { NoAnswerCause } from "#/ask/index.ts";
@@ -14,6 +14,7 @@ const STATUS = {
   requestTimeout: 408,
   payloadTooLarge: 413,
   tooManyRequests: 429,
+  firstClientError: 400,
   firstServerError: 500,
 } as const;
 
@@ -130,7 +131,7 @@ const retryAfterOf = ({
 
 /** @hime5 oxlint-plugin-decision.send-failure.failed-response */
 interface FailedResponse {
-  readonly response: Pick<HttpClientResponse.HttpClientResponse, "headers">;
+  readonly response: Pick<HttpClientResponse.HttpClientResponse, "headers" | "request" | "status">;
   readonly status: number;
   readonly text: string;
   readonly body: unknown;
@@ -167,8 +168,25 @@ const kindOf = (refused: Refused, message: string): HttpCause["kind"] => {
   return "rejected";
 };
 
+const redirectOf = ({
+  headers,
+  request,
+  status,
+}: FailedResponse["response"]): Option.Option<string> =>
+  Headers.get(headers, "location").pipe(
+    Option.filter(() => status < STATUS.firstClientError),
+    Option.flatMap((location) => Result.getSuccess(Url.fromString(location, request.url))),
+    Option.map(
+      ({ origin, pathname }) =>
+        `redirects to ${origin}${pathname}, which is not followed; check the base URL of the provider`,
+    ),
+  );
+
 export const httpFailure = ({ response, ...refused }: FailedResponse): SendFailure => {
-  const message = Option.getOrElse(errorMessageOf(refused.body), () => "request failed");
+  const message = redirectOf(response).pipe(
+    Option.orElse(() => errorMessageOf(refused.body)),
+    Option.getOrElse(() => "request failed"),
+  );
   return {
     cause: { kind: kindOf(refused, message), status: refused.status, message },
     retryAfterMs: retryAfterOf(response),

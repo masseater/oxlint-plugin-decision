@@ -97,7 +97,7 @@ const reportFile = (
   { first, options, activeRules, matches }: CollectedFile,
   policy: AskingPolicy,
 ): void => {
-  const { cwd, filename } = first;
+  const { cwd, filename, sourceCode } = first;
   const { explain, timeoutMs } = options;
   const [usable, missing] = Arr.partition(modelsOf([...activeRules.values()]), withCredentials);
   for (const one of missing) {
@@ -105,7 +105,7 @@ const reportFile = (
   }
   const models = modelMatchesOf(usable, matches);
   if (Arr.isReadonlyArrayNonEmpty(models)) {
-    const asking = startAsking({ cwd, timeoutMs });
+    const asking = startAsking({ cwd, timeoutMs, linted: `${filename}\n${sourceCode.text}` });
     reportModels({ cwd, filename, explain, policy, asking }, models);
     asking.finish();
   }

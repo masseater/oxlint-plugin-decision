@@ -32,6 +32,7 @@ type Files = Readonly<Record<string, string>>;
 interface PluginUse {
   readonly setup: object;
   readonly rules?: Readonly<Record<string, unknown>>;
+  readonly overrides?: readonly object[];
   readonly settings?: object;
   readonly jsPlugins?: readonly string[];
 }
@@ -93,12 +94,19 @@ const everyRuleOf = (setup: object): Readonly<Record<string, unknown>> => {
   );
 };
 
-export const pluginFiles = ({ setup, rules, settings = {}, jsPlugins = [] }: PluginUse): Files => {
+export const pluginFiles = ({
+  setup,
+  rules,
+  overrides = [],
+  settings = {},
+  jsPlugins = [],
+}: PluginUse): Files => {
   const config = {
     categories: { correctness: "off" },
     jsPlugins: ["./plugin.mjs", ...jsPlugins],
     ignorePatterns: ["*.mjs", CONFIG_FILE],
     rules: rules ?? everyRuleOf(setup),
+    overrides,
     settings,
   };
   const model = "typesafe/jev-latest";

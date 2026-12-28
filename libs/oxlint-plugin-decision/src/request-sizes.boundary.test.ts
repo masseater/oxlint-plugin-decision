@@ -105,11 +105,14 @@ const fillsRequests = Effect.fn(function* test(one: (typeof CASES)[number]) {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.request-sizes.clef-flash-bytes */
+const CLEF_FLASH_BYTES = 49_152;
+
 /** @hime5 oxlint-plugin-decision.test.request-sizes.most-bytes */
 const MOST_BYTES = [
   { model: "cloudflare/@cf/cloudflare/clef", bytes: 131_072 },
   { model: "cloudflare/@cf/cloudflare/clef-2", bytes: 131_072 },
-  { model: CLEF.model, bytes: 49_152 },
+  { model: CLEF.model, bytes: CLEF_FLASH_BYTES },
   { model: "cloudflare/@cf/cloudflare/clef-omni", bytes: 128_000 },
   { model: JEV.model, bytes: 128_000 },
   { model: "openrouter/typesafe/jev-latest", bytes: 128_000 },
@@ -134,6 +137,24 @@ const sendsWhatFits = Effect.fn(function* test({ model, bytes }: (typeof MOST_BY
     Arr.map(({ snippet }) => snippet.length),
   );
   deepStrictEqual({ sent, places: placesIn(run) }, { sent: [fits], places: PLACES }, run.stderr);
+  assertInclude(outputOf(run), "split it into parts that the model can read");
+});
+
+const reportsWhatFitsNowhere = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(answering(yes));
+  const setup = { ci: "fail", model: CLEF.model, rules: [LOG_RULE] };
+  const files = { "a.js": `log(${Str.repeat(CLEF_FLASH_BYTES)("1")});\n` };
+  const run = yield* lintOnce({
+    files,
+    setup,
+    rules: { "decision/logs": "error" },
+    env: { ...env, CI: "1" },
+  });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { exit: run.exit, places: placesIn(run), requests: length },
+    { exit: "failed", places: ["a.js:1:1"], requests: 0 },
+  );
   assertInclude(outputOf(run), "split it into parts that the model can read");
 });
 
@@ -198,6 +219,11 @@ layer(nodeServices, { excludeTestServices: true })("the requests about one file"
 
 layer(nodeServices, { excludeTestServices: true })("one request holds", (it) => {
   it.effect.each(MOST_BYTES)("no more than $bytes bytes for $model", sendsWhatFits);
+
+  it.effect(
+    "no code longer than the model can read, which is reported in CI",
+    reportsWhatFitsNowhere,
+  );
 
   it.effect.each(CASES)("$name or leaves the rest to the next one", fillsRequests);
 });

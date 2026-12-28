@@ -7,7 +7,7 @@ const REST_MS = 600_000;
 
 /** @hime5 oxlint-plugin-decision.late-rests.late-streak */
 type LateStreak =
-  | { readonly kind: "late-once" }
+  | { readonly kind: "late-once"; readonly linted: string }
   | { readonly kind: "resting"; readonly cause: NoAnswerCause; readonly until: number };
 
 /** @hime5 oxlint-plugin-decision.late-rests.timeliness */
@@ -18,6 +18,7 @@ export type Timeliness =
 /** @hime5 oxlint-plugin-decision.late-rests.finished-file */
 interface FinishedFile {
   readonly source: string;
+  readonly linted: string;
   readonly now: number;
   readonly timeliness: Timeliness;
 }
@@ -37,13 +38,16 @@ export const makeLateRests = (): LateRests => {
         Option.filter(({ until }) => now < until),
         Option.map(({ cause }) => cause),
       ),
-    finish: ({ source, now, timeliness }): void => {
+    finish: ({ source, linted, now, timeliness }): void => {
       if (timeliness.kind === "in-time") {
         streaks.delete(source);
-      } else if (streaks.has(source)) {
-        streaks.set(source, { kind: "resting", cause: timeliness.cause, until: now + REST_MS });
+        return;
+      }
+      const streak = streaks.get(source) ?? { kind: "late-once", linted };
+      if (streak.kind === "late-once" && streak.linted === linted) {
+        streaks.set(source, streak);
       } else {
-        streaks.set(source, { kind: "late-once" });
+        streaks.set(source, { kind: "resting", cause: timeliness.cause, until: now + REST_MS });
       }
     },
   };

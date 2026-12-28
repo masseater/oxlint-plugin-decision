@@ -1,5 +1,6 @@
 import type { Location } from "@oxlint/plugins";
-import { Array as Arr, Option, pipe } from "effect";
+import { relativeTo } from "@r_masseater/quinvaro";
+import { Array as Arr, Option, String as Str, pipe } from "effect";
 
 import type { AskingPolicy } from "./environment.ts";
 import { explainerFor } from "./explain.ts";
@@ -58,14 +59,20 @@ const failureOf = (
   );
 };
 
+const fileIn = ({ cwd, filename }: FileRun): string =>
+  Option.match(relativeTo(cwd)(filename), {
+    onNone: () => filename,
+    onSome: ({ length }) => Str.takeRight(filename, length),
+  });
+
 export const reportModels = (run: FileRun, models: readonly ModelMatches[]): void => {
+  const file = fileIn(run);
   const started = performance.now();
   const judged = judgeMatches(run.asking, models);
   const places = placesOf(run.asking, pipe(judged, Arr.filter(isViolation)));
   const explain = explainerFor({
     setting: run.explain,
-    cwd: run.cwd,
-    filename: run.filename,
+    file,
     durationMs: Math.round(performance.now() - started),
   });
   const failures = pipe(
@@ -86,5 +93,5 @@ export const reportModels = (run: FileRun, models: readonly ModelMatches[]): voi
     }),
     Arr.getSomes,
   );
-  reportFailures(run, failures);
+  reportFailures({ file, policy: run.policy }, failures);
 };

@@ -259,6 +259,44 @@ const byStatementName = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.selection.exported-values */
+const EXPORTED_VALUES = [
+  { source: "export default { one: 1 };", isAsked: true },
+  { source: "export default make(1);", isAsked: true },
+  { source: "export default new Shop();", isAsked: true },
+  { source: "export default <Card />;", isAsked: true },
+  { source: "export default () => 1;", isAsked: true },
+  { source: "export default one.two;", isAsked: true },
+  { source: "export default one satisfies One;", isAsked: false },
+  { source: "export default one as unknown as One;", isAsked: false },
+  { source: "export default one!;", isAsked: false },
+  { source: "export = one as One;", isAsked: false },
+  { source: "export = make(1);", isAsked: true },
+] as const;
+
+const exportedValue = Effect.fn(function* test({
+  source,
+  isAsked,
+}: (typeof EXPORTED_VALUES)[number]) {
+  const file = `${source}\n`;
+  const every = yield* snippetsSent("value.tsx", file, STATEMENT_RULE);
+  const rule = defineDecisionRule({
+    ...STATEMENT_RULE,
+    select: (_node, { name = "" }): boolean => name !== "",
+  });
+  const named = yield* snippetsSent("value.tsx", file, rule);
+  deepStrictEqual(
+    { every: every.snippets, named: named.snippets },
+    {
+      every: pipe(
+        [source],
+        Arr.filter(() => isAsked),
+      ),
+      named: [],
+    },
+  );
+});
+
 const refusesNonFunction = Effect.fn(function* test() {
   const run = yield* lintOnce({
     files: { "pass.js": "ok();\n" },
@@ -290,4 +328,11 @@ layer(nodeServices, { excludeTestServices: true })("choosing what to ask about",
   it.effect("sends the comment above a match and skips matches without one", withComment);
 
   it.effect("refuses a select that is not a function", refusesNonFunction);
+});
+
+layer(nodeServices, { excludeTestServices: true })("a statement that exports a value", (it) => {
+  it.effect.each(EXPORTED_VALUES)(
+    "has no name and is asked about when it holds code ($source)",
+    exportedValue,
+  );
 });

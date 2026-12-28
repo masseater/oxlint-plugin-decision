@@ -19,7 +19,7 @@ export interface Failure {
 
 /** @hime5 oxlint-plugin-decision.failures.failure-scope */
 interface FailureScope {
-  readonly filename: string;
+  readonly file: string;
   readonly policy: AskingPolicy;
 }
 
@@ -64,15 +64,15 @@ const REQUEST_ID = /[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/giu;
 const kindOfFailure = (failure: Failure): string =>
   `${failure.kind} ${Str.replaceAll(REQUEST_ID, "")(reasonOf(failure))}`;
 
-const warnAbout = (filename: string, failure: Failure): void => {
+const warnAbout = (file: string, failure: Failure): void => {
   warnOnce(
     kindOfFailure(failure),
-    `${WARNINGS[failure.kind]}: ${reasonOf(failure)} (first in ${filename})`,
+    `${WARNINGS[failure.kind]}: ${reasonOf(failure)} (first in ${file})`,
   );
 };
 
 export const reportFailures = (
-  { filename, policy }: FailureScope,
+  { file, policy }: FailureScope,
   failures: readonly Failure[],
 ): void => {
   for (const same of Rec.values(Arr.groupBy(failures, kindOfFailure))) {
@@ -80,7 +80,7 @@ export const reportFailures = (
     if (policy === CI_BEHAVIOR.fail && !isOutOfBudget(first.noAnswer)) {
       failInCi(first, same);
     } else {
-      warnAbout(filename, first);
+      warnAbout(file, first);
     }
   }
 };

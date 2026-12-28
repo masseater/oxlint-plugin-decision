@@ -35,12 +35,16 @@ const LATE_IN_A_ROW = 2;
 /** @hime5 oxlint-plugin-decision.test.late-rests.endpoints */
 const ENDPOINTS: readonly string[] = ["one", "other"];
 
+/** @hime5 oxlint-plugin-decision.test.late-rests.texts */
+const TEXTS: readonly string[] = ["first", "second"];
+
 /** @hime5 oxlint-plugin-decision.test.late-rests.asked */
 const ASKED = "asked";
 
 /** @hime5 oxlint-plugin-decision.test.late-rests.file */
 interface File {
   readonly endpoint: string;
+  readonly text: string;
   readonly afterMs: number;
   readonly late: boolean;
 }
@@ -75,24 +79,29 @@ const timed = (files: readonly File[]): readonly TimedFile[] => {
   );
 };
 
+const lateInARow = (asked: readonly TimedFile[], endpoint: string): readonly TimedFile[] =>
+  pipe(
+    asked,
+    Arr.filter((earlier) => earlier.endpoint === endpoint),
+    Arr.reverse,
+    Arr.takeWhile(({ late }) => late),
+  );
+
+const textsOf = (files: readonly TimedFile[]): ReadonlySet<string> =>
+  new Set(
+    pipe(
+      files,
+      Arr.map(({ text }) => text),
+    ),
+  );
+
 const restsFor = (
   asked: readonly TimedFile[],
   { endpoint, now }: TimedFile,
 ): Option.Option<string> => {
-  const latest = pipe(
-    asked,
-    Arr.filter((earlier) => earlier.endpoint === endpoint),
-    Arr.takeRight(LATE_IN_A_ROW),
-  );
-  const everyLate = pipe(
-    latest,
-    Arr.every(({ late }) => late),
-  );
-  if (latest.length < LATE_IN_A_ROW || !everyLate) {
-    return Option.none();
-  }
-  return Arr.last(latest).pipe(
-    Option.filter((last) => now < last.now + REST_MS),
+  const late = lateInARow(asked, endpoint);
+  return Arr.head(late).pipe(
+    Option.filter((last) => textsOf(late).size >= LATE_IN_A_ROW && now < last.now + REST_MS),
     Option.map(({ reason }) => reason),
   );
 };
@@ -112,6 +121,7 @@ const STATES = {
   resting: "asked nothing after two late files",
   over: "asked at the moment a rest ends",
   again: "asked nothing after one more late file",
+  same: "asked after one file was late twice",
 } as const;
 
 /** @hime5 oxlint-plugin-decision.test.late-rests.one-ms */
@@ -125,10 +135,12 @@ const stateOf = (
   const { asked } = seenIn(Arr.take(files, index));
   const isResting = (now: number): boolean => Option.isSome(restsFor(asked, { ...file, now }));
   if (!isResting(file.now)) {
-    return pipe(
-      Option.liftPredicate(STATES.over, () => isResting(file.now - ONE_MS)),
-      Option.toArray,
-    );
+    const late = lateInARow(asked, file.endpoint);
+    const isLateTwice = late.length >= LATE_IN_A_ROW && textsOf(late).size < LATE_IN_A_ROW;
+    return [
+      ...Option.toArray(Option.liftPredicate(STATES.over, () => isResting(file.now - ONE_MS))),
+      ...Option.toArray(Option.liftPredicate(STATES.same, () => isLateTwice)),
+    ];
   }
   const [last, ...earlier] = pipe(
     asked,
@@ -154,12 +166,15 @@ const statesIn = (files: readonly File[]): readonly string[] => {
 
 /** @hime5 oxlint-plugin-decision.test.late-rests.two-late */
 const TWO_LATE: readonly File[] = [
-  { endpoint: "one", afterMs: START, late: true },
-  { endpoint: "one", afterMs: START, late: true },
+  { endpoint: "one", text: "first", afterMs: START, late: true },
+  { endpoint: "one", text: "second", afterMs: START, late: true },
 ];
 
 /** @hime5 oxlint-plugin-decision.test.late-rests.at-once */
-const AT_ONCE: File = { endpoint: "one", afterMs: START, late: false };
+const AT_ONCE: File = { endpoint: "one", text: "first", afterMs: START, late: false };
+
+/** @hime5 oxlint-plugin-decision.test.late-rests.one-late */
+const ONE_LATE: File = { ...AT_ONCE, late: true };
 
 /** @hime5 oxlint-plugin-decision.test.late-rests.after-the-rest */
 const AFTER_THE_REST: File = { ...AT_ONCE, afterMs: REST_MS };
@@ -182,6 +197,7 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
 /** @hime5 oxlint-plugin-decision.test.late-rests.file-arbitrary */
 const fileArbitrary = record({
   endpoint: constantFrom(...ENDPOINTS),
+  text: constantFrom(...TEXTS),
   afterMs: oneof(nat({ max: LONGEST_GAP_MS }), constant(REST_MS)),
   late: boolean(),
 });
@@ -191,7 +207,7 @@ oracleProperty<readonly File[], readonly string[]>({
   owns: ["src/settle-asks/late-rests.ts#makeLateRests"],
   law: {
     statement:
-      "A model that left two files in a row without an answer in time, and a provider that two files in a row could not reach, is asked nothing for ten minutes, and what would have been asked meanwhile fails for the reason of the last file. After that it is asked again, and one more late file stops it again. A file answered in time starts the count anew.",
+      "A model that left two files in a row without an answer in time, and a provider that two files in a row could not reach, is asked nothing for ten minutes, and what would have been asked meanwhile fails for the reason of the last file. After that it is asked again, and one more late file stops it again. A file answered in time starts the count anew, and a file that is linted again with the same text does not count twice.",
     authority: "libs/oxlint-plugin-decision/skills/tune-decision-rules/SKILL.md",
     limits: "Up to sixteen files that ask two providers.",
   },
@@ -214,6 +230,11 @@ oracleProperty<readonly File[], readonly string[]>({
         enters: [STATES.again],
         build: thenFiles([AFTER_THE_REST, ...TWO_LATE, { ...AFTER_THE_REST, late: true }, AT_ONCE]),
       },
+      {
+        name: STATES.same,
+        enters: [STATES.same],
+        build: thenFiles([AFTER_THE_REST, ONE_LATE, ONE_LATE, AT_ONCE]),
+      },
     ],
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
@@ -224,10 +245,15 @@ oracleProperty<readonly File[], readonly string[]>({
     const rests = makeLateRests();
     const seen = pipe(
       timed(files),
-      Arr.map(({ endpoint, now, late, reason }) => {
+      Arr.map(({ endpoint, text, now, late, reason }) => {
         const resting = rests.at(endpoint, now);
         if (Option.isNone(resting)) {
-          rests.finish({ source: endpoint, now, timeliness: timelinessOf(late, reason) });
+          rests.finish({
+            source: endpoint,
+            linted: text,
+            now,
+            timeliness: timelinessOf(late, reason),
+          });
         }
         return pipe(
           resting,

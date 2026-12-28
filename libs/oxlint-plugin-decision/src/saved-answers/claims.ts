@@ -23,7 +23,7 @@ const isNotPermitted = Schema.is(NotPermitted);
 export const ownerOf = (mark: string): string =>
   `${String(globalThis.process.pid)}${OWNER_SEPARATOR}${mark}`;
 
-export const keysOf = (asks: readonly KeyedAsk[]): readonly string[] =>
+const keysOf = (asks: readonly KeyedAsk[]): readonly string[] =>
   pipe(
     asks,
     Arr.map(({ key }) => key),

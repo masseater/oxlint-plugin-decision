@@ -2,8 +2,7 @@ import type { Comment, Context, Token } from "@oxlint/plugins";
 import { Array as Arr, Match, Number as Num, Option, Predicate, String as Str, pipe } from "effect";
 
 import type { ResolvedRule, Source, SyntaxNode } from "./match.ts";
-import { FUNCTION_TYPES, TYPED_TYPES, snippetNodeFor } from "./nodes.ts";
-import { linesText, numbered } from "./numbered-lines.ts";
+import { FUNCTION_TYPES, TYPED_TYPES, firstOf, snippetNodeFor } from "./nodes.ts";
 
 type RuleContext = ResolvedRule["context"];
 
@@ -24,31 +23,7 @@ const ENCLOSING_TYPES = {
   block: ["BlockStatement", "StaticBlock"],
 } as const satisfies Readonly<Record<EnclosingKind, readonly SyntaxNode["type"][]>>;
 
-const decoratorsOf = (node: SyntaxNode): readonly SyntaxNode[] =>
-  Match.value(node).pipe(
-    Match.when(
-      { type: Match.is("ClassDeclaration", "ClassExpression") },
-      ({ decorators }): readonly SyntaxNode[] => decorators,
-    ),
-    Match.when(
-      { type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") },
-      ({ declaration }) =>
-        Option.match(Option.fromNullishOr(declaration), {
-          onNone: () => [],
-          onSome: decoratorsOf,
-        }),
-    ),
-    Match.orElse(() => []),
-  );
-
-const startOf = (node: SyntaxNode): number =>
-  Math.min(
-    node.start,
-    ...pipe(
-      decoratorsOf(node),
-      Arr.map(({ start }) => start),
-    ),
-  );
+const startOf = (node: SyntaxNode): number => firstOf(node).start;
 
 const sourceBetween = (
   { sourceCode }: Context,
@@ -123,7 +98,7 @@ const linesAround = (
   const { line } = sourceCode.getLocFromIndex(startOf(named));
   const linesAbove = Math.max(NO_LINE, Num.decrement(line) - before);
   const shown = sourceCode.lines.slice(linesAbove, named.loc.end.line + after);
-  return linesText(numbered(shown, linesAbove));
+  return pipe(shown, Arr.join("\n"));
 };
 
 const leads = (node: SyntaxNode, parent: SyntaxNode): boolean =>

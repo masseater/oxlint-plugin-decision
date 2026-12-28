@@ -52,7 +52,9 @@ The package ships no rules. You write each rule as a question in a plugin file o
    });
    ```
 
-   With `vp lint` of Vite+, put the same object under `lint` in `vite.config.ts`; `vp lint` does not read `oxlint.config.ts`.
+   With `vp lint` of Vite+, put the same object under `lint` in `vite.config.ts`, with `vite.config.ts` in place of `oxlint.config.ts` in `ignorePatterns`; `vp lint` does not read `oxlint.config.ts`.
+
+   Oxlint lints `node_modules` unless a `.gitignore` names it, and each match there is a paid question. In a project without one, add `node_modules` to `ignorePatterns`.
 
 Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` prints a diagnostic coded `team(no-pii-in-logs)` whose message reads `[no-pii-in-logs] <provider>/<model> answered yes (<score> >= 0.90): <question>`. If it prints nothing, read the warnings on stderr and go to Common Mistakes.
 
@@ -110,7 +112,7 @@ defineDecisionRule({
 
 By default the model sees only the match. `context` adds surrounding source, which the request marks as background for understanding the snippet:
 
-- `{ scope: "lines", before, after }`: numbered lines around the match, 5 before and 5 after by default.
+- `{ scope: "lines", before, after }`: the lines around the match, 5 before and 5 after by default.
 - `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, with the name that holds it, class or block. When there is none, it is the top-level statement that holds the match, and nothing when that statement is only the match.
 - `{ scope: "file" }`: the whole file; needs `letTheModelReadTheWholeFile: true`.
 - `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. For a call or a function it is also the comment above the declaration, assignment, `await` or `return` that starts with it. A comment that ends a line of other code belongs to that code, one with an empty line below it belongs to no code, and neither is sent. A comment in braces between JSX children is not read. Use it for rules that compare a comment with the code it describes.

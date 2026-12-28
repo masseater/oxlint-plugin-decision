@@ -28,9 +28,6 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "imports": {
-    "#/*": "./src/*"
-  },
   "exports": {
     ".": "./src/index.ts",
     "./plugin": "./src/plugin.ts",

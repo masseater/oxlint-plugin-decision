@@ -343,6 +343,18 @@ const saysItOnce = Effect.fn(function* test() {
   );
 });
 
+const asksTheOtherProvider = Effect.fn(function* test() {
+  const { run, requests } = yield* lintWith({ OPENROUTER_API_KEY: "" }, { model: TWO_PROVIDERS });
+  deepStrictEqual(
+    { places: placesIn(run), requests, stderr: run.stderr },
+    {
+      places: PLACES,
+      requests: 1,
+      stderr: "oxlint-plugin-decision: OPENROUTER_API_KEY is not set, skipping openrouter models\n",
+    },
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("without the credentials", (it) => {
   it.effect.each(CREDENTIALS)("$missing a run in CI warns when ci is skip", warnsAboutTheKey);
 
@@ -353,4 +365,6 @@ layer(nodeServices, { excludeTestServices: true })("without the credentials", (i
   it.effect.each(UNUSABLE_URLS)("$name with $holds is named without its value", hidesThePassword);
 
   it.effect("a run says once for each provider what is missing", saysItOnce);
+
+  it.effect("of one provider a run still asks the other one", asksTheOtherProvider);
 });

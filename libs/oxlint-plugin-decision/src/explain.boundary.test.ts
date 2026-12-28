@@ -87,6 +87,24 @@ const jsonFromEnv = Effect.fn(function* test() {
   ]);
 });
 
+/** @hime5 oxlint-plugin-decision.test.explain.wide */
+const WIDE = {
+  "text.js": 'const text = "日本語 😀"; console.log(text);\n',
+  "mark.js": "\uFEFFopen; console.log(open);\nopen; console.log(1);\n",
+};
+
+const sameColumn = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider(findsLogs);
+  const setup = { explain: "json", rules: [CALL_RULE] };
+  const run = yield* lintOnce({ files: WIDE, setup, env });
+  const explained = pipe(
+    explanationsIn(run),
+    Arr.map(({ file, line, column }) => `${file}:${String(line)}:${String(column)}`),
+  );
+  deepStrictEqual(new Set(explained), new Set(placesIn(run)));
+  deepStrictEqual({ explained: explained.length }, { explained: 3 });
+});
+
 /** @hime5 oxlint-plugin-decision.test.explain.every-question-source */
 const SOURCE = "const one = 1;\nlog(one);\n";
 
@@ -223,6 +241,8 @@ layer(nodeServices, { excludeTestServices: true })("explain mode", (it) => {
   it.effect("prints nothing extra unless it is turned on", silentByDefault);
 
   it.effect("prints JSON lines with each question the model is asked", jsonFromEnv);
+
+  it.effect("names the column that the finding has after wide characters", sameColumn);
 
   it.effect("shows every question of a match and whether its answers were saved", everyQuestion);
 

@@ -1,5 +1,5 @@
 import { Effect, Option, Schema, String as Str, pipe } from "effect";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 
 import type { DecisionCall } from "./provider.ts";
@@ -9,6 +9,9 @@ import type { WireRequest } from "./wire.ts";
 
 /** @hime5 oxlint-plugin-decision.decision-call.first-redirect */
 const FIRST_REDIRECT = 300;
+
+/** @hime5 oxlint-plugin-decision.decision-call.fetch-options */
+const FETCH_OPTIONS = { redirect: "manual" } as const;
 
 /** @hime5 oxlint-plugin-decision.decision-call.decisions */
 const Decisions = Schema.Struct({
@@ -94,6 +97,7 @@ export const sendDecisionCall = (
       questions: request.questions,
     }),
     HttpClient.execute,
+    Effect.provideService(FetchHttpClient.RequestInit, FETCH_OPTIONS),
     Effect.mapError(networkFailure),
     Effect.flatMap((response) => readResponse(response, reply, askedModel)),
   );

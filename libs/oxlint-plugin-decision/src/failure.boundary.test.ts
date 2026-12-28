@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertFalse, assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -86,7 +86,7 @@ const warnsOnceAndPasses = Effect.fn(function* test() {
   const warnings = pipe(
     Str.split(run.stderr, "\n"),
     Arr.filter(isAbout),
-    Arr.map((line) => Str.replace(/ \(first in \S+\.js\)$/u, "")(line)),
+    Arr.map((line) => Str.replace(/ \(first in (?:log|other)\.js\)$/u, "")(line)),
   );
   deepStrictEqual(warnings, [`${JEV_PASSES}: ${REASON}`], run.stderr);
 });
@@ -95,7 +95,7 @@ const stopsAsking = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(() => Effect.never);
   const files = pipe(
     ["0", "1", "2", "3", "4"],
-    Arr.map((name) => [`${name}.js`, `console.log(user.email, user.phone, ${name});\n`] as const),
+    Arr.map((name) => [`${name}.js`, FILES["log.js"]] as const),
     Rec.fromEntries,
   );
   const run = yield* lintOnce({ files, setup: { timeoutMs: 1000, rules: [CALL_RULE] }, env });
@@ -104,12 +104,36 @@ const stopsAsking = Effect.fn(function* test() {
   assertInclude(run.stderr, `${JEV_PASSES}: timeout`);
 });
 
-const failsInCi = Effect.fn(function* test() {
-  const { env } = yield* fakeProvider(refusesTheKey);
-  const setup = { ci: "fail", rules: [CALL_RULE] };
-  const run = yield* lintOnce({ files: FILES, setup, env: { ...env, CI: "true" } });
-  strictEqual(run.exit, "failed", outputOf(run));
-  assertFalse(Str.includes(REASON)(run.stderr), run.stderr);
+/** @hime5 oxlint-plugin-decision.test.failure.no-answers */
+const NO_ANSWERS = [
+  { name: "refuses the key", provider: fakeProvider(refusesTheKey), reason: REASON },
+  {
+    name: "never answers",
+    provider: fakeProvider(() => Effect.never),
+    reason: "timeout",
+  },
+  {
+    name: "cannot be reached",
+    provider: Effect.scoped(fakeProvider(answering(yes))),
+    reason: "ECONNREFUSED",
+  },
+] as const;
+
+const failsInCi = Effect.fn(function* test({ provider, reason }: (typeof NO_ANSWERS)[number]) {
+  const { env } = yield* provider;
+  const run = yield* lintOnce({
+    files: FILES,
+    setup: { ci: "fail", timeoutMs: 1000, rules: [CALL_RULE] },
+    rules: { "decision/any-call": "warn" },
+    env: { ...env, CI: "true" },
+  });
+  const [finding = "", ...others] = findingLines(run);
+  deepStrictEqual(
+    { exit: run.exit, others, stderr: run.stderr },
+    { exit: "failed", others: [], stderr: "" },
+    outputOf(run),
+  );
+  assertInclude(finding, `${reason}; 1 questions about this file have no answer`);
 });
 
 const countsByReason = Effect.fn(function* test() {
@@ -223,7 +247,7 @@ const warnsOnceForManyRequests = Effect.fn(function* test() {
   const { stderr } = yield* failManyRequests("skip", {});
   const [before, ...warnings] = Str.split(PASSES)(stderr);
   deepStrictEqual({ before, warnings: warnings.length }, { before: "", warnings: 1 }, stderr);
-  assertInclude(stderr, `${PASSES}: ${CLEF}: http 400: ${crashOf("one()")} (first in `);
+  assertInclude(stderr, `${PASSES}: ${CLEF}: http 400: ${crashOf("one()")} (first in log.js)`);
 });
 
 const countsManyRequests = Effect.fn(function* test() {
@@ -246,7 +270,10 @@ layer(nodeServices, { excludeTestServices: true })("a failed decision request", 
 
   it.effect("asks nothing more after two files in a row got no answer in time", stopsAsking);
 
-  it.effect("fails the run in CI when ci is fail", failsInCi);
+  it.effect.each(NO_ANSWERS)(
+    "fails the run in CI when ci is fail and the provider $name",
+    failsInCi,
+  );
 
   it.effect("fails the run in CI once for each reason", countsByReason);
 

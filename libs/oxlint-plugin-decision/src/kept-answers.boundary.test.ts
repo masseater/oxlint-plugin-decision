@@ -56,6 +56,20 @@ const movedCalls = Effect.fn(function* test() {
   );
 });
 
+const movedLines = Effect.fn(function* test() {
+  const context = { scope: "lines", before: 1, after: 1 };
+  const source = "open();\nlog(1);\nclose();\n";
+  const setup = { ...SETUP, rules: [{ ...LOG_RULE, context }] };
+  const { cwd, lintProject } = yield* keptProject({ "a.js": source }, findsLogs, setup);
+  const first = yield* lintProject;
+  yield* writeFiles(cwd, { "a.js": `start;\n${source}` });
+  const second = yield* lintProject;
+  deepStrictEqual(
+    { first: first.seen, second: second.seen },
+    { first: { findings: 1, asked: 3 }, second: { findings: 1, asked: 4 } },
+  );
+});
+
 const repeatedCalls = Effect.fn(function* test() {
   const { lintProject } = yield* keptProject({ "a.js": "log(1);\nlog(1);\nlog(1);\n" });
   const { run, seen } = yield* lintProject;
@@ -117,6 +131,8 @@ const lateAnswer = Effect.fn(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("a saved answer", (it) => {
   it.effect("is used wherever the same code is found again", movedCalls);
+
+  it.effect("is used when code moves together with the lines around it", movedLines);
 
   it.effect("is asked for once when a file repeats the code", repeatedCalls);
 

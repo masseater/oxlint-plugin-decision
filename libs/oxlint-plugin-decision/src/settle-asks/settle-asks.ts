@@ -27,6 +27,7 @@ type Settled = SettledByKey[string];
 interface AskingScope {
   readonly cwd: string;
   readonly timeoutMs: number;
+  readonly linted: string;
 }
 
 /** @hime5 oxlint-plugin-decision.settle-asks.settled-job */
@@ -119,7 +120,7 @@ const timelinessOf = (settled: readonly Settled[], isLate: Source["isLate"]): Ti
   );
 };
 
-const restAfter = (settledJobs: Progress["settledJobs"]): void => {
+const restAfter = (linted: string, settledJobs: Progress["settledJobs"]): void => {
   const now = nowMs();
   for (const { nameIn, isLate } of SOURCES) {
     const bySource = Arr.groupBy(settledJobs, ({ job }) => nameIn(job));
@@ -128,7 +129,7 @@ const restAfter = (settledJobs: Progress["settledJobs"]): void => {
         jobs,
         Arr.flatMap((one) => one.settled),
       );
-      rests.finish({ source, now, timeliness: timelinessOf(settled, isLate) });
+      rests.finish({ source, linted, now, timeliness: timelinessOf(settled, isLate) });
     }
   }
 };
@@ -197,7 +198,7 @@ export const startAsking = (scope: AskingScope): Asking => {
       );
     },
     finish: (): void => {
-      restAfter(MutableRef.get(progress).settledJobs);
+      restAfter(scope.linted, MutableRef.get(progress).settledJobs);
     },
   };
 };

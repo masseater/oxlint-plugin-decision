@@ -36,6 +36,24 @@ const TARGETS = [
     marked: "export const names = [",
   },
   {
+    name: "the decorator before an exported class",
+    target: "statement",
+    text: 'import "ok";\n@Sale()\nexport class Shop {}\n',
+    marked: "@Sale()",
+  },
+  {
+    name: "the decorator before a default export on its line",
+    target: "statement",
+    text: "@Sale() export default class Shop {\n}\n",
+    marked: "@Sale() export default class Shop {",
+  },
+  {
+    name: "an export before its decorator",
+    target: "statement",
+    text: "export @Sale() class Shop {}\n",
+    marked: "export @Sale() class Shop {}",
+  },
+  {
     name: "the start of a file with an empty first line",
     target: "file",
     text: "\nconst one = 1;\n",

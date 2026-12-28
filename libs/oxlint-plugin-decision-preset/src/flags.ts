@@ -34,7 +34,11 @@ const DECLARING_TYPES: ReadonlySet<string> = new Set([
   "AssignmentExpression",
   "Property",
   "PropertyDefinition",
+  "TSAbstractAccessorProperty",
+  "TSAbstractPropertyDefinition",
+  "TSIndexSignature",
   "TSPropertySignature",
+  "TSTypeAliasDeclaration",
   "VariableDeclarator",
 ]);
 
@@ -118,8 +122,9 @@ const isFlag = (node: SyntaxNode): boolean =>
       { type: "AssignmentExpression", operator: "=" },
       ({ right }) => right.type !== "LogicalExpression" && isFlagValue(right),
     ),
-    Match.when({ type: Match.is("Property", "PropertyDefinition") }, ({ value }) =>
-      isFlagValue(value),
+    Match.when(
+      { type: Match.is("AccessorProperty", "Property", "PropertyDefinition") },
+      ({ value }) => isFlagValue(value),
     ),
     Match.orElse(() => false),
   );
@@ -138,7 +143,8 @@ const nodesIn = function* nodesIn(
   statement: SyntaxNode,
   visitorKeys: VisitorKeys,
 ): Generator<Owned> {
-  const unread: Owned[] = [{ node: statement, owner: Option.none() }];
+  const owner = Option.liftPredicate(statement, ({ type }) => DECLARING_TYPES.has(type));
+  const unread: Owned[] = [{ node: statement, owner }];
   for (let next = unread.pop(); Predicate.isNotUndefined(next); next = unread.pop()) {
     yield next;
     for (const child of childrenOf(next, visitorKeys)) {

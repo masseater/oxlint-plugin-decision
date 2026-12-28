@@ -8,19 +8,11 @@ interface NumberedLine {
   readonly line: number;
 }
 
-/** @hime5 oxlint-plugin-decision.numbered-lines.none-above */
-const NONE_ABOVE = 0;
-
-export const numbered = (
-  lines: readonly string[],
-  linesAbove = NONE_ABOVE,
-): readonly NumberedLine[] =>
+export const numberedLines = (source: string): readonly NumberedLine[] =>
   pipe(
-    lines,
-    Arr.map((text, index) => ({ text, line: Num.increment(linesAbove + index) })),
+    sourceLines(source),
+    Arr.map((text, index) => ({ text, line: Num.increment(index) })),
   );
-
-export const numberedLines = (text: string): readonly NumberedLine[] => numbered(sourceLines(text));
 
 export const linesText = (lines: readonly NumberedLine[]): string =>
   pipe(

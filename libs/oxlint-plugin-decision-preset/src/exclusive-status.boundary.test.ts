@@ -47,6 +47,10 @@ const MAY_HOLD_FLAGS: readonly string[] = [
   "class Runner { constructor() { this.isBusy = !one; this.hasFailed = one > two; } }",
   "class Trio { constructor() { this.data = null; this.isLoading = true; } }",
   "const unset = { data: undefined, error: undefined };",
+  "class Fetched { accessor data = null; accessor error = null; }",
+  "class Panel { accessor isOpen = this.width > 0; accessor isBusy = !this.idle; }",
+  "abstract class Both { abstract isOpen: boolean; abstract isBusy: boolean; }",
+  "type OpenOrBusy = { isOpen: boolean } | { isBusy: boolean };",
 ];
 
 /** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.holds-none */
@@ -66,6 +70,12 @@ const HOLDS_NONE: readonly string[] = [
   "const Opened = z.object({ open: z.boolean().optional() });",
   "const Shown = Schema.Struct({ open: Schema.optionalKey(Schema.Boolean) });",
   "const pick = (value: string | null | undefined) => value;",
+  "type Maybe<Value> = Value | null | undefined;",
+  "export type Json = string | number | boolean | null;",
+  "type Present<Value> = Exclude<Value, null | undefined>;",
+  "abstract class Base { abstract label: string | null | undefined; }",
+  "abstract class Live { abstract accessor label: string | null | undefined; }",
+  "interface Labels { [key: string]: string | null | undefined }",
   "const useUser = () => useState<User | null>(null);",
   "class Host { constructor(o) { this.host = o.host || 'x'; this.port = o.port || 80; } }",
   `const sum = 0${Str.repeat(MANY_TERMS)(" + 1")};`,

@@ -44,6 +44,34 @@ const perRuleModel = Effect.fn(function* test() {
   ]);
 });
 
+const perFileModels = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(answering(yes));
+  const model = ["typesafe/jev-1.13.0", "typesafe/jev-1.14.0"];
+  yield* lintOnce({
+    files: { "a.js": "log(1);\n", "b.js": "log(2);\n", "c.js": "log(3);\n" },
+    setup: { rules: [CALL_RULE] },
+    overrides: [{ files: ["b.js"], rules: { "decision/any-call": ["error", { model }] } }],
+    env,
+  });
+  const received = yield* requests;
+  const asked = pipe(
+    received,
+    Arr.flatMap(({ model: by, asked: questions }) =>
+      pipe(
+        questions,
+        Arr.map(({ snippet }) => `${snippet} by ${by}`),
+      ),
+    ),
+    (all) => Arr.sort(all, Order.String),
+  );
+  deepStrictEqual(asked, [
+    "log(1) by jev-latest",
+    "log(2) by jev-1.13.0",
+    "log(2) by jev-1.14.0",
+    "log(3) by jev-latest",
+  ]);
+});
+
 const keepsTheModel = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(answering(yes));
   yield* lintOnce({
@@ -80,6 +108,8 @@ const badRuleOptions = Effect.fn(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("rule options in the oxlint config", (it) => {
   it.effect("override one rule's model and keep the others on the plugin model", perRuleModel);
+
+  it.effect("give some files other models than the rest", perFileModels);
 
   it.effect("keep the rule's own model when they name none", keepsTheModel);
 

@@ -72,7 +72,9 @@ export default defineConfig({
 });
 ```
 
-With `vp lint` of Vite+, put the same object under `lint` in `vite.config.ts`; `vp lint` does not read `oxlint.config.ts`.
+With `vp lint` of Vite+, put the same object under `lint` in `vite.config.ts`, with `vite.config.ts` in place of `oxlint.config.ts` in `ignorePatterns`; `vp lint` does not read `oxlint.config.ts`.
+
+Oxlint lints `node_modules` unless a `.gitignore` names it, and each match there is a paid question. In a project without one, add `node_modules` to `ignorePatterns`.
 
 Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request, up to 64 questions in a request. Jev gets the questions about different code of a file together too. A request holds no more than the model can read at once, counted as 2 bytes a token: 49,152 bytes for `clef-flash` and between 128,000 and 131,072 bytes for the other models. Code that does not fit even with a single question is reported, whatever `ci` says, until it is split.
 
@@ -105,7 +107,7 @@ These variables are optional.
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare go through, `default` when it is not set |
 | `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                          |
-| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another HTTP endpoint that serves the same API, without a user name or password in the URL                                           |
+| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another HTTP endpoint that serves the same API, without a user name or password in the URL. Redirects are not followed               |
 
 Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
 

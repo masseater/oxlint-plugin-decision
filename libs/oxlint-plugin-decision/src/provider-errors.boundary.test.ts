@@ -33,9 +33,6 @@ const BODIES = [
   { status: 200, json: { error: { message: "no code" } }, reason: "http 200: no code" },
 ] as const;
 
-const warningsIn = ({ stderr }: { readonly stderr: string }): string =>
-  Str.replaceAll(/ \(first in \S+a\.js\)$/gmu, " (first in a.js)")(stderr);
-
 const warningsAbout = (reason: string): string =>
   `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: typesafe/jev-latest: ${reason} (first in a.js)\n`;
 
@@ -44,7 +41,7 @@ const quotes = Effect.fn(function* test({ status, json, reason }: (typeof BODIES
   const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
   const { length } = yield* requests;
   deepStrictEqual(
-    { exit: run.exit, requests: length, warnings: warningsIn(run) },
+    { exit: run.exit, requests: length, warnings: run.stderr },
     { exit: "passed", requests: 1, warnings: warningsAbout(reason) },
   );
 });
@@ -68,7 +65,7 @@ const refusesTheResponse = Effect.fn(function* test({
   const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
   const { length } = yield* requests;
   deepStrictEqual(
-    { exit: run.exit, requests: length, warnings: warningsIn(run) },
+    { exit: run.exit, requests: length, warnings: run.stderr },
     { exit: "passed", requests: 1, warnings: warningsAbout(`invalid response: ${reason}`) },
   );
 });
@@ -86,11 +83,38 @@ const unreachable = Effect.fn(function* test() {
   const { TYPESAFE_BASE_URL: closed = "" } = env;
   const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
   deepStrictEqual(
-    { exit: run.exit, warnings: warningsIn(run) },
+    { exit: run.exit, warnings: run.stderr },
     {
       exit: "passed",
       warnings: warningsAbout(
         `network: Transport error (POST ${closed}/v1/systemone): ECONNREFUSED`,
+      ),
+    },
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.redirects */
+const REDIRECTS = [
+  { status: 302, path: "/login?state=secret" },
+  { status: 308, path: "/v1/systemone" },
+] as const;
+
+const staysAtTheAddress = Effect.fn(function* test({ status, path }: (typeof REDIRECTS)[number]) {
+  const other = yield* fakeProvider(answering(yes));
+  const { TYPESAFE_BASE_URL: address = "" } = other.env;
+  const { env } = yield* fakeProvider(
+    replying({ status, headers: { location: `${address}${path}` }, json: {} }),
+  );
+  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
+  const { length } = yield* other.requests;
+  const [target] = Str.split(path, "?");
+  deepStrictEqual(
+    { exit: run.exit, sentOn: length, warnings: run.stderr },
+    {
+      exit: "passed",
+      sentOn: 0,
+      warnings: warningsAbout(
+        `http ${String(status)}: redirects to ${address}${target}, which is not followed; check the base URL of the provider`,
       ),
     },
   );
@@ -118,6 +142,8 @@ layer(nodeServices, { excludeTestServices: true })("a provider that answers", (i
   );
 
   it.effect("nothing at all is named as a network failure", unreachable);
+
+  it.effect.each(REDIRECTS)("$status is not followed to $path", staysAtTheAddress);
 
   it.effect.each(["408", "429", "500", "503"])("%s once is asked again", (status) =>
     asksAgain(Number(status)),

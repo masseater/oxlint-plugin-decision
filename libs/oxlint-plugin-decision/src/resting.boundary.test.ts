@@ -2,7 +2,7 @@ import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { placesIn } from "@r_masseater/oxlint-trial/findings";
-import { lintOnce } from "@r_masseater/oxlint-trial/project";
+import { lintOnce, pluginFiles } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import {
   answering,
@@ -38,6 +38,42 @@ const lateInBetween = Effect.fn(function* test() {
   const run = yield* lintOnce({ files: FILES, setup, env });
   const { length } = yield* asked;
   deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 2, asked: 4 });
+});
+
+const { "plugin.mjs": OTHER_PLUGIN = "" } = pluginFiles({
+  setup: { name: "other", timeoutMs: 1000, rules: [LOG_RULE] },
+});
+
+const lintWithTwoPlugins = Effect.fn(function* lintWithTwoPlugins(
+  files: Readonly<Record<string, string>>,
+  reply: typeof saysYes,
+) {
+  const { env, asked } = yield* fakeProvider(reply);
+  const run = yield* lintOnce({
+    files: { ...files, "other.mjs": OTHER_PLUGIN },
+    setup: { timeoutMs: 1000, rules: [LOG_RULE] },
+    jsPlugins: ["./other.mjs"],
+    rules: { "decision/logs": "error", "other/logs": "error" },
+    env,
+  });
+  const { length } = yield* asked;
+  return { findings: placesIn(run).length, asked: length };
+});
+
+const lateForTwoPlugins = Effect.fn(function* test() {
+  const reply = yield* inTurn([silent, silent], saysYes);
+  const seen = yield* lintWithTwoPlugins(FILES, reply);
+  deepStrictEqual(seen, { findings: 6, asked: 5 });
+});
+
+/** @hime5 oxlint-plugin-decision.test.resting.two-scripts */
+const TWO_SCRIPTS = {
+  "a.vue": "<script>\nlog(1);\n</script>\n<script setup>\nlog(2);\n</script>\n",
+};
+
+const lateForTwoScripts = Effect.fn(function* test() {
+  const seen = yield* lintWithTwoPlugins(TWO_SCRIPTS, silent);
+  deepStrictEqual(seen, { findings: 0, asked: 3 });
 });
 
 /** @hime5 oxlint-plugin-decision.test.resting.slow-files */
@@ -182,6 +218,10 @@ const afterTheWait = Effect.fn(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
   it.effect("that answers between two late files keeps being asked", lateInBetween);
+
+  it.effect("that leaves one file late for two plugins keeps being asked", lateForTwoPlugins);
+
+  it.effect("that leaves two scripts of one file late is asked nothing more", lateForTwoScripts);
 
   it.effect.each(HALF_SILENT)("that never answers about $name keeps being asked", halfSilent);
 

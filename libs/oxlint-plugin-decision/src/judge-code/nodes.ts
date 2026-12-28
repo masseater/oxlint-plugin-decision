@@ -19,19 +19,19 @@ export const TYPED_TYPES = [
   "TSTypeAssertion",
 ] as const;
 
+const isBareName = (value: SyntaxNode): boolean =>
+  Match.value(value).pipe(
+    Match.when({ type: Match.is(...TYPED_TYPES) }, ({ expression }) => isBareName(expression)),
+    Match.orElse(({ type }) => type === "Identifier"),
+  );
+
 const holdsCode = (statement: SyntaxNode): boolean =>
   Match.value(statement).pipe(
     Match.when({ type: "ExportNamedDeclaration" }, ({ declaration }) =>
       Option.exists(Option.fromNullishOr(declaration), holdsCode),
     ),
-    Match.when(
-      { type: "ExportDefaultDeclaration" },
-      ({ declaration }) => declaration.type !== "Identifier",
-    ),
-    Match.when(
-      { type: "TSExportAssignment" },
-      ({ expression }) => expression.type !== "Identifier",
-    ),
+    Match.when({ type: "ExportDefaultDeclaration" }, ({ declaration }) => !isBareName(declaration)),
+    Match.when({ type: "TSExportAssignment" }, ({ expression }) => !isBareName(expression)),
     Match.when({ type: "ExpressionStatement" }, ({ directive }) => Predicate.isNullish(directive)),
     Match.when(
       {
@@ -90,20 +90,16 @@ const holderOf = (node: SyntaxNode): Option.Option<Holder> =>
     Match.orElse(() => Option.none<Holder>()),
   );
 
-const nameNodeOf = (node: SyntaxNode): Option.Option<SyntaxNode> =>
+const declaredNameOf = (node: SyntaxNode): Option.Option<SyntaxNode> =>
   Match.value(node).pipe(
     Match.when({ type: Match.is(...FUNCTION_TYPES) }, (fn) =>
       Option.orElse(Option.fromNullishOr(fn.id), () =>
         Option.map(holderOf(fn), ({ name }) => name),
       ),
     ),
-    Match.when({ type: Match.is("CallExpression", "NewExpression") }, (call) =>
-      Option.some(call.callee),
-    ),
-    Match.when({ type: "JSXElement" }, (element) => Option.some(element.openingElement.name)),
     Match.when(
       { type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") },
-      ({ declaration }) => Option.flatMap(Option.fromNullishOr(declaration), nameNodeOf),
+      ({ declaration }) => Option.flatMap(Option.fromNullishOr(declaration), declaredNameOf),
     ),
     Match.when({ type: "VariableDeclaration" }, ({ declarations }) =>
       Option.map(Arr.head(declarations), ({ id }) => id),
@@ -125,8 +121,19 @@ const nameNodeOf = (node: SyntaxNode): Option.Option<SyntaxNode> =>
     Match.orElse(() => Option.none<SyntaxNode>()),
   );
 
-export const textOf = ({ sourceCode }: Context, { start, end }: SyntaxNode): string =>
-  Str.slice(start, end)(sourceCode.text);
+const nameNodeOf = (node: SyntaxNode): Option.Option<SyntaxNode> =>
+  Match.value(node).pipe(
+    Match.when({ type: "CallExpression" }, ({ callee }) => Option.some<SyntaxNode>(callee)),
+    Match.when({ type: "JSXElement" }, ({ openingElement }) =>
+      Option.some<SyntaxNode>(openingElement.name),
+    ),
+    Match.orElse(declaredNameOf),
+  );
+
+export const textOf = (
+  { sourceCode }: Context,
+  { start, end }: Pick<SyntaxNode, "end" | "start">,
+): string => Str.slice(start, end)(sourceCode.text);
 
 const nameText = (reporter: Context, name: SyntaxNode): string => {
   if (name.type === "Identifier") {
@@ -169,6 +176,34 @@ export const snippetNodeFor = (node: SyntaxNode): SyntaxNode =>
     Match.orElse(() => node),
   );
 
+const decoratorsOf = (node: SyntaxNode): readonly SyntaxNode[] =>
+  Match.value(node).pipe(
+    Match.when(
+      { type: Match.is("ClassDeclaration", "ClassExpression") },
+      ({ decorators }): readonly SyntaxNode[] => decorators,
+    ),
+    Match.when(
+      { type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") },
+      ({ declaration }) =>
+        Option.match(Option.fromNullishOr(declaration), {
+          onNone: () => [],
+          onSome: decoratorsOf,
+        }),
+    ),
+    Match.orElse(() => []),
+  );
+
+export const firstOf = (node: SyntaxNode): SyntaxNode =>
+  Option.match(Arr.head(decoratorsOf(node)), {
+    onNone: () => node,
+    onSome: (first) => {
+      if (first.start < node.start) {
+        return first;
+      }
+      return node;
+    },
+  });
+
 const firstLineOf = (text: string, start: Location["start"]): Location => {
   const width = Option.getOrElse(Str.search(/$/mu)(text), () => text.length);
   return { start, end: { line: start.line, column: start.column + width } };
@@ -202,7 +237,7 @@ const TARGETS: Readonly<Record<Target, Targeting>> = {
   statement: {
     visited: ["Program"],
     asked: statementsIn,
-    underlined: ({ loc }, text) => firstLineOf(text, loc.start),
+    underlined: (node, text) => firstLineOf(text, firstOf(node).loc.start),
   },
   file: {
     visited: ["Program"],
@@ -213,5 +248,7 @@ const TARGETS: Readonly<Record<Target, Targeting>> = {
 
 export const targetingOf = (target: Target): Omit<Targeting, "underlined"> => TARGETS[target];
 
-export const reportLocOf = (reporter: Context, node: SyntaxNode, target: Target): Location =>
-  TARGETS[target].underlined(node, textOf(reporter, node));
+export const reportLocOf = (reporter: Context, node: SyntaxNode, target: Target): Location => {
+  const text = textOf(reporter, { start: firstOf(node).start, end: node.end });
+  return TARGETS[target].underlined(node, text);
+};

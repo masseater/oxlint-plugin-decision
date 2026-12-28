@@ -1,4 +1,4 @@
-import { relativeTo } from "@r_masseater/quinvaro";
+import type { Context, Location } from "@oxlint/plugins";
 import {
   Array as Arr,
   Console,
@@ -37,8 +37,7 @@ const STATE_HEAD_CHARS = 60;
 /** @hime5 oxlint-plugin-decision.explain.explain-run */
 interface ExplainRun {
   readonly setting: ExplainSetting;
-  readonly cwd: string;
-  readonly filename: string;
+  readonly file: string;
   readonly durationMs: number;
 }
 
@@ -103,14 +102,26 @@ const explainedOutcomeOf = (
   };
 };
 
-const fileIn = (cwd: string, filename: string): string =>
-  Option.match(relativeTo(cwd)(filename), {
-    onNone: () => filename,
-    onSome: ({ length }) => Str.takeRight(filename, length),
-  });
+/** @hime5 oxlint-plugin-decision.explain.byte-order-mark */
+const BYTE_ORDER_MARK = "\uFEFF";
+
+/** @hime5 oxlint-plugin-decision.explain.first-line */
+const FIRST_LINE = 1;
+
+/** @hime5 oxlint-plugin-decision.explain.encoder */
+const encoder = new TextEncoder();
+
+const columnOf = ({ sourceCode }: Context, { line, column }: Location["start"]): number => {
+  const before = Str.takeLeft(column)(sourceCode.lines[Num.decrement(line)] ?? "");
+  const mark = pipe(
+    Option.liftPredicate(BYTE_ORDER_MARK, () => sourceCode.hasBOM && line === FIRST_LINE),
+    Option.getOrElse(() => ""),
+  );
+  return Num.increment(encoder.encode(`${mark}${before}`).length);
+};
 
 const explanationOf = (
-  { cwd, filename, durationMs }: ExplainRun,
+  { file, durationMs }: ExplainRun,
   judged: Judged,
   place: Place,
 ): Explanation => {
@@ -119,9 +130,9 @@ const explanationOf = (
   const asked = Arr.prepend(place.asked, verdictAsk);
   return {
     about: {
-      file: fileIn(cwd, filename),
+      file,
       line: start.line,
-      column: Num.increment(start.column),
+      column: columnOf(match.reporter, start),
       rule: match.rule.id,
       model: model.id,
       cutoff: match.rule.cutoff,

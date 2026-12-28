@@ -49,25 +49,25 @@ const CASES = [
     name: "5 lines before and after by default",
     source: MANY_LINES,
     context: { scope: "lines" },
-    sent: "L2| // 2\nL3| // 3\nL4| // 4\nL5| // 5\nL6| // 6\nL7| log(\nL8| );\nL9| // 9\nL10| // 10\nL11| // 11\nL12| // 12\nL13| // 13",
+    sent: "// 2\n// 3\n// 4\n// 5\n// 6\nlog(\n);\n// 9\n// 10\n// 11\n// 12\n// 13",
   },
   {
     name: "no line on either side",
     source: MANY_LINES,
     context: { scope: "lines", before: 0, after: 0 },
-    sent: "L7| log(\nL8| );",
+    sent: "log(\n);",
   },
   {
     name: "the lines up to both ends of the file",
     source: "open;\nlog(1);\nclose;",
     context: { scope: "lines", before: 9, after: 9 },
-    sent: "L1| open;\nL2| log(1);\nL3| close;",
+    sent: "open;\nlog(1);\nclose;",
   },
   {
     name: "the lines that carriage returns end",
     source: "first;\ropen;\rlog(1);\rclose;\rlast;",
     context: { scope: "lines", before: 1, after: 1 },
-    sent: "L2| open;\nL3| log(1);\nL4| close;",
+    sent: "open;\nlog(1);\nclose;",
   },
   {
     name: "the nearest function",
@@ -226,7 +226,7 @@ const countsFromTheDecorator = Effect.fn(function* test() {
     [
       {
         snippets: { s0: "@Sale()\nexport class Shop {}" },
-        contexts: { c0: "L2| @Sale()\nL3| export class Shop {}" },
+        contexts: { c0: "@Sale()\nexport class Shop {}" },
       },
     ],
     printed,
@@ -242,7 +242,7 @@ const countsFromTheMethod = Effect.fn(function* test() {
     [
       {
         snippets: { s0: "@Get()\n  @Auth()\n  find() {}" },
-        contexts: { c0: "L2|   one = 1;\nL3|   @Get()\nL4|   @Auth()\nL5|   find() {}" },
+        contexts: { c0: "  one = 1;\n  @Get()\n  @Auth()\n  find() {}" },
       },
     ],
     printed,

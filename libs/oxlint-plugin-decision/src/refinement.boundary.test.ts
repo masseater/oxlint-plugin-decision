@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertInclude, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { diagnosticsIn, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lint, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -86,6 +86,8 @@ const refines = Effect.fn(function* test() {
 
 const refused = replying({ status: 401, json: { detail: { message: "bad key" } } });
 
+const outOfCredit = replying({ status: 402, json: { detail: { message: "Payment required" } } });
+
 const silent: Replier = () => Effect.never;
 
 const leftOut = replying({ json: { model: "jev-latest", answers: {} } });
@@ -132,6 +134,7 @@ interface FailedRefinement {
 const FAILING_REPLIES: Readonly<Record<string, readonly Replier[]>> = {
   "location-fails": [findsTheCall, refused],
   "location-slow": [findsTheCall, silent],
+  "location-spent": [findsTheCall, outOfCredit],
   "refinement-fails": [findsTheCall, findsTheCall, refused],
   "refinement-slow": [findsTheCall, findsTheCall, silent],
   "location-missing-once": [findsTheCall, leftOut],
@@ -175,18 +178,33 @@ const preservesFinding = Effect.fn(function* test({
 
 /** @hime5 oxlint-plugin-decision.test.refinement.warned */
 const WARNED = [
-  { ci: "fail", exit: "failed" },
-  { ci: "skip", exit: "passed" },
+  { name: "a refused key", token: "location-fails", reason: "401", ci: "fail", exit: "failed" },
+  { name: "a refused key", token: "location-fails", reason: "401", ci: "skip", exit: "passed" },
+  { name: "spent credit", token: "location-spent", reason: "402", ci: "fail", exit: "passed" },
 ] as const;
 
-const endsForAWarning = Effect.fn(function* test({ ci, exit }: (typeof WARNED)[number]) {
+const endsForAWarning = Effect.fn(function* test({
+  token,
+  reason,
+  ci,
+  exit,
+}: (typeof WARNED)[number]) {
   const { lintFile } = yield* projectWith({
-    replies: repliesFor("location-fails"),
+    replies: repliesFor(token),
     setup: { ci },
     rules: { [`decision/${FILE_RULE.id}`]: "warn" },
   });
-  const { run } = yield* lintFile;
-  strictEqual(run.exit, exit, outputOf(run));
+  const { run, seen } = yield* lintFile;
+  deepStrictEqual(
+    {
+      exit: run.exit,
+      line: seen.line,
+      isOnlyWarned: Str.includes(`did not answer where a violation is`)(run.stderr),
+    },
+    { exit, line: 1, isOnlyWarned: exit === "passed" },
+    outputOf(run),
+  );
+  assertInclude(outputOf(run), reason);
 });
 
 const sharesTheTime = Effect.fn(function* test() {
@@ -197,11 +215,9 @@ const sharesTheTime = Effect.fn(function* test() {
   });
   const { run, seen } = yield* lintFile;
   deepStrictEqual(seen, { line: 1, reported: 1, requests: 2 });
-  assertTrue(
-    /^oxlint-plugin-decision: the decision model did not answer where [^:]+: typesafe\/jev-latest: timeout \(first in \S+\)\n$/u.test(
-      run.stderr,
-    ),
+  strictEqual(
     run.stderr,
+    "oxlint-plugin-decision: the decision model did not answer where a violation is, so it is reported where the code starts: typesafe/jev-latest: timeout (first in source.ts)\n",
   );
 });
 
@@ -248,7 +264,7 @@ layer(nodeServices, { excludeTestServices: true })("refining a large file's loca
   );
 
   it.effect.each(WARNED)(
-    "leaves a run with only a warning $exit when it fails and ci is $ci",
+    "leaves a run with only a warning $exit after $name when ci is $ci",
     endsForAWarning,
   );
 
