@@ -24,7 +24,7 @@ import type { Shelf, StoreServices, Used } from "./shelf.ts";
 const LONGEST_WAIT_MS = 1000;
 
 /** @hime5 oxlint-plugin-decision.answer-store.share-of-hold */
-const SHARE_OF_HOLD = 4;
+const SHARE_OF_HOLD = 0.25;
 
 /** @hime5 oxlint-plugin-decision.answer-store.claim-request */
 interface ClaimRequest {
@@ -109,7 +109,7 @@ const claimIn =
       const unsaved = MutableRef.get(folder.unsaved);
       return withShelf(folder.shelf, {
         work: claim({ owner: keeper.owner, unsaved, asks, holdMs }),
-        patienceMs: Math.min(LONGEST_WAIT_MS, holdMs / SHARE_OF_HOLD),
+        patienceMs: Math.min(LONGEST_WAIT_MS, holdMs * SHARE_OF_HOLD),
       }).pipe(
         Effect.flatMap(noted),
         Effect.map(
