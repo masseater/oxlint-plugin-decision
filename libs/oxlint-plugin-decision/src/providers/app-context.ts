@@ -9,9 +9,11 @@ import {
   Layer,
   Option,
   Path,
+  Result,
   String as Str,
   pipe,
 } from "effect";
+import { Url } from "effect/http";
 import type { PlatformError } from "effect/PlatformError";
 
 import { sourceLines } from "#/source-lines.ts";
@@ -24,6 +26,9 @@ const DOT_GIT = ".git";
 
 /** @hime5 oxlint-plugin-decision.app-context.slug-parts */
 const SLUG_PARTS = 2;
+
+/** @hime5 oxlint-plugin-decision.app-context.ssh-host */
+const SSH_HOST = /^[^/:]+:/u;
 
 /** @hime5 oxlint-plugin-decision.app-context.gitdir */
 const GITDIR_PREFIX = "gitdir:";
@@ -51,13 +56,24 @@ const contextOf = Effect.gen(function* contextOf() {
   return "local";
 });
 
+const repositoryPath = (url: string): string => {
+  if (Str.includes("://")(url)) {
+    return Url.fromString(url).pipe(
+      Result.map(({ pathname }) => pathname),
+      Result.getOrElse(() => ""),
+    );
+  }
+  return Str.replace(SSH_HOST, "")(url);
+};
+
 const slugOf = (url: string): Option.Option<string> => {
   const parts = pipe(
     url,
     Str.trim,
+    repositoryPath,
     withoutSuffix("/"),
     withoutSuffix(DOT_GIT),
-    Str.split(/[/:]/u),
+    Str.split("/"),
     Arr.filter(Str.isNonEmpty),
   );
   if (parts.length < SLUG_PARTS) {
