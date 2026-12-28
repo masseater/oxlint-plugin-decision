@@ -5,20 +5,20 @@ import { isOutOfBudget, isTooLong, noAnswerReason } from "#/ask/index.ts";
 import type { NoAnswer } from "#/ask/index.ts";
 import { warnOnce } from "#/notices.ts";
 
+import type { AskingPolicy } from "./environment.ts";
 import type { Match } from "./match.ts";
-import type { MESSAGES } from "./messages.ts";
 
 /** @hime5 oxlint-plugin-decision.failures.failure */
 export interface Failure {
-  readonly messageId: Exclude<keyof typeof MESSAGES, "tooLong" | "yes">;
+  readonly kind: "unanswered" | "unlocated";
   readonly match: Match;
   readonly noAnswer: NoAnswer;
 }
 
-/** @hime5 oxlint-plugin-decision.failures.judged-file */
-interface JudgedFile {
+/** @hime5 oxlint-plugin-decision.failures.failure-scope */
+interface FailureScope {
   readonly filename: string;
-  readonly fails: boolean;
+  readonly policy: AskingPolicy;
 }
 
 /** @hime5 oxlint-plugin-decision.failures.unanswered-report */
@@ -34,13 +34,13 @@ export const failForUnanswered = ({ reporter, loc, reason, questions }: Unanswer
   globalThis.process.exitCode = 1;
 };
 
-const failInCi = ({ messageId, match, noAnswer }: Failure, same: readonly Failure[]): void => {
+const failInCi = ({ kind, match, noAnswer }: Failure, same: readonly Failure[]): void => {
   const { reporter, loc, rule } = match;
   const reason = noAnswerReason(noAnswer);
-  if (messageId === "unanswered") {
+  if (kind === "unanswered") {
     failForUnanswered({ reporter, loc, reason, questions: String(same.length) });
   } else {
-    reporter.report({ loc, messageId, data: { id: rule.id, reason } });
+    reporter.report({ loc, messageId: "unlocated", data: { id: rule.id, reason } });
   }
 };
 
@@ -49,15 +49,15 @@ const WARNINGS = {
   unanswered: "the decision model did not answer about some code, so it passes",
   unlocated:
     "the decision model did not answer where a violation is, so it is reported where the code starts",
-} as const satisfies Readonly<Record<Failure["messageId"], string>>;
+} as const satisfies Readonly<Record<Failure["kind"], string>>;
 
-const warnAbout = (filename: string, { messageId, noAnswer }: Failure): void => {
-  const warning = `${WARNINGS[messageId]}: ${noAnswerReason(noAnswer)}`;
+const warnAbout = (filename: string, { kind, noAnswer }: Failure): void => {
+  const warning = `${WARNINGS[kind]}: ${noAnswerReason(noAnswer)}`;
   warnOnce(warning, `${warning} (first in ${filename})`);
 };
 
-const isUnread = ({ messageId, noAnswer }: Failure): boolean =>
-  messageId === "unanswered" && isTooLong(noAnswer);
+const isUnread = ({ kind, noAnswer }: Failure): boolean =>
+  kind === "unanswered" && isTooLong(noAnswer);
 
 const reportTooLong = ({ match, noAnswer }: Failure): void => {
   const { reporter, loc, rule } = match;
@@ -66,7 +66,7 @@ const reportTooLong = ({ match, noAnswer }: Failure): void => {
 };
 
 export const reportFailures = (
-  { fails, filename }: JudgedFile,
+  { filename, policy }: FailureScope,
   failures: readonly Failure[],
 ): void => {
   for (const failure of pipe(failures, Arr.filter(isUnread))) {
@@ -77,11 +77,11 @@ export const reportFailures = (
       failures,
       Arr.filter((failure) => !isUnread(failure)),
     ),
-    ({ messageId, noAnswer }) => `${messageId} ${noAnswerReason(noAnswer)}`,
+    ({ kind, noAnswer }) => `${kind} ${noAnswerReason(noAnswer)}`,
   );
   for (const same of Rec.values(bySameReason)) {
     const first = Arr.headNonEmpty(same);
-    if (fails && !isOutOfBudget(first.noAnswer)) {
+    if (policy === "fail" && !isOutOfBudget(first.noAnswer)) {
       failInCi(first, same);
     } else {
       warnAbout(filename, first);

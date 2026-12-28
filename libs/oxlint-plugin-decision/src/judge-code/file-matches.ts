@@ -2,7 +2,7 @@ import type { Context } from "@oxlint/plugins";
 import { MutableRef, Option } from "effect";
 
 import { judgeFile } from "./judge-file.ts";
-import type { CollectedFile, Part } from "./judge-file.ts";
+import type { ActiveRule, CollectedFile } from "./judge-file.ts";
 import type { CheckedRule, Match, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { isSelected, reportLocOf } from "./nodes.ts";
 import { sourceOf } from "./snippet.ts";
@@ -10,7 +10,7 @@ import { sourceOf } from "./snippet.ts";
 /** @hime5 oxlint-plugin-decision.file-matches.open-file */
 interface OpenFile extends CollectedFile {
   readonly kind: "open";
-  readonly parts: Map<string, Part>;
+  readonly activeRules: Map<string, ActiveRule>;
   readonly matches: Match[];
 }
 
@@ -28,7 +28,7 @@ interface FileMatches {
   readonly drop: () => void;
 }
 
-const matchOf = ({ reporter, rule }: Part, node: SyntaxNode): Option.Option<Match> =>
+const matchOf = ({ reporter, rule }: ActiveRule, node: SyntaxNode): Option.Option<Match> =>
   sourceOf(reporter, node, rule.context).pipe(
     Option.map((source) => ({
       ...source,
@@ -51,7 +51,7 @@ export const fileMatches = (
       kind: "open",
       options: optionsFor(first.settings),
       first,
-      parts: new Map(),
+      activeRules: new Map(),
       matches: [],
     };
     MutableRef.set(state, file);
@@ -59,16 +59,16 @@ export const fileMatches = (
   };
   return {
     join: (rule, reporter): void => {
-      const { options, parts } = opened(reporter);
+      const { options, activeRules } = opened(reporter);
       const [ruleOptions] = reporter.options;
-      parts.set(rule.id, { reporter, rule: options.ruleFor(rule, ruleOptions) });
+      activeRules.set(rule.id, { reporter, rule: options.ruleFor(rule, ruleOptions) });
     },
     collect: (rule, node): void => {
       const file = MutableRef.get(state);
       if (file.kind === "open") {
-        const found = Option.fromUndefinedOr(file.parts.get(rule.id)).pipe(
-          Option.filter((part) => isSelected(part.reporter, node, part.rule)),
-          Option.flatMap((part) => matchOf(part, node)),
+        const found = Option.fromUndefinedOr(file.activeRules.get(rule.id)).pipe(
+          Option.filter((active) => isSelected(active.reporter, node, active.rule)),
+          Option.flatMap((active) => matchOf(active, node)),
         );
         file.matches.push(...Option.toArray(found));
       }

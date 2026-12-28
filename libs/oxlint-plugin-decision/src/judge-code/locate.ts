@@ -80,7 +80,7 @@ const askedOf = (
   );
 };
 
-const placeAt = (
+const spotAt = (
   loc: Location,
   noAnswer = Option.none<NoAnswer>(),
 ): Result.Result<Spot, LineRange> => Result.succeed({ loc, noAnswer });
@@ -90,13 +90,13 @@ const spotOf = (
   settled: Settled,
 ): Result.Result<Spot, LineRange> => {
   if (settled.kind !== "answered") {
-    return placeAt(match.loc, Option.some(settled));
+    return spotAt(match.loc, Option.some(settled));
   }
   return Option.match(selectedRange(settled.answer, ranges, locationQuestion.cutoff), {
-    onNone: () => placeAt(match.loc),
+    onNone: () => spotAt(match.loc),
     onSome: (within) => {
       if (within.start === within.end) {
-        return placeAt(locationOfLine(match, within.start));
+        return spotAt(locationOfLine(match, within.start));
       }
       return Result.fail(within);
     },
@@ -122,11 +122,11 @@ export const placesOf = (asking: Asking, violations: readonly Violation[]): Plac
   let searches: readonly Search[] = pipe(violations, Arr.map(searchFor), Arr.getSomes);
   while (Arr.isReadonlyArrayNonEmpty(searches)) {
     const steps = pipe(searches, Arr.map(nextStep));
-    const [found, wider] = Arr.partition(askedOf(asking, steps), readLine);
+    const [found, narrowed] = Arr.partition(askedOf(asking, steps), readLine);
     for (const [judged, place] of found) {
       places.set(judged, place);
     }
-    searches = wider;
+    searches = narrowed;
   }
   return places;
 };

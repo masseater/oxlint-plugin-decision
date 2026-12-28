@@ -1,6 +1,7 @@
 import type { Location } from "@oxlint/plugins";
 import { Array as Arr, Option, pipe } from "effect";
 
+import type { AskingPolicy } from "./environment.ts";
 import { explainerFor } from "./explain.ts";
 import { reportFailures } from "./failures.ts";
 import type { Failure } from "./failures.ts";
@@ -16,7 +17,7 @@ interface FileRun {
   readonly cwd: string;
   readonly filename: string;
   readonly explain: ResolvedOptions["explain"];
-  readonly fails: boolean;
+  readonly policy: AskingPolicy;
   readonly asking: Asking;
 }
 
@@ -42,10 +43,10 @@ const failureOf = (
   { noAnswer: unlocated }: Place,
 ): Option.Option<Failure> => {
   if (outcome.kind === "unanswered") {
-    return Option.some({ messageId: "unanswered", match, noAnswer: outcome.noAnswer });
+    return Option.some({ kind: "unanswered", match, noAnswer: outcome.noAnswer });
   }
   return unlocated.pipe(
-    Option.map((noAnswer): Failure => ({ messageId: "unlocated", match, noAnswer })),
+    Option.map((noAnswer): Failure => ({ kind: "unlocated", match, noAnswer })),
   );
 };
 

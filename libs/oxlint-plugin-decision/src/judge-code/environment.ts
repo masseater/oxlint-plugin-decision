@@ -44,6 +44,8 @@ export const isSwitchedOff = (): boolean => {
   return isOff;
 };
 
+export type AskingPolicy = Exclude<ResolvedOptions["ci"], "off">;
+
 export const policyFor = (ci: ResolvedOptions["ci"]): ResolvedOptions["ci"] => {
   if (Option.exists(envOf(CI_ENV), (value) => !isOffWord(value))) {
     return ci;
