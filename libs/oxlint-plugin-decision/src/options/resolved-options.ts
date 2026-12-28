@@ -7,7 +7,7 @@ import type { ModelRef } from "#/providers/index.ts";
 import { cutoffOf } from "./cutoff.ts";
 import { ruleOptionsIn } from "./rule-options.ts";
 import type { CheckedRule } from "./rule.ts";
-import { settingsIn } from "./settings.ts";
+import { codeSettings, settingsIn } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 
 /** @hime5 oxlint-plugin-decision.resolved-options.location-question */
@@ -61,9 +61,8 @@ const resolvedOptions = ({ model, ...shared }: Required<Settings>): ResolvedOpti
   };
 };
 
-export const optionsFrom = (
-  fromCode: Required<Settings>,
-): ((settings: unknown) => ResolvedOptions) => {
+export const optionsFrom = (written: Settings): ((settings: unknown) => ResolvedOptions) => {
+  const fromCode = codeSettings(written);
   const known = new Map<string, ResolvedOptions>();
   return (settings) =>
     known.getOrInsertComputed(toJson([settings]), () =>

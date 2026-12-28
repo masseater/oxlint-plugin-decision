@@ -2,12 +2,12 @@ import type { Plugin } from "@oxlint/plugins";
 import { usageMeter } from "@r_masseater/node-repo/usage";
 
 import { judgingRules } from "#/judge-code/index.ts";
-import { checkedRules, codeSettings, optionsFrom } from "#/options/index.ts";
+import { checkedRules, optionsFrom } from "#/options/index.ts";
 
 /** @hime5 oxlint-plugin-decision.plugin.default-name */
 const DEFAULT_NAME = "decision";
 
-type Settings = Parameters<typeof codeSettings>[0];
+type Settings = Parameters<typeof optionsFrom>[0];
 
 /** @hime5 oxlint-plugin-decision.plugin.decision-plugin-setup */
 interface DecisionPluginSetup extends Settings {
@@ -29,7 +29,7 @@ export const createDecisionPlugin = ({
   const judging = {
     name,
     rules: checkedRules(rules),
-    optionsFor: optionsFrom(codeSettings(written)),
+    optionsFor: optionsFrom(written),
   };
   return {
     meta: { name },

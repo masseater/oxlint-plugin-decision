@@ -96,7 +96,7 @@ const RuleSchema = Schema.Struct({
   context: Schema.optionalKey(RuleContextSchema),
 });
 
-export type DecisionRule = typeof RuleSchema.Type;
+type DecisionRule = typeof RuleSchema.Type;
 
 /** @hime5 oxlint-plugin-decision.rule.checked-rule */
 export interface CheckedRule extends DecisionRule {

@@ -3,7 +3,7 @@ import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Option, pipe } from "effect";
 import { array, constantFrom, integer, oneof, record } from "fast-check";
 
-import { checkedRules, codeSettings, optionsFrom } from "./index.ts";
+import { checkedRules, optionsFrom } from "./index.ts";
 
 type DecisionRule = Parameters<typeof checkedRules>[0][number];
 
@@ -99,7 +99,7 @@ const ruleOf = (rule: WrittenRule): DecisionRule => ({
 
 const resolvedBy = ({ code, settings, rules }: Plan): Expected => {
   const checked = checkedRules(pipe(rules, Arr.map(ruleOf)));
-  const optionsFor = optionsFrom(codeSettings(untyped(code)));
+  const optionsFor = optionsFrom(untyped(code));
   const { timeoutMs, ruleFor } = optionsFor(settings);
   return {
     timeoutMs,
