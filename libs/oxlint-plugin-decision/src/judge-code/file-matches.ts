@@ -2,28 +2,26 @@ import type { Context } from "@oxlint/plugins";
 import { MutableRef, Option } from "effect";
 
 import { judgeFile } from "./judge-file.ts";
-import type { Part } from "./judge-file.ts";
+import type { CollectedFile, Part } from "./judge-file.ts";
 import type { CheckedRule, Match, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { isSelected, reportLocOf } from "./nodes.ts";
 import { sourceOf } from "./snippet.ts";
 
-/** @hime5 oxlint-plugin-decision.file-batch.open-batch */
-interface OpenBatch {
+/** @hime5 oxlint-plugin-decision.file-matches.open-file */
+interface OpenFile extends CollectedFile {
   readonly kind: "open";
-  readonly options: ResolvedOptions;
-  readonly first: Context;
   readonly parts: Map<string, Part>;
   readonly matches: Match[];
 }
 
-/** @hime5 oxlint-plugin-decision.file-batch.batch-state */
-type BatchState = OpenBatch | { readonly kind: "closed" };
+/** @hime5 oxlint-plugin-decision.file-matches.file-state */
+type FileState = OpenFile | { readonly kind: "closed" };
 
-/** @hime5 oxlint-plugin-decision.file-batch.closed */
-const CLOSED: BatchState = { kind: "closed" };
+/** @hime5 oxlint-plugin-decision.file-matches.closed */
+const CLOSED: FileState = { kind: "closed" };
 
-/** @hime5 oxlint-plugin-decision.file-batch.file-batch */
-interface FileBatch {
+/** @hime5 oxlint-plugin-decision.file-matches.file-matches */
+interface FileMatches {
   readonly join: (rule: CheckedRule, reporter: Context) => void;
   readonly collect: (rule: CheckedRule, node: SyntaxNode) => void;
   readonly finish: () => void;
@@ -40,24 +38,24 @@ const matchOf = ({ reporter, rule }: Part, node: SyntaxNode): Option.Option<Matc
     })),
   );
 
-export const fileBatch = (
+export const fileMatches = (
   optionsFor: (settings: Context["settings"]) => ResolvedOptions,
-): FileBatch => {
-  const state = MutableRef.make<BatchState>(CLOSED);
-  const opened = (first: Context): OpenBatch => {
+): FileMatches => {
+  const state = MutableRef.make<FileState>(CLOSED);
+  const opened = (first: Context): OpenFile => {
     const now = MutableRef.get(state);
     if (now.kind === "open") {
       return now;
     }
-    const batch: OpenBatch = {
+    const file: OpenFile = {
       kind: "open",
       options: optionsFor(first.settings),
       first,
       parts: new Map(),
       matches: [],
     };
-    MutableRef.set(state, batch);
-    return batch;
+    MutableRef.set(state, file);
+    return file;
   };
   return {
     join: (rule, reporter): void => {
@@ -66,19 +64,19 @@ export const fileBatch = (
       parts.set(rule.id, { reporter, rule: options.ruleFor(rule, ruleOptions) });
     },
     collect: (rule, node): void => {
-      const batch = MutableRef.get(state);
-      if (batch.kind === "open") {
-        const found = Option.fromUndefinedOr(batch.parts.get(rule.id)).pipe(
+      const file = MutableRef.get(state);
+      if (file.kind === "open") {
+        const found = Option.fromUndefinedOr(file.parts.get(rule.id)).pipe(
           Option.filter((part) => isSelected(part.reporter, node, part.rule)),
           Option.flatMap((part) => matchOf(part, node)),
         );
-        batch.matches.push(...Option.toArray(found));
+        file.matches.push(...Option.toArray(found));
       }
     },
     finish: (): void => {
-      const batch = MutableRef.getAndSet(state, CLOSED);
-      if (batch.kind === "open") {
-        judgeFile(batch);
+      const file = MutableRef.getAndSet(state, CLOSED);
+      if (file.kind === "open") {
+        judgeFile(file);
       }
     },
     drop: (): void => {

@@ -9,7 +9,7 @@ import { Array as Arr, Effect, Latch, Order, String as Str, pipe } from "effect"
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
-/** @hime5 oxlint-plugin-decision.test.batches.small */
+/** @hime5 oxlint-plugin-decision.test.request-sizes.small */
 const SMALL = {
   calls: 1,
   callChars: 10,
@@ -19,13 +19,13 @@ const SMALL = {
   context: { scope: "node" },
 } as const;
 
-/** @hime5 oxlint-plugin-decision.test.batches.jev */
+/** @hime5 oxlint-plugin-decision.test.request-sizes.jev */
 const JEV = { ...SMALL, model: "typesafe/jev-latest" };
 
-/** @hime5 oxlint-plugin-decision.test.batches.clef */
+/** @hime5 oxlint-plugin-decision.test.request-sizes.clef */
 const CLEF = { ...SMALL, model: "cloudflare/@cf/cloudflare/clef-flash" };
 
-/** @hime5 oxlint-plugin-decision.test.batches.cases */
+/** @hime5 oxlint-plugin-decision.test.request-sizes.cases */
 const CASES = [
   { ...JEV, name: "64 questions of a file", calls: 64, sent: "64" },
   { ...JEV, name: "65 questions of a file", calls: 65, sent: "64 1" },
@@ -75,7 +75,7 @@ const callOf = (index: number, chars: number): string => {
   return `log(${Str.padStart(chars - length, "_")(String(index))})`;
 };
 
-const inBatches = Effect.fn(function* test(one: (typeof CASES)[number]) {
+const fillsRequests = Effect.fn(function* test(one: (typeof CASES)[number]) {
   const { env, requests } = yield* fakeProvider(answering(yes));
   const calls = pipe(
     Arr.makeBy(one.calls, (index) => `${callOf(index, one.callChars)};\n`),
@@ -105,7 +105,7 @@ const inBatches = Effect.fn(function* test(one: (typeof CASES)[number]) {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.batches.first-waits */
+/** @hime5 oxlint-plugin-decision.test.request-sizes.first-waits */
 const firstWaits = Effect.gen(function* firstWaits() {
   const secondCame = yield* Latch.make();
   const saysYes = answering(yes);
@@ -126,7 +126,7 @@ const atTheSameTime = Effect.fn(function* test() {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.batches.large */
+/** @hime5 oxlint-plugin-decision.test.request-sizes.large */
 const LARGE = [
   { model: JEV.model, calls: 4000, callChars: 25 },
   { model: CLEF.model, calls: 1500, callChars: 25 },
@@ -165,5 +165,5 @@ layer(nodeServices, { excludeTestServices: true })("the requests about one file"
 });
 
 layer(nodeServices, { excludeTestServices: true })("one request holds", (it) => {
-  it.effect.each(CASES)("$name or leaves the rest to the next one", inBatches);
+  it.effect.each(CASES)("$name or leaves the rest to the next one", fillsRequests);
 });

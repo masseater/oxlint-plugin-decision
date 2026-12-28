@@ -4,15 +4,15 @@ import { Array as Arr, Function as Fn, Record as Rec, pipe } from "effect";
 import { ruleOptionsSchema } from "#/options/index.ts";
 
 import { isSwitchedOff, unsetEnvOf } from "./environment.ts";
-import { fileBatch } from "./file-batch.ts";
+import { fileMatches } from "./file-matches.ts";
 import type { CheckedRule, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { MESSAGES } from "./messages.ts";
 import { TARGET_NODE_TYPES, matchedNodes } from "./nodes.ts";
 
-type FileBatch = ReturnType<typeof fileBatch>;
+type FileMatches = ReturnType<typeof fileMatches>;
 
 const visitorFor =
-  (batch: FileBatch, rule: CheckedRule): CreateOnceRule["createOnce"] =>
+  (matches: FileMatches, rule: CheckedRule): CreateOnceRule["createOnce"] =>
   (context): VisitorWithHooks => {
     const { env = [], target } = rule;
     if (isSwitchedOff() || Arr.isReadonlyArrayNonEmpty(unsetEnvOf(env))) {
@@ -20,7 +20,7 @@ const visitorFor =
     }
     const collect = (node: SyntaxNode): void => {
       for (const matched of matchedNodes(target, node)) {
-        batch.collect(rule, matched);
+        matches.collect(rule, matched);
       }
     };
     const nodeTypes: readonly string[] = TARGET_NODE_TYPES[target];
@@ -33,11 +33,11 @@ const visitorFor =
     return {
       ...collecting,
       Program: (node): void => {
-        batch.join(rule, context);
+        matches.join(rule, context);
         collectFile(node);
       },
-      "Program:exit": batch.finish,
-      after: batch.drop,
+      "Program:exit": matches.finish,
+      after: matches.drop,
     };
   };
 
@@ -53,7 +53,7 @@ export const judgingRules = ({
   rules,
   optionsFor,
 }: Judging): Readonly<Record<string, CreateOnceRule>> => {
-  const batch = fileBatch((settings) => optionsFor(settings[name]));
+  const matches = fileMatches((settings) => optionsFor(settings[name]));
   const schema = ruleOptionsSchema();
   return pipe(
     rules,
@@ -66,7 +66,7 @@ export const judgingRules = ({
           schema,
           messages: MESSAGES,
         },
-        createOnce: visitorFor(batch, rule),
+        createOnce: visitorFor(matches, rule),
       },
     ]),
     Rec.fromEntries,
