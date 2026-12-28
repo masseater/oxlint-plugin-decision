@@ -24,7 +24,7 @@ import type { HttpServerError } from "effect/http";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
-import { OFF_IN_CI, PREFIX } from "#/decision/index.ts";
+import { TOOL_NAME as PREFIX } from "#/tool-name.ts";
 
 import {
   EXAMPLE_FAIL_JS,
@@ -564,7 +564,7 @@ const underlines = Effect.gen(function* test() {
 const offInCi = Effect.gen(function* test() {
   const run = yield* lintExample({ CI: "1" }, "unix");
   assert.strictEqual(run.status, PASSED, outputOf(run));
-  assert.include(run.stderr, OFF_IN_CI);
+  assert.include(run.stderr, "CI is set, so no decision model is asked.");
   assert.deepStrictEqual(decisionLines(run), []);
 });
 

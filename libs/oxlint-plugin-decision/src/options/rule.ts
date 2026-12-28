@@ -1,0 +1,130 @@
+import type { Context, ESTree } from "@oxlint/plugins";
+import { Array as Arr, Option, Predicate, Record as Rec, Schema, pipe } from "effect";
+
+import { optionsError } from "#/options-error.ts";
+
+import { STRICT, checked } from "./checked.ts";
+import { CutoffOffset } from "./cutoff.ts";
+import { ModelSpecSchema } from "./model-spec.ts";
+
+type Frozen<Value> = Value extends (...args: never) => unknown
+  ? Value
+  : Value extends object
+    ? { readonly [Key in keyof Value]: Frozen<Value[Key]> }
+    : Value;
+
+/** @hime5 oxlint-plugin-decision.rule.selected-node */
+type SelectedNode = Frozen<ESTree.Node>;
+
+/** @hime5 oxlint-plugin-decision.rule.select-match */
+interface SelectMatch {
+  readonly name: string | undefined;
+  readonly context: Context;
+}
+
+/** @hime5 oxlint-plugin-decision.rule.select */
+type Select = (node: SelectedNode, match: SelectMatch) => boolean;
+
+/** @hime5 oxlint-plugin-decision.rule.id-pattern */
+const RULE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+
+/** @hime5 oxlint-plugin-decision.rule.fewest-lines */
+const FEWEST_LINES = 0;
+
+/** @hime5 oxlint-plugin-decision.rule.id */
+const RuleId = Schema.NonEmptyString.check(
+  Schema.isPattern(RULE_ID, { message: "id must be lowercase words joined by hyphens" }),
+);
+
+/** @hime5 oxlint-plugin-decision.rule.target */
+const TargetSchema = Schema.Enum({
+  function: "function",
+  call: "call",
+  jsx: "jsx",
+  file: "file",
+} as const);
+
+/** @hime5 oxlint-plugin-decision.rule.enclosing-kind */
+const EnclosingKindSchema = Schema.Enum({
+  function: "function",
+  class: "class",
+  block: "block",
+} as const);
+
+/** @hime5 oxlint-plugin-decision.rule.source-scope */
+const SourceScopeSchema = Schema.Enum({
+  node: "node",
+  file: "file",
+  comment: "comment",
+} as const);
+
+/** @hime5 oxlint-plugin-decision.rule.line-count */
+const LineCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(FEWEST_LINES));
+
+/** @hime5 oxlint-plugin-decision.rule.context */
+const RuleContextSchema = Schema.Union([
+  Schema.Struct({ scope: SourceScopeSchema }),
+  Schema.Struct({
+    scope: Schema.Literal("lines"),
+    before: Schema.optionalKey(LineCount),
+    after: Schema.optionalKey(LineCount),
+  }),
+  Schema.Struct({ scope: Schema.Literal("enclosing"), kind: EnclosingKindSchema }),
+]);
+
+/** @hime5 oxlint-plugin-decision.rule.location */
+const RuleLocationSchema = Schema.Struct({
+  question: Schema.NonEmptyString,
+  cutoffOffset: Schema.optionalKey(CutoffOffset),
+});
+
+const isSelect = (input: unknown): input is Select => Predicate.isFunction(input);
+
+/** @hime5 oxlint-plugin-decision.rule.rule */
+const RuleSchema = Schema.Struct({
+  id: RuleId,
+  target: TargetSchema,
+  question: Schema.NonEmptyString,
+  cutoffOffset: Schema.optionalKey(CutoffOffset),
+  env: Schema.NonEmptyString.pipe(Schema.Array, Schema.optionalKey),
+  message: Schema.optionalKey(Schema.NonEmptyString),
+  select: Schema.optionalKey(Schema.declare(isSelect)),
+  location: Schema.optionalKey(RuleLocationSchema),
+  model: Schema.optionalKey(ModelSpecSchema),
+  context: Schema.optionalKey(RuleContextSchema),
+});
+
+export type DecisionRule = typeof RuleSchema.Type;
+
+/** @hime5 oxlint-plugin-decision.rule.match-only */
+export const MATCH_ONLY: typeof RuleContextSchema.Type = { scope: SourceScopeSchema.enums.node };
+
+export const defineDecisionRule = <const Rule extends DecisionRule>(rule: Rule): Rule => rule;
+
+const decodeRule = Schema.decodeUnknownResult(RuleSchema, STRICT);
+
+const checkedRule = (rule: DecisionRule): DecisionRule => {
+  const { target, location } = checked(decodeRule(rule), `rule "${rule.id}"`);
+  if (Predicate.isNotUndefined(location) && target !== TargetSchema.enums.file) {
+    throw optionsError("location is supported only for file rules");
+  }
+  return rule;
+};
+
+const repeatedIdOf = (rules: readonly DecisionRule[]): Option.Option<string> =>
+  pipe(
+    Rec.toEntries(Arr.groupBy(rules, ({ id }) => id)),
+    Arr.findFirst(([, [, ...others]]) => Arr.isReadonlyArrayNonEmpty(others)),
+    Option.map(([id]) => id),
+  );
+
+export const checkedRules = (rules: readonly DecisionRule[]): readonly DecisionRule[] => {
+  if (!Arr.isReadonlyArrayNonEmpty(rules)) {
+    throw optionsError("rules must list at least one rule");
+  }
+  const repeated = repeatedIdOf(rules);
+  if (Option.isSome(repeated)) {
+    throw optionsError(`rule id "${repeated.value}" is used more than once`);
+  }
+  return pipe(rules, Arr.map(checkedRule));
+};

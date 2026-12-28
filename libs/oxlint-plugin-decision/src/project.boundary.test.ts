@@ -29,7 +29,11 @@ import type { PlatformError } from "effect/PlatformError";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
-import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
+import type { createDecisionPlugin } from "./index.ts";
+
+type DecisionPluginSetup = Parameters<typeof createDecisionPlugin>[0];
+
+type DecisionRule = DecisionPluginSetup["rules"][number];
 
 /** @hime5 oxlint-plugin-decision.test.project.passed-env */
 const PASSED_ENV: readonly string[] = [

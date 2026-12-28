@@ -1,29 +1,32 @@
-import { toJson } from "@r_masseater/quinvaro";
+import { relativeTo } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
-  Boolean as Bool,
   Console,
   Effect,
   Function as Fn,
-  Match,
+  Number as Num,
   Option,
+  Predicate,
+  Record as Rec,
   String as Str,
   pipe,
 } from "effect";
 
-import { envOf, isOffValue, questionAt } from "#/decision/index.ts";
-import type { ExplainSetting, Settled } from "#/decision/index.ts";
-import { probabilitiesOf as probabilitiesIn } from "#/read-answer.ts";
+import { noAnswerReason, probabilitiesOf, questionAt, questionIdAt } from "#/ask/index.ts";
 
-import { asText } from "./explain-text.ts";
-import type { AskedMatch, ExplainQuestion, Explanation } from "./explain-text.ts";
+import { envOf, isOffWord } from "./environment.ts";
+import { PRINTED } from "./explain-text.ts";
+import type { Explanation } from "./explain-text.ts";
 import type { AskedAbout, Judged } from "./judge-matches.ts";
 import type { Place } from "./locate.ts";
+import type { ResolvedOptions } from "./match.ts";
 
-type ExplainFormat = Extract<ExplainSetting, string>;
+type ExplainSetting = ResolvedOptions["explain"];
 
-/** @hime5 oxlint-plugin-decision.explain.explain-mode */
-type ExplainMode = "off" | ExplainFormat;
+/** @hime5 oxlint-plugin-decision.explain.print */
+type Print = (explanation: Explanation) => string;
+
+type AskedMatch = Explanation["about"];
 
 /** @hime5 oxlint-plugin-decision.explain.env-var */
 const EXPLAIN_ENV = "OXLINT_DECISION_EXPLAIN";
@@ -31,135 +34,109 @@ const EXPLAIN_ENV = "OXLINT_DECISION_EXPLAIN";
 /** @hime5 oxlint-plugin-decision.explain.state-head-chars */
 const STATE_HEAD_CHARS = 60;
 
-/** @hime5 oxlint-plugin-decision.explain.first */
-const FIRST = 1;
-
-/** @hime5 oxlint-plugin-decision.explain.start */
-const START = 0;
-
-/** @hime5 oxlint-plugin-decision.explain.column-base */
-const COLUMN_BASE = 1;
-
-/** @hime5 oxlint-plugin-decision.explain.explainer */
-export type Explainer = (judged: Judged, place: Place) => void;
-
 /** @hime5 oxlint-plugin-decision.explain.explain-run */
-export interface ExplainRun {
+interface ExplainRun {
   readonly setting: ExplainSetting;
   readonly cwd: string;
   readonly filename: string;
   readonly durationMs: number;
 }
 
-const hasLeadingSeparator = (rest: string): boolean =>
-  Str.startsWith("/")(rest) || Str.startsWith("\\")(rest);
+/** @hime5 oxlint-plugin-decision.explain.explainer */
+type Explainer = (judged: Judged, place: Place) => void;
 
-const relativeTo = (root: string, filename: string): string =>
-  Bool.match(
-    Str.isNonEmpty(root) &&
-      Str.startsWith(root)(filename) &&
-      hasLeadingSeparator(Str.slice(root.length)(filename)),
-    {
-      onTrue: () => Str.slice(root.length + FIRST)(filename),
-      onFalse: () => filename,
-    },
+const fromSetting = (setting: ExplainSetting): Option.Option<Print> => {
+  if (Predicate.isString(setting)) {
+    return Option.some(PRINTED[setting]);
+  }
+  return Option.liftPredicate(PRINTED.text, () => setting);
+};
+
+const fromEnv = (value: string): Option.Option<Print> => {
+  if (isOffWord(value)) {
+    return Option.none();
+  }
+  return Option.orElseSome(
+    Rec.get<string, Print>(PRINTED, Str.toLowerCase(value)),
+    () => PRINTED.text,
   );
+};
 
-const fromSetting = (setting: ExplainSetting): ExplainMode =>
-  Match.value(setting).pipe(
-    Match.when("json", (): ExplainMode => "json"),
-    Match.when(true, (): ExplainMode => "text"),
-    Match.when("text", (): ExplainMode => "text"),
-    Match.orElse((): ExplainMode => "off"),
-  );
-
-const fromEnv = (value: string): ExplainMode =>
-  Match.value(Str.toLowerCase(value)).pipe(
-    Match.when("json", (): ExplainMode => "json"),
-    Match.when(isOffValue, (): ExplainMode => "off"),
-    Match.orElse((): ExplainMode => "text"),
-  );
-
-const explainModeOf = (setting: ExplainSetting): ExplainMode =>
+const printFor = (setting: ExplainSetting): Option.Option<Print> =>
   Option.match(envOf(EXPLAIN_ENV), { onNone: () => fromSetting(setting), onSome: fromEnv });
 
-const probabilitiesOf = (settled: Settled): Readonly<Record<string, number>> => {
-  if (settled.ok) {
-    return Option.getOrElse(probabilitiesIn(settled.answer), () => ({}));
+const probabilitiesIn = ({ settled }: AskedAbout): Readonly<Record<string, number>> => {
+  if (settled.kind === "answered") {
+    return probabilitiesOf(settled.answer);
   }
   return {};
 };
 
 const explained =
   (index: number) =>
-  ({ ask, settled }: AskedAbout): ExplainQuestion => {
+  (asked: AskedAbout): AskedMatch["questions"][number] => {
+    const { ask } = asked;
     const snippet = `s${String(index)}`;
     const { instructions } = questionAt(ask, { snippet, context: `c${String(index)}` });
     return {
-      id: Match.value(ask.about.kind).pipe(
-        Match.when("line", () => `${snippet}_location`),
-        Match.orElse(() => snippet),
-      ),
+      id: questionIdAt(ask, snippet),
       question: instructions,
-      probabilities: probabilitiesOf(settled),
+      probabilities: probabilitiesIn(asked),
     };
   };
 
 const summaryOf = (text: string): AskedMatch["state"] => ({
   chars: text.length,
-  head: Str.slice(START, STATE_HEAD_CHARS)(Str.trim(Str.replaceAll(/\s+/gu, " ")(text))),
+  head: pipe(text, Str.replaceAll(/\s+/gu, " "), Str.trim, Str.takeLeft(STATE_HEAD_CHARS)),
 });
 
-const isCached = ({ settled }: AskedAbout): boolean => settled.ok && settled.cached;
+const isCached = ({ settled }: AskedAbout): boolean =>
+  settled.kind === "answered" && settled.cached;
 
-const explanationOf = (
-  run: ExplainRun,
-  { match, model, index, verdict, outcome }: Judged,
-  { loc, asked }: Place,
-): Explanation => {
-  const all = Arr.prepend(asked, verdict);
-  const about: AskedMatch = {
-    file: relativeTo(run.cwd, run.filename),
-    line: loc.start.line,
-    column: loc.start.column + COLUMN_BASE,
-    rule: match.rule.id,
-    model: model.id,
-    cutoff: match.rule.cutoff,
-    durationMs: run.durationMs,
-    state: summaryOf(match.snippet),
-    questions: pipe(all, Arr.map(explained(index))),
-  };
+const endingOf = ({ outcome }: Judged, asked: readonly AskedAbout[]): Explanation["ending"] => {
   if (outcome.kind === "unanswered") {
-    return { ...about, error: outcome.reason, reported: false };
+    return { kind: "unanswered", error: noAnswerReason(outcome.noAnswer) };
   }
   return {
-    ...about,
+    kind: "answered",
     served: outcome.served,
-    cached: pipe(all, Arr.every(isCached)),
+    cached: pipe(asked, Arr.every(isCached)),
     yes: outcome.yes,
     reported: outcome.kind === "violated",
   };
 };
 
-const printerFor =
-  (mode: ExplainFormat) =>
-  (explanation: Explanation): void => {
-    const line = Bool.match(mode === "json", {
-      onTrue: () => toJson(explanation),
-      onFalse: () => asText(explanation),
-    });
-    Effect.runFork(Console.error(line));
-  };
-
-const explaining = (run: ExplainRun, mode: ExplainFormat): Explainer => {
-  const print = printerFor(mode);
-  return (judged, place): void => {
-    print(explanationOf(run, judged, place));
+const explanationOf = (
+  { cwd, filename, durationMs }: ExplainRun,
+  judged: Judged,
+  place: Place,
+): Explanation => {
+  const { match, model, index, verdict } = judged;
+  const { start } = place.loc;
+  const asked = Arr.prepend(place.asked, verdict);
+  return {
+    about: {
+      file: Option.getOrElse(relativeTo(cwd)(filename), () => filename),
+      line: start.line,
+      column: Num.increment(start.column),
+      rule: match.rule.id,
+      model: model.id,
+      cutoff: match.rule.cutoff,
+      durationMs,
+      state: summaryOf(match.snippet),
+      questions: pipe(asked, Arr.map(explained(index))),
+    },
+    ending: endingOf(judged, asked),
   };
 };
 
 export const explainerFor = (run: ExplainRun): Explainer =>
-  Match.value(explainModeOf(run.setting)).pipe(
-    Match.when("off", (): Explainer => Fn.constVoid),
-    Match.orElse((mode) => explaining(run, mode)),
-  );
+  Option.match(printFor(run.setting), {
+    onNone: (): Explainer => Fn.constVoid,
+    onSome:
+      (print): Explainer =>
+      (judged, place) => {
+        const line = print(explanationOf(run, judged, place));
+        Effect.runFork(Console.error(line));
+      },
+  });

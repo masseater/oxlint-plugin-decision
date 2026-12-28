@@ -3,8 +3,9 @@ import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Option, pipe } from "effect";
 import { array, boolean, constantFrom, nat, record } from "fast-check";
 
+import { noAnswerReason } from "#/ask/index.ts";
+
 import { makePauses } from "./pauses.ts";
-import { failedBecause } from "./send-failure.ts";
 
 /** @hime5 oxlint-plugin-decision.test.pauses.runs */
 const RUNS = 400;
@@ -125,13 +126,16 @@ oracleProperty<readonly Step[], readonly string[]>({
       Arr.map(({ endpoint, now, refused, reason, retryAfterMs }) => {
         const paused = pauses.at(endpoint, now);
         if (refused) {
-          const failure = {
-            ...failedBecause(reason),
+          pauses.add(endpoint, now, {
+            cause: { kind: "crash", message: reason },
             retryAfterMs: Option.fromUndefinedOr(retryAfterMs),
-          };
-          pauses.add(endpoint, now, failure);
+          });
         }
-        return Option.match(paused, { onNone: () => "asked", onSome: (one) => one.reason });
+        return pipe(
+          paused,
+          Option.map((cause) => noAnswerReason({ kind: "resting", cause })),
+          Option.getOrElse(() => "asked"),
+        );
       }),
     );
     observe("seen", seen);

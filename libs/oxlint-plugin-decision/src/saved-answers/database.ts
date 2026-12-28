@@ -1,16 +1,13 @@
 import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Function as Fn, Option, Record as Rec, Schema, pipe } from "effect";
+import { Array as Arr, Effect, Option, Record as Rec, Result, Schema, pipe } from "effect";
 import type { SqlClient, SqlError } from "effect/sql";
 
-import { PREFIX, fits } from "#/decision/index.ts";
-import type { Answer, KeyedAsk } from "#/decision/index.ts";
-import { Answer as AnswerSchema } from "#/read-answer.ts";
-
-/** @hime5 oxlint-plugin-decision.saved-answers.data-first-arity */
-const DATA_FIRST_ARITY = 2;
+import { answerTo } from "#/ask/index.ts";
+import type { keyedAsks, probabilitiesOf } from "#/ask/index.ts";
+import { TOOL_NAME } from "#/tool-name.ts";
 
 /** @hime5 oxlint-plugin-decision.saved-answers.folder */
-const FOLDER = `node_modules/.cache/${PREFIX}`;
+const FOLDER = `node_modules/.cache/${TOOL_NAME}`;
 
 /** @hime5 oxlint-plugin-decision.saved-answers.file */
 const FILE = "answers.db";
@@ -22,11 +19,16 @@ export const folderIn = (cwd: string): string => `${cwd}/${FOLDER}`;
 
 export const databaseIn = (cwd: string): string => `${folderIn(cwd)}/${FILE}`;
 
+export type KeyedAsks = Effect.Success<ReturnType<typeof keyedAsks>>;
+
 /** @hime5 oxlint-plugin-decision.saved-answers.saved-answer */
-export interface SavedAnswer {
+interface SavedAnswer {
   readonly model: string;
-  readonly answer: Answer;
+  readonly answer: Parameters<typeof probabilitiesOf>[0];
 }
+
+/** @hime5 oxlint-plugin-decision.saved-answers.saved-answers */
+export type SavedAnswers = Readonly<Record<string, SavedAnswer>>;
 
 /** @hime5 oxlint-plugin-decision.saved-answers.layout-row */
 const LayoutRow = Schema.Struct({ user_version: Schema.Int });
@@ -43,34 +45,28 @@ export const hasLayout = (sql: SqlClient.SqlClient): Effect.Effect<boolean, SqlE
 const AnswerRow = Schema.Struct({
   key: Schema.String,
   model: Schema.NonEmptyString,
-  answer: Schema.fromJsonString(AnswerSchema),
+  answer: Schema.fromJsonString(Schema.Unknown),
 });
 
 const decodeRow = Schema.decodeUnknownOption(AnswerRow);
 
-const fittingRow =
-  (asks: ReadonlyMap<string, KeyedAsk>) =>
-  (row: unknown): readonly (readonly [string, SavedAnswer])[] =>
+const savedIn =
+  (asks: ReadonlyMap<string, KeyedAsks[number]>) =>
+  (row: unknown): Option.Option<readonly [string, SavedAnswer]> =>
     decodeRow(row).pipe(
-      Option.filter(({ key, answer }) =>
-        Option.exists(Option.fromUndefinedOr(asks.get(key)), (ask) => fits(ask, answer)),
+      Option.flatMap(({ key, model, answer: value }) =>
+        Option.fromUndefinedOr(asks.get(key)).pipe(
+          Option.flatMap((ask) => Result.getSuccess(answerTo(ask, { model, value }))),
+          Option.map((answer) => [key, { model, answer }]),
+        ),
       ),
-      Option.map(({ key, model, answer }) => [key, { model, answer }] as const),
-      Option.toArray,
     );
 
 /** @internal */
-export const savedFor: {
-  (
-    asks: readonly KeyedAsk[],
-  ): (
-    sql: SqlClient.SqlClient,
-  ) => Effect.Effect<Readonly<Record<string, SavedAnswer>>, SqlError.SqlError>;
-  (
-    sql: SqlClient.SqlClient,
-    asks: readonly KeyedAsk[],
-  ): Effect.Effect<Readonly<Record<string, SavedAnswer>>, SqlError.SqlError>;
-} = Fn.dual(DATA_FIRST_ARITY, (sql: SqlClient.SqlClient, asks: readonly KeyedAsk[]) => {
+export const savedFor = (
+  sql: SqlClient.SqlClient,
+  asks: KeyedAsks,
+): Effect.Effect<SavedAnswers, SqlError.SqlError> => {
   const byKey = new Map(
     pipe(
       asks,
@@ -80,6 +76,6 @@ export const savedFor: {
   const keys = toJson(Arr.fromIterable(byKey.keys()));
   return Effect.map(
     sql`SELECT key, model, answer FROM answers WHERE key IN (SELECT value FROM json_each(${keys}))`,
-    (rows) => pipe(rows, Arr.flatMap(fittingRow(byKey)), Rec.fromEntries),
+    (rows) => pipe(rows, Arr.map(savedIn(byKey)), Arr.getSomes, Rec.fromEntries),
   );
-});
+};

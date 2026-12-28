@@ -4,13 +4,15 @@ import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 import { OtlpSerialization, OtlpTracer } from "effect/observability";
 
-import { answerStoreLayer } from "./answer-store.ts";
-import { appContextsLayer } from "./app-context.ts";
+import { appContextsLayer } from "#/providers/index.ts";
+import { answerStoreLayer } from "#/saved-answers/index.ts";
+import { TOOL_NAME } from "#/tool-name.ts";
+
 import { inFlightLayer } from "./in-flight.ts";
 
 /** @hime5 oxlint-plugin-decision.services.tracing */
 const tracing = OtlpTracer.layerFromConfig({
-  resource: { serviceName: "oxlint-plugin-decision" },
+  resource: { serviceName: TOOL_NAME },
 }).pipe(Layer.provide(OtlpSerialization.layerJson));
 
 /**

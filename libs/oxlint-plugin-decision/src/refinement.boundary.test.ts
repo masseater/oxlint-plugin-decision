@@ -28,8 +28,13 @@ import type { HttpServerError } from "effect/http";
 import { ChildProcess } from "effect/process";
 import type { ChildProcessSpawner } from "effect/process";
 
-import { PREFIX } from "#/decision/index.ts";
-import type { DecisionPluginSetup, DecisionRule } from "#/decision/index.ts";
+import { TOOL_NAME as PREFIX } from "#/tool-name.ts";
+
+import type { createDecisionPlugin } from "./index.ts";
+
+type DecisionPluginSetup = Parameters<typeof createDecisionPlugin>[0];
+
+type DecisionRule = DecisionPluginSetup["rules"][number];
 
 /** @hime5 oxlint-plugin-decision.test.refinement.passed-env */
 const PASSED_ENV: readonly string[] = [

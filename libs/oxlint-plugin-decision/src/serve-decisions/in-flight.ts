@@ -1,14 +1,13 @@
 import { Context, Effect, Fiber, Layer } from "effect";
-import type { HttpClient } from "effect/http";
 
-import { AnswerStore } from "./answer-store.ts";
-import type { AppContexts } from "./app-context.ts";
+import type { sendRequest } from "#/providers/index.ts";
+import { AnswerStore } from "#/saved-answers/index.ts";
 
 /**
- * @hime5 oxlint-plugin-decision.in-flight.services
+ * @hime5 oxlint-plugin-decision.in-flight.send-services
  * @internal
  */
-export type SendServices = AnswerStore | AppContexts | HttpClient.HttpClient;
+export type SendServices = AnswerStore | Effect.Services<ReturnType<typeof sendRequest>>;
 
 /** @internal */
 export class InFlight extends Context.Service<
@@ -20,10 +19,7 @@ export class InFlight extends Context.Service<
   }
 >()("@r_masseater/oxlint-plugin-decision/serve-decisions/in-flight/InFlight") {}
 
-/**
- * @hime5 oxlint-plugin-decision.in-flight.in-flight-layer
- * @internal
- */
+/** @hime5 oxlint-plugin-decision.in-flight.in-flight-layer */
 export const inFlightLayer = Layer.effect(
   InFlight,
   Effect.gen(function* make() {
