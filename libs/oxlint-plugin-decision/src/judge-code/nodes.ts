@@ -25,7 +25,7 @@ const holdsCode = (statement: SyntaxNode): boolean =>
     Match.when({ type: "ExportNamedDeclaration" }, ({ declaration }) =>
       Predicate.isNotNull(declaration),
     ),
-    Match.when({ type: "ExpressionStatement" }, (expression) => !("directive" in expression)),
+    Match.when({ type: "ExpressionStatement" }, ({ directive }) => Predicate.isNullish(directive)),
     Match.when(
       {
         type: Match.is(

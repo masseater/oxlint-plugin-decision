@@ -130,11 +130,17 @@ export default function ten() {}
 if (one) { four(); }
 @Eleventh()
 export class Eleven {}
+run();
+await run();
+one.two = 1;
+"not a directive";
 `;
 
 /** @hime5 oxlint-plugin-decision.test.selection.asked-statements */
 const ASKED_STATEMENTS: readonly string[] = [
+  '"not a directive";',
   "@Eleventh()\nexport class Eleven {}",
+  "await run();",
   "class Five {}",
   "enum Eight { One }",
   "export const four = () => 4;",
@@ -143,7 +149,18 @@ const ASKED_STATEMENTS: readonly string[] = [
   "if (one) { four(); }",
   "interface Six { readonly six: 6 }",
   "namespace Nine { export const nine = 9; }",
+  "one.two = 1;",
+  "run();",
 ];
+
+/** @hime5 oxlint-plugin-decision.test.selection.unnamed-statements */
+const UNNAMED_STATEMENTS: ReadonlySet<string> = new Set([
+  '"not a directive";',
+  "await run();",
+  "if (one) { four(); }",
+  "one.two = 1;",
+  "run();",
+]);
 
 /** @hime5 oxlint-plugin-decision.test.selection.statement-rule */
 const STATEMENT_RULE = { id: "any-statement", question: "Does this code log?" };
@@ -165,7 +182,7 @@ const byStatementName = Effect.fn(function* test() {
     snippets,
     pipe(
       ASKED_STATEMENTS,
-      Arr.filter((code) => code !== "if (one) { four(); }"),
+      Arr.filter((code) => !UNNAMED_STATEMENTS.has(code)),
     ),
   );
 });
