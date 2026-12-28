@@ -9,7 +9,7 @@ import { failedBecause } from "./send-failure.ts";
 import type { WireRequest } from "./wire.ts";
 
 /** @hime5 oxlint-plugin-decision.send-request.destination */
-interface Destination extends Route {
+export interface Destination extends Route {
   readonly provider: ProviderName;
   readonly model: string;
 }
