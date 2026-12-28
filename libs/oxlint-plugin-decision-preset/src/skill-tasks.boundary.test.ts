@@ -1,10 +1,17 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertInclude, notDeepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import {
+  assertInclude,
+  deepStrictEqual,
+  notDeepStrictEqual,
+  strictEqual,
+} from "@effect/vitest/utils";
 import { outputOf } from "@r_masseater/oxlint-trial/findings";
 import { installPreset, lint, makeFolder } from "@r_masseater/oxlint-trial/project";
 import { toJson } from "@r_masseater/quinvaro";
-import { Effect } from "effect";
+import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
+
+import { presetRules } from "./index.ts";
 
 /** @hime5 oxlint-plugin-decision-preset.test.skill-tasks.package-name */
 const PACKAGE_NAME = "@r_masseater/oxlint-plugin-decision-preset";
@@ -48,13 +55,18 @@ const refusesMistake = Effect.fn(function* test({ config, refusal }: (typeof MIS
 });
 
 const acceptsSolution = Effect.fn(function* test() {
+  const ruleIds = pipe(
+    presetRules,
+    Arr.map(({ id }) => `decision-preset/${id}`),
+  );
+  deepStrictEqual<readonly string[]>(Rec.keys(SOLUTION.rules), ruleIds);
   const run = yield* lintWith(SOLUTION);
   strictEqual(run.exit, "passed", outputOf(run));
   assertInclude(run.stderr, "OXLINT_PLUGIN_DECISION is off");
 });
 
 layer(nodeServices, { excludeTestServices: true })("the apply-decision-preset task", (it) => {
-  it.effect("turns on both rules of the plugin entry in oxlint", acceptsSolution);
+  it.effect("turns on every rule of the plugin entry in oxlint", acceptsSolution);
 
   it.effect.each(MISTAKES)("is not solved with $name", refusesMistake);
 });
