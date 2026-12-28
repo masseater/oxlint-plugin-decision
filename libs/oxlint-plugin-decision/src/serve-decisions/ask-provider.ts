@@ -58,12 +58,19 @@ const backoffAfter = (retries: number): Effect.Effect<number> => {
   );
 };
 
-const ownWaitAfter = (
-  { kind }: SendFailure["cause"],
+const waitAfter = (
+  { cause: { kind }, retryAfterMs }: SendFailure,
   earlier: readonly SendFailure[],
 ): Effect.Effect<Option.Option<number>> => {
   if (kind === "busy") {
-    return Effect.asSome(backoffAfter(earlier.length));
+    return Effect.map(backoffAfter(earlier.length), (backoff) =>
+      Option.some(
+        Math.max(
+          backoff,
+          Option.getOrElse(retryAfterMs, () => backoff),
+        ),
+      ),
+    );
   }
   return Effect.succeed(
     Option.liftPredicate(
@@ -73,20 +80,13 @@ const ownWaitAfter = (
   );
 };
 
-const waitAfter = (
-  { cause, retryAfterMs }: SendFailure,
-  earlier: readonly SendFailure[],
-): Effect.Effect<Option.Option<number>> =>
-  Option.match(retryAfterMs, {
-    onNone: () => ownWaitAfter(cause, earlier),
-    onSome: Effect.succeedSome,
-  });
-
-const isShutOut = ({ kind }: SendFailure["cause"]): boolean =>
-  kind === "unauthorized" || kind === "out-of-budget";
+const isShutOut = ({ cause: { kind }, retryAfterMs }: SendFailure): boolean =>
+  kind === "unauthorized" ||
+  kind === "out-of-budget" ||
+  (kind === "busy" && Option.isSome(retryAfterMs));
 
 const pauseAfter = (endpoint: string, failure: SendFailure): void => {
-  if (isShutOut(failure.cause) || Option.isSome(failure.retryAfterMs)) {
+  if (isShutOut(failure)) {
     pauses.add(endpoint, nowMs(), failure);
   }
 };

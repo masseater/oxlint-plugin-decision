@@ -84,6 +84,30 @@ const afterTheWait = Effect.fn(function* test() {
   assertTrue(waited >= ONE_SECOND, `${String(waited)} ms`);
 });
 
+/** @hime5 oxlint-plugin-decision.test.asking-again.no-wait */
+const NO_WAIT = { "retry-after": "0" };
+
+const notAtOnce = Effect.fn(function* test() {
+  const reply = replying({ ...OVERLOADED, headers: NO_WAIT });
+  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 2500 });
+  deepStrictEqual(seen, { findings: 0, requests: 3 }, run.stderr);
+});
+
+/** @hime5 oxlint-plugin-decision.test.asking-again.final */
+const FINAL = [
+  { name: "refuses the key", status: 401, message: "bad key" },
+  { name: "says the credit is spent", status: 402, message: "no credit left" },
+  { name: "refuses the request", status: 400, message: "bad request" },
+  { name: "finds the request too long", status: 413, message: "large" },
+] as const;
+
+const givesUp = Effect.fn(function* test({ status, message }: (typeof FINAL)[number]) {
+  const reply = replying({ status, json: { errors: [{ message }] }, headers: NO_WAIT });
+  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 2500 });
+  deepStrictEqual(seen, { findings: 0, requests: 1 });
+  assertInclude(run.stderr, `http ${String(status)}: ${message}`);
+});
+
 layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
   it.effect("that drops a connection is asked again", afterADrop);
 
@@ -94,4 +118,11 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
   it.effect("that fails and then says nothing is quoted with the failure", withoutAnAnswer);
 
   it.effect("that names a wait is asked again only after it", afterTheWait);
+
+  it.effect(
+    "that stays overloaded and names a wait of zero is asked less and less often",
+    notAtOnce,
+  );
+
+  it.effect.each(FINAL)("that $name is not asked again, even when it names a wait", givesUp);
 });

@@ -80,6 +80,12 @@ const REPOSITORIES = [
     name: "a url with a slash at its end",
     files: { "work/app/.git/config": originAt("https://example.com/acme/app.git/") },
   },
+  {
+    name: "a url with credentials",
+    files: {
+      "work/app/.git/config": originAt("https://user:secret@example.com/acme/app.git"),
+    },
+  },
   { name: "a path", files: { "work/app/.git/config": originAt("/acme/app.git") } },
   { name: "a folder above", files: { ".git/config": SSH } },
   {
@@ -113,6 +119,18 @@ const UNNAMED = [
   { name: "no origin", files: { "work/app/.git/config": "[core]\n\tbare = false\n" } },
   { name: "no config", files: { "work/app/.git/HEAD": "ref: refs/heads/main\n" } },
   { name: "an origin without an owner", files: { "work/app/.git/config": originAt("app.git") } },
+  {
+    name: "an origin with credentials and no owner",
+    files: { "work/app/.git/config": originAt("https://secret@example.com/app") },
+  },
+  {
+    name: "an ssh origin without an owner",
+    files: { "work/app/.git/config": originAt("git@example.com:app.git") },
+  },
+  {
+    name: "an origin that is no valid url",
+    files: { "work/app/.git/config": originAt("https://secret@exa mple/app") },
+  },
 ] as const;
 
 const saysItsOwnName = Effect.fn(function* test({ files }: (typeof UNNAMED)[number]) {
