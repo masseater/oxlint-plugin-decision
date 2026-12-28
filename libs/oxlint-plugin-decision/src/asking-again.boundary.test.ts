@@ -4,7 +4,13 @@ import { assertInclude, assertTrue, deepStrictEqual } from "@effect/vitest/utils
 import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
+import {
+  answering,
+  droppingConnection,
+  inTurn,
+  replying,
+  yes,
+} from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Clock, Effect, Number as Num, Ref, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -15,8 +21,6 @@ type Replier = ReturnType<typeof answering>;
 const OVERLOADED = { status: 503, json: { errors: [{ message: "overloaded" }] } };
 
 const overloaded = replying(OVERLOADED);
-
-const drops = replying({ json: {}, dropped: true });
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.one-call */
 interface OneCall {
@@ -42,13 +46,13 @@ const lintOneCall = Effect.fn(function* lintOneCall({ reply, timeoutMs }: OneCal
 });
 
 const afterADrop = Effect.fn(function* test() {
-  const reply = yield* inTurn([drops], answering(yes));
+  const reply = yield* inTurn([droppingConnection], answering(yes));
   const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
   deepStrictEqual({ ...seen, stderr: run.stderr }, { findings: 1, requests: 2, stderr: "" });
 });
 
 const afterEveryDrop = Effect.fn(function* test() {
-  const { run, seen } = yield* lintOneCall({ reply: drops, timeoutMs: 20_000 });
+  const { run, seen } = yield* lintOneCall({ reply: droppingConnection, timeoutMs: 20_000 });
   deepStrictEqual(seen, { findings: 0, requests: 2 });
   assertInclude(run.stderr, "network: ");
 });

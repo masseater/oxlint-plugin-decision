@@ -50,12 +50,14 @@ interface Received {
 }
 
 /** @hime5 oxlint-trial.provider.reply */
-interface Reply {
-  readonly status: number;
-  readonly headers: Headers;
-  readonly json: unknown;
-  readonly dropped: boolean;
-}
+type Reply =
+  | {
+      readonly kind: "response";
+      readonly status: number;
+      readonly headers: Headers;
+      readonly json: unknown;
+    }
+  | { readonly kind: "dropped" };
 
 /** @hime5 oxlint-trial.provider.replier */
 type Replier = (received: Received) => Effect.Effect<Reply>;
@@ -110,19 +112,17 @@ const dropConnection = Effect.gen(function* dropConnection() {
   return yield* Effect.never;
 });
 
-const responseOf = ({
-  status,
-  headers,
-  json,
-  dropped,
-}: Reply): Effect.Effect<
+const responseOf = (
+  reply: Reply,
+): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   never,
   HttpServerRequest.HttpServerRequest
 > => {
-  if (dropped) {
+  if (reply.kind === "dropped") {
     return dropConnection;
   }
+  const { status, headers, json } = reply;
   return Effect.succeed(HttpServerResponse.jsonUnsafe(json, { status, headers }));
 };
 
