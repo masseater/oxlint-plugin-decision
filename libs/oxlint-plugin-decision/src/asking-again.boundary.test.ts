@@ -11,7 +11,7 @@ import {
   replying,
   yes,
 } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Clock, Effect, Number as Num, Ref, pipe } from "effect";
+import { Array as Arr, Clock, Effect, Number as Num, Ref } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -57,10 +57,34 @@ const afterEveryDrop = Effect.fn(function* test() {
   assertInclude(run.stderr, "network: ");
 });
 
-const lessOften = Effect.fn(function* test() {
-  const { run, seen } = yield* lintOneCall({ reply: overloaded, timeoutMs: 2500 });
+/** @hime5 oxlint-plugin-decision.test.asking-again.one */
+const ONE = 1;
+
+const waitsBetween = (times: readonly number[]): readonly number[] =>
+  Arr.zipWith(times, Arr.drop(times, ONE), (before, after) => after - before);
+
+/** @hime5 oxlint-plugin-decision.test.asking-again.no-wait */
+const NO_WAIT = { "retry-after": "0" };
+
+/** @hime5 oxlint-plugin-decision.test.asking-again.overload */
+interface Overload {
+  readonly name: string;
+  readonly headers: Readonly<Record<string, string>>;
+}
+
+/** @hime5 oxlint-plugin-decision.test.asking-again.overloads */
+const OVERLOADS: readonly Overload[] = [
+  { name: "stays overloaded", headers: {} },
+  { name: "stays overloaded and names a wait of zero", headers: NO_WAIT },
+];
+
+const lessOften = Effect.fn(function* test({ headers }: Overload) {
+  const reply = replying({ ...OVERLOADED, headers });
+  const { run, times, seen } = yield* lintOneCall({ reply, timeoutMs: 2500 });
   deepStrictEqual(seen, { findings: 0, requests: 3 }, run.stderr);
   assertInclude(run.stderr, "http 503: overloaded");
+  const [first, second] = waitsBetween(times);
+  assertTrue(Number(second) > Number(first), `${String(first)} ms, then ${String(second)} ms`);
 });
 
 const withoutAnAnswer = Effect.fn(function* test() {
@@ -73,28 +97,13 @@ const withoutAnAnswer = Effect.fn(function* test() {
 /** @hime5 oxlint-plugin-decision.test.asking-again.one-second */
 const ONE_SECOND = 1000;
 
-/** @hime5 oxlint-plugin-decision.test.asking-again.one */
-const ONE = 1;
-
 const afterTheWait = Effect.fn(function* test() {
   const busy = replying({ ...OVERLOADED, headers: { "retry-after": "1" } });
   const reply = yield* inTurn([busy], answering(yes));
   const { times, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
   deepStrictEqual(seen, { findings: 1, requests: 2 });
-  const waited = pipe(
-    Arr.zipWith(times, Arr.drop(times, ONE), (before, after) => after - before),
-    Num.sumAll,
-  );
+  const waited = Num.sumAll(waitsBetween(times));
   assertTrue(waited >= ONE_SECOND, `${String(waited)} ms`);
-});
-
-/** @hime5 oxlint-plugin-decision.test.asking-again.no-wait */
-const NO_WAIT = { "retry-after": "0" };
-
-const notAtOnce = Effect.fn(function* test() {
-  const reply = replying({ ...OVERLOADED, headers: NO_WAIT });
-  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 2500 });
-  deepStrictEqual(seen, { findings: 0, requests: 3 }, run.stderr);
 });
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.final */
@@ -117,16 +126,11 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
 
   it.effect("that drops the connection again is given up", afterEveryDrop);
 
-  it.effect("that stays overloaded is asked less and less often", lessOften);
+  it.effect.each(OVERLOADS)("that $name is asked less and less often", lessOften);
 
   it.effect("that fails and then says nothing is quoted with the failure", withoutAnAnswer);
 
   it.effect("that names a wait is asked again only after it", afterTheWait);
-
-  it.effect(
-    "that stays overloaded and names a wait of zero is asked less and less often",
-    notAtOnce,
-  );
 
   it.effect.each(FINAL)("that $name is not asked again, even when it names a wait", givesUp);
 });
