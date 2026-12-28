@@ -11,7 +11,7 @@ import {
 
 import { callWorker, savedOnes, unanswered } from "#/call-worker/index.ts";
 import type { SettledByKey } from "#/call-worker/index.ts";
-import { warnOnce } from "#/notices.ts";
+import { warnOfTroubles } from "#/notices.ts";
 import { nowMs } from "#/now-ms.ts";
 import { readSaved } from "#/saved-answers/index.ts";
 
@@ -125,9 +125,7 @@ const askWorker = (
     usedMs: usedMs + tookMs,
     timeliness: timelinessWith(timeliness, jobs, settled),
   });
-  for (const trouble of troubles) {
-    warnOnce(trouble, trouble);
-  }
+  warnOfTroubles(troubles);
   return settled;
 };
 

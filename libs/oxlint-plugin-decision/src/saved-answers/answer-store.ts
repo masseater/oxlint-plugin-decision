@@ -2,10 +2,9 @@ import {
   Array as Arr,
   Context,
   Effect,
-  Function as Fn,
   Layer,
-  MutableRef,
   Option,
+  Queue,
   Random,
   Record as Rec,
   pipe,
@@ -14,11 +13,12 @@ import {
 import type { KeyedAsk } from "#/ask/index.ts";
 import { Troubles } from "#/troubles.ts";
 
-import { claim, keysOf, ownerOf, saveAnswers } from "./claims.ts";
+import { claim, ownerOf, saveAnswers } from "./claims.ts";
 import type { Claimed } from "./claims.ts";
-import type { SavedAnswers } from "./database.ts";
+import { makePendingAnswers } from "./pending-answers.ts";
+import type { Pending, PendingAnswers, SettledAsks } from "./pending-answers.ts";
 import { closeShelf, makeShelf, wakeShelf, withShelf } from "./shelf.ts";
-import type { Shelf, StoreServices, Used } from "./shelf.ts";
+import type { Shelf, StoreServices, Used, Work } from "./shelf.ts";
 
 /** @hime5 oxlint-plugin-decision.answer-store.longest-wait-ms */
 const LONGEST_WAIT_MS = 1000;
@@ -34,16 +34,14 @@ interface ClaimRequest {
 }
 
 /** @hime5 oxlint-plugin-decision.answer-store.save-request */
-interface SaveRequest {
+interface SaveRequest extends SettledAsks {
   readonly cwd: string;
-  readonly answers: SavedAnswers;
-  readonly done: readonly string[];
 }
 
 /** @hime5 oxlint-plugin-decision.answer-store.folder-answers */
 interface FolderAnswers {
   readonly shelf: Shelf;
-  readonly unsaved: MutableRef.MutableRef<SavedAnswers>;
+  readonly pending: PendingAnswers;
 }
 
 /** @hime5 oxlint-plugin-decision.answer-store.keeper */
@@ -60,7 +58,7 @@ const makeKeeper = (owner: string): Keeper => {
     answersAt: (cwd): FolderAnswers =>
       folders.getOrInsertComputed(cwd, () => ({
         shelf: makeShelf(cwd),
-        unsaved: MutableRef.make<SavedAnswers>({}),
+        pending: makePendingAnswers(),
       })),
     folders: (): readonly FolderAnswers[] => [...folders.values()],
   };
@@ -79,83 +77,69 @@ const noted = <Value>(used: Used<Value>): Effect.Effect<Option.Option<Value>, ne
   );
 };
 
-const forget = ({ unsaved }: FolderAnswers, saved: SavedAnswers): void => {
-  MutableRef.update(
-    unsaved,
-    Rec.filter((answer, key) => saved[key] !== answer),
-  );
-};
+const writingAll =
+  <Value>(pending: PendingAnswers, workWith: (all: Pending) => Work<Value>): Work<Value> =>
+  (sql) =>
+    Effect.suspend(() => {
+      const all = pending.all();
+      return Effect.tap(workWith(all)(sql), () =>
+        Effect.sync(() => {
+          pending.remove(all);
+        }),
+      );
+    });
 
-const withoutShelf = (unsaved: SavedAnswers, asks: readonly KeyedAsk[]): Claimed => {
-  const wanted = new Set(keysOf(asks));
+const withoutShelf = (pending: PendingAnswers, asks: readonly KeyedAsk[]): Claimed => {
+  const saved = pipe(
+    asks,
+    Arr.map(({ key }) => Option.map(pending.answerFor(key), (answer) => [key, answer] as const)),
+    Arr.getSomes,
+    Rec.fromEntries,
+  );
   return {
-    saved: pipe(
-      unsaved,
-      Rec.filter((_answer, key) => wanted.has(key)),
-    ),
+    saved,
     mine: pipe(
       asks,
-      Arr.filter(({ key }) => !Rec.has(unsaved, key)),
+      Arr.filter(({ key }) => !Rec.has(saved, key)),
     ),
     others: [],
   };
 };
 
 const claimIn =
-  (keeper: Keeper) =>
+  ({ owner, answersAt }: Keeper) =>
   ({ cwd, asks, holdMs }: ClaimRequest): Effect.Effect<Claimed, never, StoreServices | Troubles> =>
     Effect.suspend(() => {
-      const folder = keeper.answersAt(cwd);
-      const unsaved = MutableRef.get(folder.unsaved);
-      return withShelf(folder.shelf, {
-        work: claim({ owner: keeper.owner, unsaved, asks, holdMs }),
+      const { shelf, pending } = answersAt(cwd);
+      return withShelf(shelf, {
+        work: writingAll(pending, (all) => claim({ owner, pending: all, asks, holdMs })),
         patienceMs: Math.min(LONGEST_WAIT_MS, holdMs * SHARE_OF_HOLD),
       }).pipe(
         Effect.flatMap(noted),
-        Effect.map(
-          Option.match({
-            onNone: () => withoutShelf(MutableRef.get(folder.unsaved), asks),
-            onSome: (claimed) => {
-              forget(folder, unsaved);
-              return claimed;
-            },
-          }),
-        ),
+        Effect.map(Option.getOrElse(() => withoutShelf(pending, asks))),
       );
     });
 
-const saveIn =
-  (keeper: Keeper) =>
-  ({ cwd, answers, done }: SaveRequest): Effect.Effect<void, never, StoreServices | Troubles> =>
+const writePending =
+  ({ owner }: Keeper) =>
+  ({ shelf, pending }: FolderAnswers): Effect.Effect<void, never, StoreServices | Troubles> =>
     Effect.suspend(() => {
-      const folder = keeper.answersAt(cwd);
-      MutableRef.update(folder.unsaved, (rest) => ({ ...rest, ...answers }));
-      return withShelf(folder.shelf, {
-        work: saveAnswers({ owner: keeper.owner, answers, done }),
+      if (pending.isEmpty()) {
+        return Effect.void;
+      }
+      return withShelf(shelf, {
+        work: writingAll(pending, (all) => saveAnswers({ owner, pending: all })),
         patienceMs: LONGEST_WAIT_MS,
-      }).pipe(
-        Effect.flatMap(noted),
-        Effect.map(
-          Option.match({
-            onNone: Fn.constVoid,
-            onSome: () => {
-              forget(folder, answers);
-            },
-          }),
-        ),
-      );
+      }).pipe(Effect.flatMap(noted), Effect.asVoid);
     });
 
 const closeFolder =
   (keeper: Keeper) =>
-  ({ shelf, unsaved }: FolderAnswers): Effect.Effect<void, never, StoreServices | Troubles> =>
+  (folder: FolderAnswers): Effect.Effect<void, never, StoreServices | Troubles> =>
     Effect.gen(function* close() {
-      const answers = MutableRef.get(unsaved);
-      if (!Rec.isEmptyReadonlyRecord(answers)) {
-        wakeShelf(shelf);
-        yield* saveIn(keeper)({ cwd: shelf.cwd, answers, done: Rec.keys(answers) });
-      }
-      yield* closeShelf(shelf);
+      wakeShelf(folder.shelf);
+      yield* writePending(keeper)(folder);
+      yield* closeShelf(folder.shelf);
     });
 
 export class AnswerStore extends Context.Service<
@@ -181,11 +165,21 @@ export const answerStoreLayer = Layer.effect(
         Effect.provideContext(services),
       ),
     );
+    const toWrite = yield* Queue.unbounded<FolderAnswers>();
+    yield* Queue.take(toWrite).pipe(
+      Effect.flatMap(writePending(keeper)),
+      Effect.forever,
+      Effect.forkScoped,
+    );
     return {
       claim: (request): Effect.Effect<Claimed> =>
         Effect.provideContext(claimIn(keeper)(request), services),
-      save: (request): Effect.Effect<void> =>
-        Effect.provideContext(saveIn(keeper)(request), services),
+      save: ({ cwd, ...settled }): Effect.Effect<void> =>
+        Effect.suspend(() => {
+          const folder = keeper.answersAt(cwd);
+          folder.pending.add(settled);
+          return Queue.offer(toWrite, folder);
+        }),
     };
   }),
 );

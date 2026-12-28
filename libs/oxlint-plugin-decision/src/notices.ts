@@ -16,3 +16,9 @@ export const warnOnce = (notice: string, message: string): void => {
     Effect.runFork(Console.warn(`${TOOL_NAME}: ${message}`));
   }
 };
+
+export const warnOfTroubles = (troubles: readonly string[]): void => {
+  for (const trouble of troubles) {
+    warnOnce(trouble, trouble);
+  }
+};

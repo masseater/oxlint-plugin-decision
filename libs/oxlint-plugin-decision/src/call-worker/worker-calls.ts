@@ -18,17 +18,17 @@ export interface WorkerReply {
 /** @hime5 oxlint-plugin-decision.worker-calls.service */
 interface WorkerService {
   readonly settle: (call: JobsCall) => Promise<WorkerReply>;
-  readonly close: Effect.Effect<void>;
+  readonly close: Effect.Effect<WorkerReply["troubles"]>;
 }
-
-/** @hime5 oxlint-plugin-decision.worker-calls.nothing-settled */
-const NOTHING_SETTLED: WorkerReply = { settled: {}, troubles: [], tookMs: 0 };
 
 export const serveCalls = ({ settle, close }: WorkerService): void => {
   runAsWorker((call: WorkerCall): Promise<WorkerReply> => {
     if (call.kind === "jobs") {
       return settle(received(call));
     }
-    return close.pipe(Effect.as(NOTHING_SETTLED), Effect.runPromise);
+    return close.pipe(
+      Effect.map((troubles) => ({ settled: {}, troubles, tookMs: 0 })),
+      Effect.runPromise,
+    );
   });
 };

@@ -3,6 +3,7 @@ import { Effect, Function as Fn, MutableRef, Option, Predicate } from "effect";
 import { startWorkerThread } from "synckit";
 
 import type { NoAnswer } from "#/ask/index.ts";
+import { warnOfTroubles } from "#/notices.ts";
 import { nowMs } from "#/now-ms.ts";
 import { runOrElse } from "#/run-or-else.ts";
 import { workerFile } from "#/worker-file.ts";
@@ -31,10 +32,8 @@ const workers = new Map<number, Resting | Running>();
 const closeWorkers = (): void => {
   for (const worker of workers.values()) {
     if (worker.kind === "answered") {
-      const closing = Effect.sync(() => {
-        worker.call({ kind: "close" });
-      });
-      runOrElse(Fn.constVoid)(closing);
+      const closing = Effect.sync(() => worker.call({ kind: "close" }).troubles);
+      warnOfTroubles(closing.pipe(runOrElse((): readonly string[] => [])));
     }
   }
 };

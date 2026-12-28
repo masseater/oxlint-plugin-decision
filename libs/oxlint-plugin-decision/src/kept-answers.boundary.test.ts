@@ -85,6 +85,20 @@ const parallelRuns = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.kept-answers.thousands */
+const THOUSANDS = 8000;
+
+const thousandsAtOnce = Effect.fn(function* test() {
+  const statements = Arr.makeBy(THOUSANDS, (row) => `log(${String(row)});`);
+  const { lintProject } = yield* keptProject(
+    { "a.js": pipe(statements, Arr.join("\n")) },
+    findsLogs,
+    { ...SETUP, model: "cloudflare/@cf/cloudflare/clef-flash", timeoutMs: 20_000 },
+  );
+  const { run, seen } = yield* lintProject;
+  deepStrictEqual(seen, { findings: THOUSANDS, asked: THOUSANDS }, run.stderr);
+});
+
 const lateAnswer = Effect.fn(function* test() {
   const { lintProject } = yield* keptProject(
     { "a.js": "log(1);\n", "b.js": "log(2);\n" },
@@ -107,6 +121,8 @@ layer(nodeServices, { excludeTestServices: true })("a saved answer", (it) => {
   it.effect("is asked for once when a file repeats the code", repeatedCalls);
 
   it.effect("is asked for once by runs that work at the same time", parallelRuns);
+
+  it.effect("costs no other answer its time when thousands come at once", thousandsAtOnce);
 
   it.effect("is kept when it comes after the time of its file", lateAnswer);
 });
@@ -228,6 +244,29 @@ const savedAtTheEnd = Effect.fn(function* test() {
   assertInclude(second.run.stderr, NOT_SAVED);
 });
 
+/** @hime5 oxlint-plugin-decision.test.kept-answers.lock-once-asked */
+const lockOnceAsked = Effect.gen(function* lockOnceAsked() {
+  const wasAsked = yield* Latch.make();
+  const held = yield* Latch.make();
+  const reply: Replier = (received) =>
+    Effect.andThen(wasAsked.open, Effect.andThen(held.await, findsLogs(received)));
+  const hold = Effect.fn(function* hold(cwd: string) {
+    const lock = whileLocked(cwd, Effect.andThen(held.open, Effect.never));
+    yield* wasAsked.await.pipe(Effect.andThen(lock), Effect.forkScoped);
+  });
+  return { reply, hold };
+});
+
+const lockedWhenAnswered = Effect.fn(function* test() {
+  const { reply, hold } = yield* lockOnceAsked;
+  const setup = { ...SETUP, timeoutMs: 900 };
+  const { cwd, lintProject } = yield* keptProject({ "a.js": "log(1);\n" }, reply, setup);
+  yield* hold(cwd);
+  const { run, seen } = yield* lintProject;
+  deepStrictEqual(seen, { findings: 1, asked: 1 }, outputOf(run));
+  assertInclude(run.stderr, NOT_SAVED);
+});
+
 layer(nodeServices, { excludeTestServices: true })("the file with the saved answers", (it) => {
   it.effect("stops no rule when it has no folder to be in", withoutFolder);
 
@@ -240,6 +279,8 @@ layer(nodeServices, { excludeTestServices: true })("the file with the saved answ
   it.effect("is used again when its folder can be made", usableAgain);
 
   it.effect("stops no rule when another program holds it", lockedDatabase);
+
+  it.effect("holds up no answer when another program holds it", lockedWhenAnswered);
 
   it.effect("gets the answers at the end when it is free by then", savedAtTheEnd);
 });

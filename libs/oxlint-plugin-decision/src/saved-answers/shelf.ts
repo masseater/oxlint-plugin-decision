@@ -177,7 +177,8 @@ const repair = (cwd: string): Effect.Effect<unknown, StoreError, StoreServices> 
     Effect.catchDefect(() => Effect.void),
   );
 
-type Work<Value> = (sql: SqlClient.SqlClient) => Effect.Effect<Value, SqlError.SqlError>;
+/** @internal */
+export type Work<Value> = (sql: SqlClient.SqlClient) => Effect.Effect<Value, SqlError.SqlError>;
 
 interface Use<Value> {
   readonly work: Work<Value>;
