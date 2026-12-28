@@ -24,6 +24,8 @@
     "directory": "libs/oxlint-plugin-decision"
   },
   "files": [
+    "LICENSE",
+    "README.md",
     "dist",
     "skills"
   ],

@@ -8,6 +8,8 @@ import { answering, no } from "@r_masseater/oxlint-trial/replies";
 import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Path, pipe } from "effect";
 
+import { exclusiveStatus } from "./exclusive-status.ts";
+
 /** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.may-hold-flags */
 const MAY_HOLD_FLAGS: readonly string[] = [
   "interface Load { isLoading: boolean; isError: boolean }",
@@ -35,7 +37,7 @@ const asksOnlyAboutFlags = Effect.fn(function* test() {
   const { env, asked } = yield* fakeProvider(answering(no));
   const config = {
     jsPlugins: [path.join(import.meta.dirname, "../dist/plugin.mjs")],
-    rules: { "decision-preset/exclusive-status": "error" },
+    rules: { [`decision-preset/${exclusiveStatus.id}`]: "error" },
   };
   const cwd = yield* makeFolder({
     "oxlint.config.ts": `export default ${toJson(config)};\n`,
