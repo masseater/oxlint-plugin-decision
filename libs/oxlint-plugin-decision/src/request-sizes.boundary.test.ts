@@ -211,6 +211,25 @@ const inLittleMemory = Effect.fn(function* test({
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.request-sizes.bundle */
+const BUNDLE = { calls: 9000, callChars: 330 };
+
+const reportsABundle = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(answering(yes));
+  const lines = Arr.makeBy(BUNDLE.calls, (index) => `${callOf(index, BUNDLE.callChars)};\n`);
+  const setup = {
+    model: JEV.model,
+    rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } }],
+  };
+  const files = { "bundle.js": pipe(lines, Arr.join("")), "small.js": "log(1);\n" };
+  const run = yield* lintOnce({ files, setup, env });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { findings: placesIn(run).length, requests: length, stderr: run.stderr },
+    { findings: Num.increment(BUNDLE.calls), requests: 1, stderr: "" },
+  );
+});
+
 /** @hime5 oxlint-plugin-decision.test.request-sizes.many-calls */
 const MANY_CALLS = 1000;
 
@@ -251,6 +270,11 @@ layer(nodeServices, { excludeTestServices: true })("one request holds", (it) => 
   it.effect(
     "no code longer than the model can read, which is reported in CI",
     reportsWhatFitsNowhere,
+  );
+
+  it.effect(
+    "no context longer than the model can read, however many matches share it",
+    reportsABundle,
   );
 
   it.effect.each(CASES)("$name or leaves the rest to the next one", fillsRequests);

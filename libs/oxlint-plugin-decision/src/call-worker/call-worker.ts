@@ -1,5 +1,5 @@
 import { reasonOf } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, pipe } from "effect";
+import { Array as Arr, Duration, Effect, pipe } from "effect";
 
 import type { NoAnswer } from "#/ask/index.ts";
 import { runOrElse } from "#/run-or-else.ts";
@@ -8,7 +8,7 @@ import { posted } from "./posted-jobs.ts";
 import type { JobsCall } from "./posted-jobs.ts";
 import { unanswered } from "./settled.ts";
 import type { WorkerReply } from "./worker-calls.ts";
-import { keepWorker, retireWorker, workerWith } from "./workers.ts";
+import { forgetWorker, keepWorker, retireWorker, workerWith } from "./workers.ts";
 
 /** @hime5 oxlint-plugin-decision.call-worker.margin-ms */
 const MARGIN_MS = 30_000;
@@ -28,12 +28,15 @@ const settledWithout = ({ jobs, leftMs }: JobsCall, noAnswer: NoAnswer): WorkerR
   tookMs: leftMs,
 });
 
-const noAnswerFrom = (thrown: unknown): NoAnswer => {
-  const message = reasonOf(thrown);
-  if (message === SYNCKIT_TIMEOUT) {
-    return { kind: "late", cause: { kind: "timeout" } };
+const giveUpWorker = (backstopMs: number, reason: string): NoAnswer => {
+  if (reason === SYNCKIT_TIMEOUT) {
+    forgetWorker(backstopMs);
+    const message = `it did not answer within ${Duration.format(Duration.millis(backstopMs))}`;
+    return { kind: "late", cause: { kind: "worker-failure", message } };
   }
-  return { kind: "failed", cause: { kind: "worker-failure", message } };
+  const cause = { kind: "worker-failure", message: reason } as const;
+  retireWorker(backstopMs, cause);
+  return { kind: "failed", cause };
 };
 
 export const callWorker = (call: JobsCall): WorkerReply => {
@@ -48,12 +51,6 @@ export const callWorker = (call: JobsCall): WorkerReply => {
     return reply;
   });
   return settling.pipe(
-    runOrElse((thrown) => {
-      const noAnswer = noAnswerFrom(thrown);
-      if (noAnswer.kind === "failed") {
-        retireWorker(backstopMs, noAnswer.cause);
-      }
-      return settledWithout(call, noAnswer);
-    }),
+    runOrElse((thrown) => settledWithout(call, giveUpWorker(backstopMs, reasonOf(thrown)))),
   );
 };

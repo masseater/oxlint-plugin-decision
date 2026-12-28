@@ -83,12 +83,16 @@ export const keepWorker = (backstopMs: number, { call }: Running): void => {
   workers.set(backstopMs, { kind: "answered", call });
 };
 
+export const forgetWorker = (backstopMs: number): void => {
+  workers.delete(backstopMs);
+};
+
 const hasAnswered = (backstopMs: number): boolean =>
   Option.exists(Option.fromUndefinedOr(workers.get(backstopMs)), ({ kind }) => kind === "answered");
 
 export const retireWorker = (backstopMs: number, cause: NoAnswer["cause"]): void => {
   if (hasAnswered(backstopMs)) {
-    workers.delete(backstopMs);
+    forgetWorker(backstopMs);
   } else {
     workers.set(backstopMs, { kind: "resting", cause, until: nowMs() + REST_MS });
   }

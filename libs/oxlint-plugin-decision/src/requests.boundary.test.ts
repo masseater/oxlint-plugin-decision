@@ -84,6 +84,15 @@ const PROVIDERS = [
     bodies: OF_THE_FILE,
   },
   {
+    model: "openrouter/~typesafe/jev-latest",
+    sentAs: {
+      path: "/api/v1/decisions",
+      authorization: "Bearer openrouter-key",
+      model: "~typesafe/jev-latest",
+    },
+    bodies: OF_THE_FILE,
+  },
+  {
     model: "openrouter/acme/decider",
     sentAs: {
       path: "/api/v1/decisions",

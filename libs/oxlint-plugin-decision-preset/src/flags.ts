@@ -53,6 +53,12 @@ const DECLARING_KEYS: ReadonlySet<string> = new Set([
   "returnType",
 ]);
 
+/** @hime5 oxlint-plugin-decision-preset.flags.type-lists */
+const TYPE_LISTS: ReadonlySet<string> = new Set([
+  "TSTypeParameterDeclaration",
+  "TSTypeParameterInstantiation",
+]);
+
 /** @hime5 oxlint-plugin-decision-preset.flags.owned */
 interface Owned {
   readonly node: SyntaxNode;
@@ -63,8 +69,7 @@ const isNode = (value: unknown): value is SyntaxNode =>
   Predicate.hasProperty(value, "type") && Predicate.isString(value.type);
 
 const isDeclared = (child: SyntaxNode, key: string, parent: SyntaxNode): boolean =>
-  DECLARING_TYPES.has(child.type) ||
-  (DECLARING_KEYS.has(key) && parent.type !== "TSTypeParameterInstantiation");
+  DECLARING_TYPES.has(child.type) || (DECLARING_KEYS.has(key) && !TYPE_LISTS.has(parent.type));
 
 const ownerIn = (
   { node: parent, owner }: Owned,
@@ -74,7 +79,7 @@ const ownerIn = (
   if (isDeclared(child, key, parent)) {
     return Option.some(child);
   }
-  if (child.type === "BlockStatement") {
+  if (["BlockStatement", "TSTypeParameterDeclaration"].includes(child.type)) {
     return Option.none();
   }
   return owner;
@@ -127,8 +132,9 @@ const isFlag = (node: SyntaxNode): boolean =>
       ({ callee }) => isCalledFlag(callee) || holdsState(callee),
     ),
     Match.when({ type: "VariableDeclarator" }, ({ init }) => isFlagValue(init)),
-    Match.when(
+    Match.whenOr(
       { type: "AssignmentExpression", operator: "=" },
+      { type: "AssignmentPattern" },
       ({ right }) => right.type !== "LogicalExpression" && isFlagValue(right),
     ),
     Match.when(

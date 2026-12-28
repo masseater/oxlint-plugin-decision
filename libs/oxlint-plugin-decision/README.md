@@ -107,6 +107,7 @@ These variables are optional.
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare go through, `default` when it is not set    |
 | `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                             |
+| `NODE_USE_ENV_PROXY`                                                  | `1` makes Node.js send the requests through the proxy in `HTTPS_PROXY`, which it ignores otherwise                                      |
 | `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another HTTP endpoint that serves the same API, without a user name, password, query or fragment in the URL. Redirects are not followed |
 
 Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.

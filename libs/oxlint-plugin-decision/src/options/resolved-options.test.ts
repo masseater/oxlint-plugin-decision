@@ -97,9 +97,13 @@ const ruleOf = (rule: WrittenRule): DecisionRule => ({
   id: rule.id,
 });
 
+/** @hime5 oxlint-plugin-decision.test.resolved-options.of-another-folder */
+const OF_ANOTHER_FOLDER: Written = { timeoutMs: 90_001, model: ["typesafe/jev-1.12.0"] };
+
 const resolvedBy = ({ code, settings, rules }: Plan): Expected => {
   const checked = checkedRules(pipe(rules, Arr.map(ruleOf)));
   const optionsFor = optionsFrom(untyped(code));
+  optionsFor(OF_ANOTHER_FOLDER);
   const { timeoutMs, ruleFor } = optionsFor(settings);
   return {
     timeoutMs,
@@ -263,7 +267,7 @@ oracleProperty<Plan, Expected | typeof REFUSED>({
   owns: ["src/options/resolved-options.ts#optionsFrom"],
   law: {
     statement:
-      "An option comes from the settings, else from the code, else from the documented default. The model of a rule wins over the model of the plugin, and every listed model is asked once in the listed order. A plugin without rules, two rules with one id and a model that is not a decision model are refused.",
+      "An option comes from the settings, else from the code, else from the documented default. The model of a rule wins over the model of the plugin, and every listed model is asked once in the listed order. The settings of one config do not affect the files of another. A plugin without rules, two rules with one id and a model that is not a decision model are refused.",
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "Up to three rules, up to three models in a list and the models listed in this file.",
   },

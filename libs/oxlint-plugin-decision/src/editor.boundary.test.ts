@@ -2,7 +2,7 @@ import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { startEditor } from "@r_masseater/oxlint-trial/editor";
-import { makeProject } from "@r_masseater/oxlint-trial/project";
+import { lint, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
 import { savedAnswersIn } from "@r_masseater/oxlint-trial/saved-answers";
@@ -26,7 +26,7 @@ const editorWith = Effect.fn(function* editorWith(
   const project = yield* makeProject({ files: {}, setup: { ...setup, rules: [LOG_RULE] } });
   const cwd = yield* fs.makeTempDirectoryScoped();
   const editor = yield* startEditor({ project, cwd, env: { ...env, ...variables } });
-  return { ...editor, project, cwd, asked: asked.pipe(Effect.map(({ length }) => length)) };
+  return { ...editor, project, cwd, env, asked: asked.pipe(Effect.map(({ length }) => length)) };
 });
 
 const inTheProject = Effect.fn(function* test() {
@@ -58,6 +58,22 @@ const askedAnew = Effect.fn(function* test({ at }: (typeof DELETED)[number]) {
   const once = { reports: [REPORT], isSaved: true, asked: 1 };
   const twice = { ...once, asked: 2 };
   deepStrictEqual({ before, after }, { before: [once, once], after: [twice, twice] });
+});
+
+const savesInTheNewFile = Effect.fn(function* test() {
+  const fs = yield* FileSystem.FileSystem;
+  const { open, project, env, asked } = yield* editorWith(saysYes);
+  const lintInATerminal = Effect.fnUntraced(function* lintInATerminal(code: string) {
+    yield* fs.writeFileString(`${project}/terminal.js`, code);
+    yield* lint(project, { env });
+    return yield* asked;
+  });
+  yield* open("a.js", "log(1);\n");
+  yield* fs.remove(savedAnswersIn(project).folder, { recursive: true });
+  const afterDeletion = yield* lintInATerminal("log(1);\n");
+  yield* open("b.js", "log(2);\n");
+  const afterTheEditor = yield* lintInATerminal("log(2);\n");
+  deepStrictEqual({ afterDeletion, afterTheEditor }, { afterDeletion: 2, afterTheEditor: 3 });
 });
 
 /** @hime5 oxlint-plugin-decision.test.editor.too-many */
@@ -99,6 +115,8 @@ layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
   it.effect("answers are saved in the project of the open file", inTheProject);
 
   it.effect.each(DELETED)("answers are asked for and saved anew once $name is deleted", askedAnew);
+
+  it.effect("answers are saved for the terminal that made the file anew", savesInTheNewFile);
 
   it.effect("an answer that came late is used in the file linted meanwhile", answeredLate);
 

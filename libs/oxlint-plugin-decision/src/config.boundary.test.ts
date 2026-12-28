@@ -10,7 +10,7 @@ import { findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lint, lintOnce, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { yes, answering } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, pipe } from "effect";
+import { Array as Arr, Effect, Option, Struct, pipe } from "effect";
 
 import { defineDecisionRule } from "./index.ts";
 
@@ -57,6 +57,11 @@ const goodRule = defineDecisionRule({
   question: "Is it bad?",
   cutoffOffset: -0.1,
 });
+
+const WITHOUT_ID = Struct.omit(goodRule, ["id"]);
+
+/** @hime5 oxlint-plugin-decision.test.config.not-defined */
+const NOT_DEFINED = Option.getOrUndefined(Arr.head(Arr.empty<object>()));
 
 /** @hime5 oxlint-plugin-decision.test.config.whole-file */
 const WHOLE_FILE =
@@ -129,6 +134,16 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
     "two rules share an id",
     { rules: [goodRule, { ...goodRule, target: "jsx", question: "Other?" }] },
     'oxlint-plugin-decision: rule id "a" is used more than once',
+  ],
+  [
+    "two rules have no id",
+    { rules: [WITHOUT_ID, WITHOUT_ID] },
+    'invalid rule "undefined": Missing key\n  |   at ["id"]',
+  ],
+  [
+    "a rule is not defined",
+    { rules: [goodRule, NOT_DEFINED] },
+    'invalid rule "undefined": Expected object',
   ],
   [
     "a model names an unknown provider",
