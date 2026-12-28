@@ -135,7 +135,7 @@ const sendUntilAnswered = (
     Option.match(rests.at(toSend.endpoint, nowMs()), {
       onNone: () =>
         send(toSend).pipe(Effect.matchEffect({ onFailure: again, onSuccess: Effect.succeed })),
-      onSome: (cause) => Effect.fail<NoAnswer>({ kind: "resting", cause }),
+      onSome: (cause) => Effect.fail<NoAnswer>({ kind: "failed", cause }),
     }),
   );
 };

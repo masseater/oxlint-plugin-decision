@@ -45,7 +45,7 @@ export type NoAnswerCause = {
 
 /** @hime5 oxlint-plugin-decision.no-answer.no-answer */
 export interface NoAnswer {
-  readonly kind: "failed" | "late" | "resting";
+  readonly kind: "failed" | "late";
   readonly cause: NoAnswerCause;
 }
 

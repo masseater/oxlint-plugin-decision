@@ -104,7 +104,7 @@ const restingOnes = (jobs: Jobs): readonly [SettledByKey, Jobs] => {
   const [resting, open] = Arr.partition(jobs, (job) =>
     Option.match(rests.at(job.endpoint, now), {
       onNone: () => Result.fail(job),
-      onSome: (cause) => Result.succeed(unanswered(job.asks, { kind: "resting", cause })),
+      onSome: (cause) => Result.succeed(unanswered(job.asks, { kind: "failed", cause })),
     }),
   );
   return [Rec.fromEntries(pipe(resting, Arr.flatMap(Rec.toEntries))), open];

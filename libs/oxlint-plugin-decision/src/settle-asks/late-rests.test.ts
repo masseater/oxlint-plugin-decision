@@ -146,7 +146,7 @@ oracleProperty<readonly File[], readonly string[]>({
         }
         return pipe(
           resting,
-          Option.map((cause) => noAnswerReason({ kind: "resting", cause })),
+          Option.map((cause) => noAnswerReason({ kind: "failed", cause })),
           Option.getOrElse(() => ASKED),
         );
       }),

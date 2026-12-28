@@ -123,7 +123,7 @@ export const callWorker = (call: JobsCall): WorkerReply => {
   const settling = Effect.sync(() => {
     const worker = workerWith(backstopMs);
     if (worker.kind === "resting") {
-      return settledWithout(call, { kind: "resting", cause: worker.cause });
+      return settledWithout(call, { kind: "failed", cause: worker.cause });
     }
     const reply = worker.call(posted(call));
     workers.set(backstopMs, { ...worker, kind: "answered" });
