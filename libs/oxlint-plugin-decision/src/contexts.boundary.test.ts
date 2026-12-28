@@ -5,7 +5,7 @@ import { outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, no } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -130,7 +130,7 @@ const CASES = [
 
 const statesFor = Effect.fn(function* statesFor(source: string, rule: object) {
   const { env, requests } = yield* fakeProvider(answering(no));
-  const setup = { rules: [{ ...LOG_RULE, ...rule }] };
+  const setup = { maxSnippetChars: 20_000, rules: [{ ...LOG_RULE, ...rule }] };
   const run = yield* lintOnce({ files: { "a.js": source }, setup, env });
   const received = yield* requests;
   const states = pipe(
@@ -162,6 +162,12 @@ interface Commented {
   readonly sent: readonly string[];
 }
 
+/** @hime5 oxlint-plugin-decision.test.contexts.many */
+const MANY = 5000;
+
+/** @hime5 oxlint-plugin-decision.test.contexts.many-comments */
+const MANY_COMMENTS = Str.repeat(MANY)("//\n");
+
 /** @hime5 oxlint-plugin-decision.test.contexts.above */
 const ABOVE: readonly Commented[] = [
   { name: "a comment on the same line", source: `/* Runs. */${RUN}`, sent: [`/* Runs. */${RUN}`] },
@@ -174,6 +180,11 @@ const ABOVE: readonly Commented[] = [
     name: "a comment after other code",
     source: `// Opens.\nopen;\n// Runs.\n${RUN}`,
     sent: [`// Runs.\n${RUN}`],
+  },
+  {
+    name: "thousands of comments",
+    source: `${MANY_COMMENTS}${RUN}`,
+    sent: [`${MANY_COMMENTS}${RUN}`],
   },
   { name: "no comment before other code", source: `// Opens.\nopen;\n${RUN}`, sent: [] },
   { name: "no first line that names the program", source: `#!/usr/bin/env node\n${RUN}`, sent: [] },
