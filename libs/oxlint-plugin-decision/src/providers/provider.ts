@@ -9,8 +9,8 @@ export interface Route {
   readonly cwd: string;
 }
 
-/** @hime5 oxlint-plugin-decision.provider.system-one-call */
-export interface SystemOneCall {
+/** @hime5 oxlint-plugin-decision.provider.decision-call */
+export interface DecisionCall {
   readonly url: string;
   readonly model: string;
   readonly token: Redacted.Redacted;
@@ -30,5 +30,5 @@ export interface DecisionProvider {
   readonly call: (
     route: Route,
     model: string,
-  ) => Effect.Effect<SystemOneCall, Config.ConfigError, Callers>;
+  ) => Effect.Effect<DecisionCall, Config.ConfigError, Callers>;
 }

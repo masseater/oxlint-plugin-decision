@@ -2,27 +2,27 @@ import { Effect, Option, Schema, String as Str, pipe } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 
-import type { SystemOneCall } from "./provider.ts";
+import type { DecisionCall } from "./provider.ts";
 import { errorMessageOf, failedBecause, httpFailure, networkFailure } from "./send-failure.ts";
 import type { SendFailure } from "./send-failure.ts";
 import type { WireRequest } from "./wire.ts";
 
-/** @hime5 oxlint-plugin-decision.system-one.first-redirect */
+/** @hime5 oxlint-plugin-decision.decision-call.first-redirect */
 const FIRST_REDIRECT = 300;
 
-/** @hime5 oxlint-plugin-decision.system-one.decisions-schema */
+/** @hime5 oxlint-plugin-decision.decision-call.decisions */
 const Decisions = Schema.Struct({
   model: Schema.optional(Schema.String),
   answers: Schema.Record(Schema.String, Schema.Unknown),
 });
 
-/** @hime5 oxlint-plugin-decision.system-one.envelope-schema */
+/** @hime5 oxlint-plugin-decision.decision-call.envelope */
 const Envelope = Schema.Struct({ result: Decisions });
 
-/** @hime5 oxlint-plugin-decision.system-one.error-status */
+/** @hime5 oxlint-plugin-decision.decision-call.error-status */
 const ErrorStatus = Schema.Struct({ error: Schema.Struct({ code: Schema.Int }) });
 
-/** @hime5 oxlint-plugin-decision.system-one.decision-response */
+/** @hime5 oxlint-plugin-decision.decision-call.decision-response */
 export interface DecisionResponse {
   readonly model: string;
   readonly answers: Readonly<Record<string, unknown>>;
@@ -38,7 +38,7 @@ const decodeBody = Schema.decodeOption(Schema.fromJsonString(Schema.Unknown));
 
 const responseIn = (
   body: unknown,
-  reply: SystemOneCall["reply"],
+  reply: DecisionCall["reply"],
   askedModel: string,
 ): Effect.Effect<DecisionResponse, Schema.SchemaError> => {
   if (reply === "enveloped") {
@@ -65,7 +65,7 @@ const statusIn = (body: unknown, status: number): number =>
 
 const readResponse = Effect.fn(function* readResponse(
   response: HttpClientResponse.HttpClientResponse,
-  reply: SystemOneCall["reply"],
+  reply: DecisionCall["reply"],
   askedModel: string,
 ) {
   const text = yield* Effect.mapError(response.text, networkFailure);
@@ -80,8 +80,8 @@ const readResponse = Effect.fn(function* readResponse(
 });
 
 /** @internal */
-export const sendSystemOne = (
-  { url, model, token, headers, reply }: SystemOneCall,
+export const sendDecisionCall = (
+  { url, model, token, headers, reply }: DecisionCall,
   request: WireRequest,
   askedModel: string,
 ): Effect.Effect<DecisionResponse, SendFailure, HttpClient.HttpClient> =>
