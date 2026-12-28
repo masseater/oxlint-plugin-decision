@@ -12,6 +12,7 @@ import {
 
 import { AppContexts } from "#/providers/app-context.ts";
 import { baseUrlFrom } from "#/providers/base-url.ts";
+import { credentialFrom } from "#/providers/credential.ts";
 import type { DecisionProvider } from "#/providers/provider.ts";
 import { snippetWires } from "#/providers/wire.ts";
 import { TOOL_NAME } from "#/tool-name.ts";
@@ -27,7 +28,7 @@ const DEFAULT_GATEWAY = "default";
 
 /** @hime5 oxlint-plugin-decision.cloudflare.settings */
 const settings = Config.all({
-  token: Config.Redacted(API_TOKEN),
+  token: credentialFrom(API_TOKEN),
   gateway: Config.NonEmptyString("CLOUDFLARE_AI_GATEWAY_ID").pipe(
     Config.withDefault(DEFAULT_GATEWAY),
   ),

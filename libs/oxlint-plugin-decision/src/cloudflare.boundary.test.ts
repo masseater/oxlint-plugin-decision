@@ -77,6 +77,11 @@ const enablesLogCollection = Effect.fn(function* test() {
   deepStrictEqual(sent, [{ ...DEFAULT_REQUEST, collectLog: "true" }]);
 });
 
+const trimsTheToken = Effect.fn(function* test() {
+  const sent = yield* requestWith({ CLOUDFLARE_API_TOKEN: " cloudflare-token\n" });
+  deepStrictEqual(sent, [DEFAULT_REQUEST]);
+});
+
 const refusesAnUnclearSwitch = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(saysYes);
   const run = yield* lintOnce({
@@ -191,6 +196,8 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   it.effect("reports a yes answer", reportsYes);
 
   it.effect("asks the Workers AI decision model directly", sendsTheGatewayRequest);
+
+  it.effect("sends the token without the space around it", trimsTheToken);
 
   it.effect(
     "enables AI Gateway log collection when CLOUDFLARE_AI_GATEWAY_COLLECT_LOG is true",

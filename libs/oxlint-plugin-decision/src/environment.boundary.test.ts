@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -194,6 +194,19 @@ const failsForTheKey = Effect.fn(function* test({ name, model, unset, missing }:
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.environment.broken-keys */
+const BROKEN_KEYS = [
+  { name: "TYPESAFE_API_KEY", model: "typesafe/jev-latest" },
+  { name: "OPENROUTER_API_KEY", model: "openrouter/acme/decider" },
+  { name: "CLOUDFLARE_API_TOKEN", model: "cloudflare/@cf/cloudflare/clef-flash" },
+] as const;
+
+const namesTheBrokenKey = Effect.fn(function* test({ name, model }: (typeof BROKEN_KEYS)[number]) {
+  const { run, requests } = yield* lintWith({ [name]: "first\nsecond" }, { model });
+  deepStrictEqual({ exit: run.exit, requests }, { exit: "passed", requests: 0 });
+  assertInclude(run.stderr, `${name} holds a character that is not printable ASCII`);
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.two-files */
 const TWO_FILES = { ...FILES, "b.js": "log(3);\n" };
 
@@ -235,6 +248,8 @@ layer(nodeServices, { excludeTestServices: true })("without the credentials", (i
   it.effect.each(CREDENTIALS)("$missing a run in CI warns when ci is skip", warnsAboutTheKey);
 
   it.effect.each(CREDENTIALS)("$missing a run in CI fails when ci is fail", failsForTheKey);
+
+  it.effect.each(BROKEN_KEYS)("$name with a line break is named and not sent", namesTheBrokenKey);
 
   it.effect("a run says once for each provider what is missing", saysItOnce);
 });
