@@ -1,0 +1,36 @@
+{
+  "name": "@r_masseater/oxlint-trial",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Runs a decision plugin in a real oxlint against a fake decision provider, for the tests of this repository.",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "imports": {
+    "#/*": "./src/*"
+  },
+  "exports": {
+    "./editor": "./src/editor.ts",
+    "./explanations": "./src/explanations.ts",
+    "./findings": "./src/findings.ts",
+    "./project": "./src/project.ts",
+    "./provider": "./src/provider.ts",
+    "./replies": "./src/replies.ts",
+    "./saved-answers": "./src/saved-answers.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@effect/platform-node-shared": "catalog:",
+    "@effect/sql-sqlite-node": "catalog:",
+    "@r_masseater/quinvaro": "catalog:",
+    "effect": "catalog:stack",
+    "oxlint": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "vite-plus": "catalog:stack"
+  },
+  "engines": {
+    "node": ">=26.13.1"
+  }
+}
