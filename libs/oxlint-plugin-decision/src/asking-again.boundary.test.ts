@@ -97,7 +97,10 @@ const withoutAnAnswer = Effect.fn(function* test() {
   const reply = yield* inTurn([overloaded], () => Effect.never);
   const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 2000 });
   deepStrictEqual(seen, { findings: 0, requests: 2 });
-  assertInclude(run.stderr, "did not answer about some code, so it passes: http 503: overloaded");
+  assertInclude(
+    run.stderr,
+    "about some code, so it passes: typesafe/jev-latest: http 503: overloaded",
+  );
 });
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.one-second */

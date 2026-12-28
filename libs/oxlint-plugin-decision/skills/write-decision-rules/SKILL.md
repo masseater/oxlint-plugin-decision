@@ -153,7 +153,7 @@ When the `CI` variable is set to anything but `0`, `false`, `off` or `no`, the d
 - `ci: "fail"`: ask in CI, and fail the run when credentials are missing or a question gets no answer. The questions without an answer are a diagnostic of their own with the reason, next to the findings of the other questions. A provider answer that says the credit or budget is spent (HTTP 402, 403 or 429) only warns.
 - `ci: "skip"`: ask in CI, but only warn about missing credentials and failed requests, as outside CI.
 
-Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes. The warning comes once for each reason and names the first file, such as `the decision model did not answer about some code, so it passes: timeout (first in src/a.ts)`. Code that the model cannot read at once is reported with every value.
+Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes. The warning comes once for each model and reason and names the first file, such as `the decision model did not answer about some code, so it passes: typesafe/jev-latest: timeout (first in src/a.ts)`. Code that the model cannot read at once is reported with every value.
 
 ### Run a rule only where an environment variable is set
 

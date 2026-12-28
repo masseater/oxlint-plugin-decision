@@ -116,6 +116,24 @@ const byTypedStatement = Effect.fn(function* test() {
   ]);
 });
 
+/** @hime5 oxlint-plugin-decision.test.selection.asserted-callees */
+const ASSERTED_CALLEES = "(one as Run)(1);\n(two satisfies Run)(2);\n(<Run>three)(3);\nfour!(4);\n";
+
+const byAssertedCallee = Effect.fn(function* test() {
+  const rule = defineDecisionRule({
+    ...CALL_RULE,
+    select: (_node, { name = "" }): boolean =>
+      ["one as Run", "two satisfies Run", "<Run>three", "four!"].includes(name),
+  });
+  const { snippets } = yield* snippetsSent("asserted.ts", ASSERTED_CALLEES, rule);
+  deepStrictEqual(snippets, [
+    "(<Run>three)(3)",
+    "(one as Run)(1)",
+    "(two satisfies Run)(2)",
+    "four!(4)",
+  ]);
+});
+
 const byCallee = Effect.fn(function* test() {
   const rule = defineDecisionRule({
     ...CALL_RULE,
@@ -256,6 +274,8 @@ layer(nodeServices, { excludeTestServices: true })("choosing what to ask about",
   it.effect("asks only about functions the selector picks by name", byName);
 
   it.effect("names a function without its type, however it is stored", byTypedName);
+
+  it.effect("names a callee with the type it is asserted to have", byAssertedCallee);
 
   it.effect("names a statement without the type of what it declares", byTypedStatement);
 

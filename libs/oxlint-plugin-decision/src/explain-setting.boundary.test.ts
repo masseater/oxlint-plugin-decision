@@ -49,7 +49,7 @@ oxlint-plugin-decision explain: a.js:1:14 [logs] typesafe/jev-latest 0ms
   state: 6 chars "load()"
   s0: (no answer)
     Consider only snippet "s0" in state.snippets. state.contexts.c0 shows the source around it; use it only to understand the snippet. Does this call log?
-  verdict: error: decider refused to answer
+  verdict: error: refused to answer, not reported
 oxlint-plugin-decision explain: a.js:3:1 [logs] typesafe/jev-latest (served typesafe/decider) cached=no 0ms
   state: 23 chars "log(user, user.email)"
   s0: yes=0.95

@@ -24,6 +24,8 @@ export CLOUDFLARE_ACCOUNT_ID="..."
 export CLOUDFLARE_API_TOKEN="..."   # an account API token with Workers AI Read
 ```
 
+`vp` is the CLI of [Vite+](https://viteplus.dev/guide); `pnpm add -D` and `npm install -D` take the same package names.
+
 Without the two variables, the plugin warns once and reports nothing.
 
 ## Write your rules
@@ -103,7 +105,7 @@ These variables are optional.
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare go through, `default` when it is not set |
 | `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                          |
-| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another endpoint that serves the same API                                                                                            |
+| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another HTTP endpoint that serves the same API, without a user name or password in the URL                                           |
 
 Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
 

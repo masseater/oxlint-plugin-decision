@@ -90,8 +90,9 @@ const explainedOutcomeOf = (
   { outcome }: Judged,
   asked: readonly SettledAsk[],
 ): Explanation["outcome"] => {
-  if (outcome.kind === "unanswered") {
-    return { kind: "unanswered", error: noAnswerReason(outcome.noAnswer) };
+  if ("noAnswer" in outcome) {
+    const error = noAnswerReason(outcome.noAnswer);
+    return { kind: "unanswered", error, reported: outcome.kind === "unreadable" };
   }
   return {
     kind: "answered",

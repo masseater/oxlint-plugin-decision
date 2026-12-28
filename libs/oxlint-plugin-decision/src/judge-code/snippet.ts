@@ -78,7 +78,9 @@ const onlyDeclaredBy = (statement: SyntaxNode): SyntaxNode =>
       }
       return statement;
     }),
-    Match.when({ type: "ExpressionStatement" }, ({ expression }) => expression),
+    Match.when({ type: Match.is("ChainExpression", "ExpressionStatement") }, ({ expression }) =>
+      onlyDeclaredBy(expression),
+    ),
     Match.orElse(() => statement),
   );
 
@@ -117,9 +119,10 @@ const linesAround = (
   node: SyntaxNode,
   { before = DEFAULT_LINES, after = DEFAULT_LINES }: LinesAround,
 ): string => {
-  const { line } = sourceCode.getLocFromIndex(startOf(node));
+  const named = snippetNodeFor(node);
+  const { line } = sourceCode.getLocFromIndex(startOf(named));
   const linesAbove = Math.max(NO_LINE, Num.decrement(line) - before);
-  const shown = sourceCode.lines.slice(linesAbove, node.loc.end.line + after);
+  const shown = sourceCode.lines.slice(linesAbove, named.loc.end.line + after);
   return linesText(numbered(shown, linesAbove));
 };
 
@@ -135,6 +138,7 @@ const leads = (node: SyntaxNode, parent: SyntaxNode): boolean =>
         type: Match.is(
           ...TYPED_TYPES,
           "AwaitExpression",
+          "ChainExpression",
           "ExportDefaultDeclaration",
           "ExportNamedDeclaration",
           "ExpressionStatement",
@@ -149,10 +153,10 @@ const leads = (node: SyntaxNode, parent: SyntaxNode): boolean =>
     Match.orElse(() => false),
   );
 
-const leadBy = (node: SyntaxNode): SyntaxNode =>
+const ledFrom = (node: SyntaxNode): readonly SyntaxNode[] =>
   Option.fromNullishOr(node.parent).pipe(
     Option.filter((parent) => leads(node, parent)),
-    Option.match({ onNone: () => node, onSome: leadBy }),
+    Option.match({ onNone: () => [node], onSome: (parent) => [...ledFrom(parent), node] }),
   );
 
 const isAttached = ({ loc }: Comment, below: Token | Comment): boolean =>
@@ -192,10 +196,19 @@ const topCommentAbove = ({ sourceCode }: Context, first: Token): Option.Option<C
 
 const commentedSourceOf = (reporter: Context, node: SyntaxNode): Option.Option<Source> => {
   const named = snippetNodeFor(node);
-  const start = startOf(leadBy(named));
-  return Option.fromNullishOr(reporter.sourceCode.getTokenByRangeStart(start)).pipe(
-    Option.flatMap((first) => topCommentAbove(reporter, first)),
-    Option.map((comment) => sourceBetween(reporter, { start: comment.start, end: named.end })),
+  const commentAbove = (led: SyntaxNode): Option.Option<Comment> =>
+    Option.fromNullishOr(reporter.sourceCode.getTokenByRangeStart(startOf(led))).pipe(
+      Option.flatMap((first) => topCommentAbove(reporter, first)),
+    );
+  return pipe(
+    [...ledFrom(named), node],
+    Arr.findFirst(commentAbove),
+    Option.map((comment) =>
+      sourceBetween(reporter, {
+        start: Math.min(comment.start, startOf(named)),
+        end: named.end,
+      }),
+    ),
   );
 };
 

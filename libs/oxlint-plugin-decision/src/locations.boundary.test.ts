@@ -265,6 +265,28 @@ const offersLines = Effect.fn(function* test() {
   deepStrictEqual(choices, [{ ...lines, ...UNKNOWN }]);
 });
 
+const pointsAtTheContext = Effect.fn(function* test() {
+  const small = Struct.omit(FILE_RULE, ["target", "letTheModelReadTheWholeFile"]);
+  const { requests } = yield* lintFile({
+    text: `${LOG_CALL}\n`,
+    setup: { rules: [{ ...small, context: { scope: "lines" } }] },
+    reply: answersBoth(yes(), callLine),
+  });
+  const received = yield* requests;
+  deepStrictEqual(
+    pipe(
+      received,
+      Arr.flatMap(({ asked }) => asked),
+      Arr.map(({ instructions }) =>
+        Str.includes(
+          "state.snippets.s0. state.contexts.c0 shows the source around it; use it only to understand the snippet. If it violates",
+        )(instructions),
+      ),
+    ),
+    [false, true],
+  );
+});
+
 /** @hime5 oxlint-plugin-decision.test.locations.long-file */
 interface LongFile {
   readonly lines: number;
@@ -352,6 +374,8 @@ layer(nodeServices, { excludeTestServices: true })("a location question", (it) =
   it.effect("that is too long costs only the line of the violation", tooLongToNumber);
 
   it.effect("offers each line that holds text", offersLines);
+
+  it.effect("says what the source around the match is for", pointsAtTheContext);
 
   it.effect.each(LONG_FILES)("offers $offered choices for $lines lines", offersRanges);
 

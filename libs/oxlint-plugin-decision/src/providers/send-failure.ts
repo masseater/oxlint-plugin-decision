@@ -18,7 +18,7 @@ const STATUS = {
 } as const;
 
 /** @hime5 oxlint-plugin-decision.send-failure.budget-words */
-const BUDGET_WORDS = /^.*(?:credit|budget|spend limit|allocation)/iu;
+const BUDGET_WORDS = /^.*(?:credit|budget|spend(?:ing)? limit|allocation|insufficient balance)/iu;
 
 /** @hime5 oxlint-plugin-decision.send-failure.key-limit-words */
 const KEY_LIMIT_WORDS = /^.*key limit exceeded/iu;
@@ -41,6 +41,14 @@ const ErrorBody = Schema.Union([
   Schema.Struct({ error: ErrorMessage }),
 ]);
 
+/** @hime5 oxlint-plugin-decision.send-failure.unsettled-spending */
+const UnsettledSpending = Schema.Struct({
+  limit_source: Schema.Literal("openrouter_in_flight_budget"),
+});
+
+/** @hime5 oxlint-plugin-decision.send-failure.unsettled-body */
+const UnsettledBody = Schema.Struct({ error: Schema.Struct({ metadata: UnsettledSpending }) });
+
 type HttpCause = Extract<NoAnswerCause, { readonly status: number }>;
 
 /** @hime5 oxlint-plugin-decision.send-failure.send-failure */
@@ -53,6 +61,8 @@ export interface SendFailure {
 const Coded = Schema.Struct({ code: Schema.String });
 
 const decodeCoded = Schema.decodeUnknownOption(Coded);
+
+const waitsForSpendingToSettle = Schema.is(UnsettledBody);
 
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
 
@@ -118,11 +128,6 @@ const retryAfterOf = ({
     Option.map((retryAfter) => Duration.toMillis(Headers.retryAfterDelay(retryAfter, nowMs()))),
   );
 
-const isBusy = (status: number): boolean =>
-  status === STATUS.requestTimeout ||
-  status === STATUS.tooManyRequests ||
-  status >= STATUS.firstServerError;
-
 /** @hime5 oxlint-plugin-decision.send-failure.failed-response */
 interface FailedResponse {
   readonly response: Pick<HttpClientResponse.HttpClientResponse, "headers">;
@@ -131,20 +136,29 @@ interface FailedResponse {
   readonly body: unknown;
 }
 
-const isBudgetSpent = (status: number, message: string): boolean =>
-  status === STATUS.paymentRequired ||
+type Refused = Omit<FailedResponse, "response">;
+
+const isBusy = ({ status, body }: Refused): boolean =>
+  waitsForSpendingToSettle(body) ||
+  status === STATUS.requestTimeout ||
+  status === STATUS.tooManyRequests ||
+  status >= STATUS.firstServerError;
+
+const isBudgetSpent = ({ status, body }: Refused, message: string): boolean =>
+  (status === STATUS.paymentRequired && !waitsForSpendingToSettle(body)) ||
   (status === STATUS.forbidden && KEY_LIMIT_WORDS.test(message)) ||
   ((status === STATUS.forbidden || status === STATUS.tooManyRequests) &&
     BUDGET_WORDS.test(message));
 
-const kindOf = (status: number, message: string, text: string): HttpCause["kind"] => {
+const kindOf = (refused: Refused, message: string): HttpCause["kind"] => {
+  const { status, text } = refused;
   if (status === STATUS.unauthorized) {
     return "unauthorized";
   }
-  if (isBudgetSpent(status, message)) {
+  if (isBudgetSpent(refused, message)) {
     return "out-of-budget";
   }
-  if (isBusy(status)) {
+  if (isBusy(refused)) {
     return "busy";
   }
   if (status === STATUS.payloadTooLarge || saysTooLong(text)) {
@@ -153,10 +167,10 @@ const kindOf = (status: number, message: string, text: string): HttpCause["kind"
   return "rejected";
 };
 
-export const httpFailure = ({ response, status, text, body }: FailedResponse): SendFailure => {
-  const message = Option.getOrElse(errorMessageOf(body), () => "request failed");
+export const httpFailure = ({ response, ...refused }: FailedResponse): SendFailure => {
+  const message = Option.getOrElse(errorMessageOf(refused.body), () => "request failed");
   return {
-    cause: { kind: kindOf(status, message, text), status, message },
+    cause: { kind: kindOf(refused, message), status: refused.status, message },
     retryAfterMs: retryAfterOf(response),
   };
 };

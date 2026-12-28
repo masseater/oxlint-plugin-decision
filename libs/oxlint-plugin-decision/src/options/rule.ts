@@ -53,18 +53,16 @@ const EnclosingKindSchema = Schema.Enum({
 } as const);
 
 /** @hime5 oxlint-plugin-decision.rule.source-scope */
-const SourceScopeSchema = Schema.Enum({
-  node: "node",
-  file: "file",
-  comment: "comment",
-} as const);
+const SOURCE_SCOPE = { node: "node", file: "file", comment: "comment" } as const;
 
 /** @hime5 oxlint-plugin-decision.rule.line-count */
 const LineCount = Schema.Int.check(Schema.isGreaterThanOrEqualTo(FEWEST_LINES));
 
 /** @hime5 oxlint-plugin-decision.rule.context */
 const RuleContextSchema = Schema.Union([
-  Schema.Struct({ scope: SourceScopeSchema }),
+  Schema.Struct({ scope: Schema.Literal(SOURCE_SCOPE.node) }),
+  Schema.Struct({ scope: Schema.Literal(SOURCE_SCOPE.file) }),
+  Schema.Struct({ scope: Schema.Literal(SOURCE_SCOPE.comment) }),
   Schema.Struct({
     scope: Schema.Literal("lines"),
     before: Schema.optionalKey(LineCount),
@@ -107,7 +105,7 @@ export interface CheckedRule extends DecisionRule {
 /** @hime5 oxlint-plugin-decision.rule.defaults */
 const DEFAULTS = {
   target: TargetSchema.enums.statement,
-  context: { scope: SourceScopeSchema.enums.node },
+  context: { scope: SOURCE_SCOPE.node },
 } as const;
 
 export const defineDecisionRule = <const Rule extends DecisionRule>(rule: Rule): Rule => rule;
@@ -115,10 +113,10 @@ export const defineDecisionRule = <const Rule extends DecisionRule>(rule: Rule):
 const decodeRule = Schema.decodeUnknownResult(RuleSchema, STRICT);
 
 const showsTheWholeFile = ({ target, context }: CheckedRule): boolean =>
-  target === TargetSchema.enums.file || context.scope === SourceScopeSchema.enums.file;
+  target === TargetSchema.enums.file || context.scope === SOURCE_SCOPE.file;
 
 const looksOutsideTheFile = ({ target, context }: CheckedRule): boolean =>
-  target === TargetSchema.enums.file && context.scope !== SourceScopeSchema.enums.node;
+  target === TargetSchema.enums.file && context.scope !== SOURCE_SCOPE.node;
 
 const checkedRule = (written: DecisionRule): CheckedRule => {
   const { letTheModelReadTheWholeFile: isAllowed = false } = checked(
@@ -147,7 +145,7 @@ const repeatedIdOf = (rules: readonly DecisionRule[]): Option.Option<string> =>
   );
 
 export const checkedRules = (rules: readonly DecisionRule[]): readonly CheckedRule[] => {
-  if (!Arr.isReadonlyArrayNonEmpty(rules)) {
+  if (Predicate.isNullish(rules) || !Arr.isReadonlyArrayNonEmpty(rules)) {
     throw optionsError("rules must list at least one rule");
   }
   const repeated = repeatedIdOf(rules);

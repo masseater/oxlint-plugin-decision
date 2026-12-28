@@ -1,5 +1,6 @@
-import { Array as Arr, pipe } from "effect";
+import { Array as Arr, Boolean as Bool, pipe } from "effect";
 
+import { isTooLong } from "#/ask/index.ts";
 import type { Ask, NoAnswer } from "#/ask/index.ts";
 import type { startAsking } from "#/settle-asks/index.ts";
 
@@ -24,7 +25,7 @@ export interface SettledAsk {
 
 /** @hime5 oxlint-plugin-decision.judge-matches.unanswered */
 interface Unanswered {
-  readonly kind: "unanswered";
+  readonly kind: "unanswered" | "unreadable";
   readonly noAnswer: NoAnswer;
 }
 
@@ -57,18 +58,25 @@ export interface Violation extends Judged {
   readonly outcome: Violated;
 }
 
+const unansweredBy = (noAnswer: NoAnswer): Unanswered => ({
+  kind: Bool.match(isTooLong(noAnswer), {
+    onTrue: () => "unreadable",
+    onFalse: () => "unanswered",
+  }),
+  noAnswer,
+});
+
 const outcomeOf = (
   { provider }: ModelRef,
   { rule }: Match,
   settled: Settled,
 ): Judged["outcome"] => {
   if (settled.kind !== "answered") {
-    return { kind: "unanswered", noAnswer: settled };
+    return unansweredBy(settled);
   }
   const { answer, model } = settled;
   if (answer.type !== "noul") {
-    const cause = { kind: "invalid-answer", model } as const;
-    return { kind: "unanswered", noAnswer: { kind: "failed", cause } };
+    return unansweredBy({ kind: "failed", cause: { kind: "invalid-answer" } });
   }
   const verdict = { yes: answer.noul, served: `${provider.name}/${model}` };
   if (verdict.yes >= rule.cutoff) {

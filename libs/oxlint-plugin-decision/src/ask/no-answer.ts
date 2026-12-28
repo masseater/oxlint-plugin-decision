@@ -10,26 +10,16 @@ interface HttpFailure extends Told {
   readonly status: number;
 }
 
-/** @hime5 oxlint-plugin-decision.no-answer.unusable-answer */
-interface UnusableAnswer {
-  readonly model: string;
-}
-
-/** @hime5 oxlint-plugin-decision.no-answer.unsent-request */
-interface UnsentRequest {
-  readonly model: string;
-}
-
 /** @hime5 oxlint-plugin-decision.no-answer.causes */
 interface Causes {
   readonly busy: HttpFailure;
   readonly crash: Told;
-  readonly "exceeds-window": UnsentRequest;
-  readonly "invalid-answer": UnusableAnswer;
+  readonly "exceeds-window": unknown;
+  readonly "invalid-answer": unknown;
   readonly "invalid-response": Told;
   readonly network: Told;
   readonly "out-of-budget": HttpFailure;
-  readonly refusal: UnusableAnswer;
+  readonly refusal: unknown;
   readonly rejected: HttpFailure;
   readonly timeout: unknown;
   readonly "too-long": HttpFailure;
@@ -68,9 +58,9 @@ export const noAnswerReason = ({ cause }: NoAnswer): string =>
       rejected: httpReason,
       "too-long": httpReason,
       unauthorized: httpReason,
-      "exceeds-window": ({ model }) => `${model} cannot read this much code at once`,
-      refusal: ({ model }) => `${model} refused to answer`,
-      "invalid-answer": ({ model }) => `${model} gave no valid answer`,
+      "exceeds-window": () => "cannot read this much code at once",
+      refusal: () => "refused to answer",
+      "invalid-answer": () => "gave no valid answer",
     }),
   );
 

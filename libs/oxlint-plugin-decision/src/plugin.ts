@@ -26,11 +26,8 @@ export const createDecisionPlugin = ({
   rules,
   ...written
 }: DecisionPluginSetup): DecisionPlugin => {
-  const judging = {
-    name,
-    rules: checkedRules(rules),
-    optionsFor: optionsFrom(written),
-  };
+  const optionsFor = optionsFrom(written);
+  const judging = { name, rules: checkedRules(rules), optionsFor };
   return {
     meta: { name },
     rules: usageMeter(import.meta.url)
