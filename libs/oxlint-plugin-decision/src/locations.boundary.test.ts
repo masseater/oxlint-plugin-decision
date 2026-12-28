@@ -6,7 +6,7 @@ import { lint, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { no, yes, answering, choose, lineWith } from "@r_masseater/oxlint-trial/replies";
 import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, String as Str, Struct, pipe } from "effect";
+import { Array as Arr, Effect, Order, Record as Rec, String as Str, Struct, pipe } from "effect";
 
 import { FILE_RULE, FILE_RULE_SETUP, LOG_CALL, SOURCE } from "./file-rule.test.fixture.ts";
 
@@ -90,9 +90,12 @@ const spanAcross = Effect.fn(function* spanAcross(newline: string) {
 
 const placeOf = ({ span }: Finding): unknown => ({ line: span.line, column: span.column });
 
+/** @hime5 oxlint-plugin-decision.test.locations.call-place */
+const CALL_PLACE = { line: 4, column: 2 };
+
 const lineAndColumn = Effect.fn(function* test(newline: string) {
   const findings = yield* spanAcross(newline);
-  deepStrictEqual(pipe(findings, Arr.map(placeOf)), [{ line: 4, column: 2 }]);
+  deepStrictEqual(pipe(findings, Arr.map(placeOf)), [CALL_PLACE]);
 });
 
 /** @hime5 oxlint-plugin-decision.test.locations.file-level */
@@ -160,6 +163,14 @@ const neverLocatesTruncated = Effect.fn(function* test(setup: Truncation) {
   deepStrictEqual(ids, ONLY_THE_RULE);
 });
 
+const locatesUncut = Effect.fn(function* test() {
+  const { findings } = yield* lintFile({
+    setup: { maxSnippetChars: SOURCE.length },
+    reply: answersBoth(yes(), callLine),
+  });
+  deepStrictEqual(pipe(findings, Arr.map(placeOf)), [CALL_PLACE]);
+});
+
 /** @hime5 oxlint-plugin-decision.test.locations.uncertain */
 const UNCERTAIN: readonly (readonly [string, LocateLine])[] = [
   [
@@ -177,6 +188,102 @@ const cachesUncertain = Effect.fn(function* test([, locate]: (typeof UNCERTAIN)[
   deepStrictEqual(again, findings);
   const ids = yield* idsIn(requests);
   deepStrictEqual(ids, RULE_THEN_LINE);
+});
+
+/** @hime5 oxlint-plugin-decision.test.locations.misfits */
+const MISFITS = [
+  { name: "a line it was not offered", answer: { choice: "L9", probabilities: { L9: 0.99 } } },
+  { name: "a line without its probability", answer: { choice: "L4", probabilities: {} } },
+] as const;
+
+const refusesTheMisfit = Effect.fn(function* test({ answer }: (typeof MISFITS)[number]) {
+  const { findings } = yield* lintFile({
+    reply: answersBoth(yes(), () => ({ type: "choice", ...answer })),
+  });
+  deepStrictEqual(
+    pipe(
+      findings,
+      Arr.map(({ message, span }) => ({
+        line: span.line,
+        misfit: Str.includes("gave no valid answer while locating [no-personal-data]")(message),
+      })),
+    ),
+    [
+      { line: 1, misfit: false },
+      { line: 1, misfit: true },
+    ],
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.locations.unknown */
+const UNKNOWN = { unknown: "No clear source location for this violation" };
+
+const choicesFor = Effect.fn(function* choicesFor(text: string) {
+  const { requests } = yield* lintFile({ text, reply: answersBoth(yes(), callLine) });
+  const received = yield* requests;
+  return pipe(
+    received,
+    Arr.flatMap(({ asked }) => asked),
+    Arr.filter(({ type }) => type === "choice"),
+    Arr.map(({ choices }) => choices),
+  );
+});
+
+const offersLines = Effect.fn(function* test() {
+  const choices = yield* choicesFor(SOURCE);
+  const lines = { L1: "Line 1", L2: "Line 2", L4: "Line 4", L5: "Line 5" };
+  deepStrictEqual(choices, [{ ...lines, ...UNKNOWN }]);
+});
+
+/** @hime5 oxlint-plugin-decision.test.locations.long-file */
+interface LongFile {
+  readonly lines: number;
+  readonly offered: number;
+  readonly some: Readonly<Record<string, string>>;
+}
+
+/** @hime5 oxlint-plugin-decision.test.locations.long-files */
+const LONG_FILES: readonly LongFile[] = [
+  { lines: 254, offered: 255, some: { L1: "Line 1", L254: "Line 254" } },
+  { lines: 255, offered: 129, some: { "L1-L2": "Lines 1 to 2", L255: "Line 255" } },
+];
+
+const offersRanges = Effect.fn(function* test({ lines, offered, some }: LongFile) {
+  const asked = yield* choicesFor(Str.repeat(lines)("1;\n"));
+  const seen = pipe(
+    asked,
+    Arr.map((choices) => ({
+      offered: Rec.size(choices),
+      some: pipe(
+        choices,
+        Rec.filter((_label, key) => Rec.has(some, key)),
+      ),
+    })),
+  );
+  deepStrictEqual(seen, [{ offered, some }]);
+});
+
+/** @hime5 oxlint-plugin-decision.test.locations.two-models */
+const TWO_MODELS = ["typesafe/jev-latest", "openrouter/acme/decider"];
+
+const asksEachModel = Effect.fn(function* test() {
+  const { findings, requests } = yield* lintFile({
+    setup: { model: TWO_MODELS },
+    reply: answersBoth(yes(), callLine),
+  });
+  const received = yield* requests;
+  const models = pipe(
+    received,
+    Arr.map(({ model }) => model),
+    (all) => Arr.sort(all, Order.String),
+  );
+  deepStrictEqual(
+    { places: pipe(findings, Arr.map(placeOf)), models },
+    {
+      places: [CALL_PLACE, CALL_PLACE],
+      models: ["acme/decider", "acme/decider", "jev-latest", "jev-latest"],
+    },
+  );
 });
 
 const noViolation = Effect.fn(function* test() {
@@ -201,10 +308,22 @@ layer(nodeServices, { excludeTestServices: true })("locating a file rule's viola
 
   it.effect.each(truncations)("never locates a truncated snippet (%o)", neverLocatesTruncated);
 
+  it.effect("locates a snippet that is as long as the limit", locatesUncut);
+
   it.effect.each(UNCERTAIN)(
     "caches an uncertain answer and reports at file level (%s)",
     (uncertain) => cachesUncertain(uncertain),
   );
 
   it.effect("asks for no line when the rule is not broken", noViolation);
+});
+
+layer(nodeServices, { excludeTestServices: true })("a location question", (it) => {
+  it.effect.each(MISFITS)("reports at file level for $name", refusesTheMisfit);
+
+  it.effect("offers each line that holds text", offersLines);
+
+  it.effect.each(LONG_FILES)("offers $offered choices for $lines lines", offersRanges);
+
+  it.effect("asks each model for the line of its own answer", asksEachModel);
 });

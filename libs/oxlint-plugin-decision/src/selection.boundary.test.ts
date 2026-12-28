@@ -48,7 +48,7 @@ const snippetsSent = Effect.fn(function* snippetsSent(name: string, text: string
 const NAMED = `function computeTotal() { return 1; }
 const computeTax = () => 2;
 const handlers = { computeFee() { return 3; } };
-class Cart { computeSum() { return 4; } }
+class Cart { computeSum() { return 4; } computeNet = () => 7; }
 function save() { return 5; }
 [1].map(() => 6);
 `;
@@ -62,6 +62,7 @@ const byName = Effect.fn(function* test() {
   strictEqual(run.exit, "passed", outputOf(run));
   deepStrictEqual(snippets, [
     "computeFee() { return 3; }",
+    "computeNet = () => 7;",
     "computeSum() { return 4; }",
     "computeTax = () => 2",
     "function computeTotal() { return 1; }",
@@ -77,7 +78,7 @@ const byCallee = Effect.fn(function* test() {
       node.callee.object.type === "Identifier" &&
       node.callee.object.name === "console",
   });
-  const calls = "console.log(user.email, user.phone);\nlogger.log(1);\nrun();\n";
+  const calls = "const sent = console.log(user.email, user.phone);\nlogger.log(1);\nrun();\n";
   const { snippets } = yield* snippetsSent("calls.js", calls, rule);
   deepStrictEqual(snippets, ["console.log(user.email, user.phone)"]);
 });

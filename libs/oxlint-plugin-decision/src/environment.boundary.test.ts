@@ -5,7 +5,7 @@ import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/find
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, yes } from "@r_masseater/oxlint-trial/replies";
-import { Effect } from "effect";
+import { Array as Arr, Effect, Order, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -22,10 +22,11 @@ const OFF_IN_CI =
 const lintWith = Effect.fn(function* lintWith(
   variables: Readonly<Record<string, string>>,
   setup: object = {},
+  files: Readonly<Record<string, string>> = FILES,
 ) {
   const { env, requests } = yield* fakeProvider(answering(yes));
   const run = yield* lintOnce({
-    files: FILES,
+    files,
     setup: { rules: [LOG_RULE], ...setup },
     env: { ...env, ...variables },
   });
@@ -158,8 +159,47 @@ const failsForTheKey = Effect.fn(function* test({ name, model, unset, missing }:
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.environment.two-files */
+const TWO_FILES = { ...FILES, "b.js": "log(3);\n" };
+
+/** @hime5 oxlint-plugin-decision.test.environment.two-providers */
+const TWO_PROVIDERS = ["typesafe/jev-latest", "openrouter/acme/decider"];
+
+/** @hime5 oxlint-plugin-decision.test.environment.no-keys */
+const NO_KEYS = { CI: "1", TYPESAFE_API_KEY: "", OPENROUTER_API_KEY: "" };
+
+const sorted = (lines: readonly string[]): readonly string[] => Arr.sort(lines, Order.String);
+
+const saysItOnce = Effect.fn(function* test() {
+  const setup = { model: TWO_PROVIDERS };
+  const skipping = yield* lintWith(NO_KEYS, { ...setup, ci: "skip" }, TWO_FILES);
+  const failing = yield* lintWith(NO_KEYS, { ...setup, ci: "fail" }, TWO_FILES);
+  deepStrictEqual(
+    {
+      warnings: pipe(skipping.run.stderr, Str.trim, Str.split("\n"), sorted),
+      findings: pipe(
+        findingLines(failing.run),
+        Arr.map((line) => Str.replaceAll(/^.*?: | questions about.*$/gu, "")(line)),
+        sorted,
+      ),
+    },
+    {
+      warnings: [
+        "oxlint-plugin-decision: OPENROUTER_API_KEY is not set, skipping openrouter models",
+        "oxlint-plugin-decision: TYPESAFE_API_KEY is not set, skipping typesafe models",
+      ],
+      findings: [
+        "oxlint-plugin-decision: OPENROUTER_API_KEY is not set; the openrouter",
+        "oxlint-plugin-decision: TYPESAFE_API_KEY is not set; the typesafe",
+      ],
+    },
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("without the credentials", (it) => {
   it.effect.each(CREDENTIALS)("$missing a run in CI warns when ci is skip", warnsAboutTheKey);
 
   it.effect.each(CREDENTIALS)("$missing a run in CI fails when ci is fail", failsForTheKey);
+
+  it.effect("a run says once for each provider what is missing", saysItOnce);
 });

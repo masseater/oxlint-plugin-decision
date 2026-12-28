@@ -60,7 +60,7 @@ export const lineWith = ({ snippet, choices }: Asked, text: string): string =>
   pipe(
     Str.split(snippet, "\n"),
     Arr.findFirstIndex(Str.includes(text)),
-    Option.flatMap((index) => Arr.findFirst(choices, covers(Num.increment(index)))),
+    Option.flatMap((index) => Arr.findFirst(Rec.keys(choices), covers(Num.increment(index)))),
     Option.getOrElse(() => "unknown"),
   );
 

@@ -32,7 +32,7 @@ interface Asked {
   readonly id: string;
   readonly type: string;
   readonly instructions: string;
-  readonly choices: readonly string[];
+  readonly choices: Readonly<Record<string, unknown>>;
   readonly snippet: string;
 }
 
@@ -80,11 +80,11 @@ const receive = Effect.gen(function* receive() {
   );
   const asked = pipe(
     Rec.toEntries(questions),
-    Arr.map(([id, { type, instructions, criteria = {} }]) => ({
+    Arr.map(([id, { type, instructions, criteria: choices = {} }]) => ({
       id,
       type,
       instructions,
-      choices: Rec.keys(criteria),
+      choices,
       snippet: snippetFor(state, instructions),
     })),
   );

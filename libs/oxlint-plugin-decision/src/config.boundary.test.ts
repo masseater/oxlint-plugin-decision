@@ -87,7 +87,7 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   [
     "a location cutoffOffset is above 0.1",
     { rules: [{ ...goodFileRule, location: { question: "Where?", cutoffOffset: 0.11 } }] },
-    "cutoffOffset",
+    "cutoffOffset must be between -0.4 and 0.1, which keeps the cutoff from 0.9 between 0.5 and 1",
   ],
   [
     "a rule sets the absolute cutoff the offset replaced",

@@ -4,7 +4,7 @@ import { deepStrictEqual } from "@effect/vitest/utils";
 import { placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, inTurn, no, replying, yes } from "@r_masseater/oxlint-trial/replies";
+import { answering, choose, inTurn, no, replying, yes } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -34,6 +34,10 @@ const lateInBetween = Effect.fn(function* test() {
 const PROMPT_FAILURES = [
   { name: "refuses to answer", reply: answering(() => ({ type: "refusal" })) },
   { name: "gives no valid answer", reply: answering(() => ({ type: "essay" })) },
+  {
+    name: "answers another question",
+    reply: answering(() => choose({ choice: "L1", probability: 1 })),
+  },
   { name: "refuses each request", reply: replying({ status: 400, json: {} }) },
 ] as const;
 

@@ -3,7 +3,7 @@ import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { lint, lintOnce, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, choose, lineWith, yesIf } from "@r_masseater/oxlint-trial/replies";
+import { answering, lineWith, yesIf } from "@r_masseater/oxlint-trial/replies";
 import { Effect, String as Str } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -24,7 +24,8 @@ const RULES = [
 
 const answersMost = answering((asked) => {
   if (asked.type === "choice") {
-    return choose({ choice: lineWith(asked, "log("), probability: 0.95 });
+    const choice = lineWith(asked, "log(");
+    return { type: "choice", choice, probabilities: { [choice]: 0.95, unknown: 0.05 } };
   }
   if (asked.snippet === "load()") {
     return { type: "refusal" };
@@ -37,7 +38,7 @@ const AS_TEXT = `oxlint-plugin-decision explain: a.js:3:1 [leaks] typesafe/jev-l
   state: 47 chars "const user = load(); log(user, user.email);"
   s0: yes=0.95
     Consider only snippet "s0" in state.snippets. Does this file leak?
-  s0_location: L3=0.95
+  s0_location: L3=0.95 unknown=0.05
     Consider only the numbered source in state.snippets.s0. If it violates this rule, select the line (or range containing that line) to annotate. Rule: Does this file leak? Location: Select the leak. If multiple violations exist, select the earliest one. Select unknown if no violation exists or its location is unclear.
   verdict: yes 0.95, cutoff 0.90, reported
 oxlint-plugin-decision explain: a.js:1:14 [logs] typesafe/jev-latest 0ms

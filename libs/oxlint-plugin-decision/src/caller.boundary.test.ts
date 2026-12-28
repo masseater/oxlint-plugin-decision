@@ -64,7 +64,7 @@ const saysWhereItRuns = Effect.fn(function* test({ env, context }: (typeof PLACE
 });
 
 const originAt = (url: string): string =>
-  `[core]\n\tbare = false\n[remote "upstream"]\n\turl = https://example.com/other/fork\n[remote "origin"]\n\tfetch = +refs/heads/*\n\turl = ${url}\n[branch "main"]\n\turl = nowhere\n`;
+  `[core]\n\tbare = false\n[remote "upstream"]\n\turl = https://example.com/other/fork\n[remote "origin"]\n\tfetch = +refs/heads/*\n\turl = ${url}\n\turl = https://example.com/acme/mirror\n[branch "main"]\n\turl = nowhere\n`;
 
 /** @hime5 oxlint-plugin-decision.test.caller.ssh */
 const SSH = originAt("git@example.com:acme/app.git");
@@ -78,8 +78,9 @@ const REPOSITORIES = [
   },
   {
     name: "a url with a slash at its end",
-    files: { "work/app/.git/config": originAt("https://example.com/acme/app/") },
+    files: { "work/app/.git/config": originAt("https://example.com/acme/app.git/") },
   },
+  { name: "a path", files: { "work/app/.git/config": originAt("/acme/app.git") } },
   { name: "a folder above", files: { ".git/config": SSH } },
   {
     name: "a linked worktree",

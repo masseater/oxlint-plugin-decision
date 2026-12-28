@@ -4,13 +4,13 @@ import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lint, makeProject, writeFiles } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, yesIf } from "@r_masseater/oxlint-trial/replies";
+import { answering, inTurn, yesIf } from "@r_masseater/oxlint-trial/replies";
 import {
   labelAnotherLayout,
   savedAnswersIn,
   whileLocked,
 } from "@r_masseater/oxlint-trial/saved-answers";
-import { Array as Arr, Effect, FileSystem, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, FileSystem, Latch, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -137,15 +137,35 @@ const unusable = Effect.fn(function* test({ file, warning }: (typeof OBSTACLES)[
 const repaired = Effect.fn(function* test() {
   const files = { "a.js": TWO, "b.js": FOUR, [SAVED.file]: NOT_A_DATABASE };
   const { lintProject } = yield* keptProject(files);
-  yield* lintProject;
-  const { run, seen } = yield* lintProject;
-  deepStrictEqual({ ...seen, stderr: run.stderr }, { findings: 6, asked: 4, stderr: "" });
+  const first = yield* lintProject;
+  const second = yield* lintProject;
+  const seen = { findings: 6, asked: 4 };
+  deepStrictEqual(
+    { first: first.seen, second: second.seen, stderr: `${first.run.stderr}${second.run.stderr}` },
+    { first: seen, second: seen, stderr: "" },
+  );
 });
 
-const laidOutAnew = Effect.fn(function* test() {
+/** @hime5 oxlint-plugin-decision.test.kept-answers.junk */
+const JUNK = { byte: 255, afterHeader: 100 };
+
+const damagePages = Effect.fn(function* damagePages(cwd: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const { file } = savedAnswersIn(cwd);
+  const bytes = yield* fs.readFile(file);
+  yield* fs.writeFile(file, bytes.fill(JUNK.byte, JUNK.afterHeader));
+});
+
+/** @hime5 oxlint-plugin-decision.test.kept-answers.unreadable */
+const UNREADABLE = [
+  { name: "another version wrote it", spoil: labelAnotherLayout },
+  { name: "its pages are damaged", spoil: damagePages },
+] as const;
+
+const laidOutAnew = Effect.fn(function* test({ spoil }: (typeof UNREADABLE)[number]) {
   const { cwd, lintProject } = yield* keptProject({ "a.js": TWO });
   yield* lintProject;
-  yield* labelAnotherLayout(cwd);
+  yield* spoil(cwd);
   const second = yield* lintProject;
   const third = yield* lintProject;
   const kept = { findings: 2, asked: 4 };
@@ -175,14 +195,45 @@ const lockedDatabase = Effect.fn(function* test() {
   assertInclude(run.stderr, NOT_SAVED);
 });
 
+/** @hime5 oxlint-plugin-decision.test.kept-answers.held-until-last */
+const heldUntilLast = Effect.gen(function* heldUntilLast() {
+  const lastAsked = yield* Latch.make();
+  const released = yield* Latch.make();
+  const last: Replier = (received) =>
+    Effect.andThen(lastAsked.open, Effect.andThen(released.await, findsLogs(received)));
+  const reply = yield* inTurn([findsLogs, findsLogs], last);
+  const hold = Effect.fn(function* hold(cwd: string) {
+    const held = yield* Latch.make();
+    const lock = whileLocked(cwd, Effect.andThen(held.open, lastAsked.await));
+    yield* lock.pipe(Effect.andThen(released.open), Effect.forkScoped);
+    yield* held.await;
+  });
+  return { reply, hold };
+});
+
+const savedAtTheEnd = Effect.fn(function* test() {
+  const { reply, hold } = yield* heldUntilLast;
+  const { cwd, lintProject } = yield* keptProject({ "a.js": "log(1);\n" }, reply);
+  yield* lintProject;
+  yield* writeFiles(cwd, { "b.js": "log(2);\n", "c.js": "log(3);\n" });
+  yield* hold(cwd);
+  const second = yield* lintProject;
+  const third = yield* lintProject;
+  const seen = { findings: 3, asked: 3 };
+  deepStrictEqual({ second: second.seen, third: third.seen }, { second: seen, third: seen });
+  assertInclude(second.run.stderr, NOT_SAVED);
+});
+
 layer(nodeServices, { excludeTestServices: true })("the file with the saved answers", (it) => {
   it.effect.each(OBSTACLES)("stops no rule when it $name", unusable);
 
   it.effect("is made anew when it is not a database", repaired);
 
-  it.effect("is made anew when another version wrote it", laidOutAnew);
+  it.effect.each(UNREADABLE)("is made anew when $name", laidOutAnew);
 
   it.effect("is used again when its folder can be made", usableAgain);
 
   it.effect("stops no rule when another program holds it", lockedDatabase);
+
+  it.effect("gets the answers at the end when it is free by then", savedAtTheEnd);
 });

@@ -80,7 +80,10 @@ const badRuleOptions = Effect.fn(function* test() {
     format: "default",
   });
   notDeepStrictEqual(run.exit, "passed", outputOf(run));
-  assertInclude(outputOf(run), "model must be a decision model");
+  assertInclude(
+    outputOf(run),
+    'invalid options for rule "any-call": model must be a decision model',
+  );
 });
 
 layer(nodeServices, { excludeTestServices: true })("rule options in the oxlint config", (it) => {

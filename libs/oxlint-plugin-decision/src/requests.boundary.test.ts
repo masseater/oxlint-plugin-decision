@@ -27,7 +27,7 @@ const logQuestion = (id: string, ref: string, snippet: string): object => ({
   id,
   type: "noul",
   instructions: `Consider only snippet "${ref}" in state.snippets. Does this call log?`,
-  choices: [],
+  choices: {},
   snippet,
 });
 

@@ -34,16 +34,17 @@ const oneCall = Effect.fn(function* oneCall(reply: Replier, setup: object = SETU
   return { cwd, env, asked, lintProject };
 });
 
-/** @hime5 oxlint-plugin-decision.test.waiting-runs.silent-once */
-const silentOnce = Effect.gen(function* silentOnce() {
+const silentOnce = Effect.fn(function* silentOnce(next: Replier) {
   const wasAsked = yield* Latch.make();
   const silent: Replier = () => Effect.andThen(wasAsked.open, Effect.never);
-  const reply = yield* inTurn([silent], saysYes);
+  const reply = yield* inTurn([silent], next);
   return { reply, wasAsked };
 });
 
 const waitingRun = Effect.fn(function* test() {
-  const { reply, wasAsked } = yield* silentOnce;
+  const { reply, wasAsked } = yield* silentOnce((received) =>
+    Effect.delay(saysYes(received), "2 seconds"),
+  );
   const { cwd, env, lintProject } = yield* oneCall(reply, {
     ...SETUP,
     timeoutMs: 6000,
@@ -58,14 +59,19 @@ const waitingRun = Effect.fn(function* test() {
 });
 
 const hurriedRun = Effect.fn(function* test() {
-  const { reply, wasAsked } = yield* silentOnce;
+  const { reply, wasAsked } = yield* silentOnce(saysYes);
   const { cwd, env, lintProject } = yield* oneCall(reply);
   const waiting = yield* Effect.tap(startLint(cwd, { env }), () => wasAsked.await);
-  yield* writeFiles(cwd, pluginFiles({ setup: { ...SETUP, timeoutMs: 1000 } }));
+  yield* writeFiles(cwd, {
+    ...pluginFiles({ setup: { ...SETUP, timeoutMs: 1000 } }),
+    "a.js": "log(1);\nlog(2);\n",
+    "b.js": "log(1);\nlog(3);\n",
+    "c.js": "log(1);\nlog(4);\n",
+  });
   const { run, seen } = yield* lintProject;
   yield* waiting.kill;
-  deepStrictEqual(seen, { findings: 0, asked: 1 });
-  assertInclude(run.stderr, "1 file has questions without an answer: timeout");
+  deepStrictEqual(seen, { findings: 2, asked: 3 });
+  assertInclude(run.stderr, "3 files have questions without an answer: timeout");
 });
 
 const sharedAnswer = Effect.fn(function* test() {
@@ -85,7 +91,7 @@ const sharedAnswer = Effect.fn(function* test() {
 });
 
 const killedRun = Effect.fn(function* test() {
-  const { reply, wasAsked } = yield* silentOnce;
+  const { reply, wasAsked } = yield* silentOnce(saysYes);
   const { cwd, env, asked, lintProject } = yield* oneCall(reply);
   const killed = yield* Effect.tap(startLint(cwd, { env }), () => wasAsked.await);
   const other = yield* Effect.forkScoped(lintProject);
@@ -108,5 +114,5 @@ layer(nodeServices, { excludeTestServices: true })("an answer another run waits 
 
   it.effect("is asked for again when it takes too long", waitingRun);
 
-  it.effect("is given up when the time of this run ends first", hurriedRun);
+  it.effect("counts as late when the time of this run ends first", hurriedRun);
 });

@@ -5,7 +5,7 @@ import { outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, no } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -67,10 +67,22 @@ const CASES = [
     sent: ARROW,
   },
   {
+    name: "a method, the nearest function",
+    source: `export const make = () => ({ make() { log(1); } });\n`,
+    context: { scope: "enclosing", kind: "function" },
+    sent: "() { log(1); }",
+  },
+  {
     name: "the nearest class",
     source: `const make = ${ARROW};\n`,
     context: { scope: "enclosing", kind: "class" },
     sent: CLASS,
+  },
+  {
+    name: "the nearest class declaration",
+    source: "class Shop { total = log(1); }\n",
+    context: { scope: "enclosing", kind: "class" },
+    sent: "class Shop { total = log(1); }",
   },
   {
     name: "the nearest class expression",
@@ -116,21 +128,69 @@ const CASES = [
   },
 ] as const;
 
-const showsTheSource = Effect.fn(function* test({ source, context, sent }: (typeof CASES)[number]) {
+const statesFor = Effect.fn(function* statesFor(source: string, rule: object) {
   const { env, requests } = yield* fakeProvider(answering(no));
-  const setup = { rules: [{ ...LOG_RULE, context }] };
+  const setup = { rules: [{ ...LOG_RULE, ...rule }] };
   const run = yield* lintOnce({ files: { "a.js": source }, setup, env });
   const received = yield* requests;
+  const states = pipe(
+    received,
+    Arr.map(({ state }) => state),
+  );
+  return { states, printed: outputOf(run) };
+});
+
+const showsTheSource = Effect.fn(function* test({ source, context, sent }: (typeof CASES)[number]) {
+  const { states, printed } = yield* statesFor(source, { context });
   deepStrictEqual(
     pipe(
-      received,
-      Arr.map(({ state }) => state.contexts),
+      states,
+      Arr.map(({ contexts }) => contexts),
     ),
     [{ c0: sent }],
-    outputOf(run),
+    printed,
   );
+});
+
+/** @hime5 oxlint-plugin-decision.test.contexts.run */
+const RUN = "function run() {}";
+
+/** @hime5 oxlint-plugin-decision.test.contexts.commented */
+interface Commented {
+  readonly name: string;
+  readonly source: string;
+  readonly sent: readonly string[];
+}
+
+/** @hime5 oxlint-plugin-decision.test.contexts.above */
+const ABOVE: readonly Commented[] = [
+  { name: "a comment on the same line", source: `/* Runs. */${RUN}`, sent: [`/* Runs. */${RUN}`] },
+  {
+    name: "a comment above a default export",
+    source: `// Runs.\nexport default ${RUN}`,
+    sent: [`// Runs.\nexport default ${RUN}`],
+  },
+  {
+    name: "a comment after other code",
+    source: `// Opens.\nopen;\n// Runs.\n${RUN}`,
+    sent: [`// Runs.\n${RUN}`],
+  },
+  { name: "no comment before other code", source: `// Opens.\nopen;\n${RUN}`, sent: [] },
+  { name: "no first line that names the program", source: `#!/usr/bin/env node\n${RUN}`, sent: [] },
+];
+
+const takesTheComment = Effect.fn(function* test({ source, sent }: Commented) {
+  const rule = { target: "function", context: { scope: "comment" } };
+  const { states, printed } = yield* statesFor(`${source}\n`, rule);
+  const snippets: readonly string[] = pipe(
+    states,
+    Arr.flatMap((state) => Rec.values(state.snippets)),
+  );
+  deepStrictEqual(snippets, sent, printed);
 });
 
 layer(nodeServices, { excludeTestServices: true })("the context of a match", (it) => {
   it.effect.each(CASES)("is $name", showsTheSource);
+
+  it.effect.each(ABOVE)("of scope comment takes $name", takesTheComment);
 });

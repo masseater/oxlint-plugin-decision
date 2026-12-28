@@ -20,7 +20,7 @@ const ACCEPTED = [
   "cloudflare/@cf/cloudflare/clef-omni",
   "openrouter/acme/decider_1.5-pro:free",
   "openrouter/~typesafe/jev-latest",
-  "typesafe/jev-12.30.4",
+  "typesafe/jev-12.30.14",
   "typesafe/jev-latest",
   "typesafe/jev-preview",
 ];
@@ -33,7 +33,7 @@ const SENT_AS = [
   "/client/v4/accounts/account-id/ai/run/@cf/cloudflare/clef-2 clef-2",
   "/client/v4/accounts/account-id/ai/run/@cf/cloudflare/clef-flash clef-flash",
   "/client/v4/accounts/account-id/ai/run/@cf/cloudflare/clef-omni clef-omni",
-  "/v1/systemone jev-12.30.4",
+  "/v1/systemone jev-12.30.14",
   "/v1/systemone jev-latest",
   "/v1/systemone jev-preview",
 ];
@@ -64,6 +64,7 @@ const REFUSED = [
   "typesafe/my-jev-latest",
   "typesafe/",
   "cloudflare/@cf/cloudflare/clef-3",
+  "cloudflare/my@cf/cloudflare/clef",
   "cloudflare/clef-flash",
   "openrouter/acme",
   "openrouter/acme/",
