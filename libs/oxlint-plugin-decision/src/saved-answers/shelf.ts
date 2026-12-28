@@ -197,6 +197,11 @@ const removeBroken = Effect.fnUntraced(function* removeBroken(cwd: string) {
   }
 });
 
+const repair = (cwd: string): Effect.Effect<unknown, StoreError, StoreServices> =>
+  once({ in: folderIn(cwd), name: "repair" }, removeBroken(cwd)).pipe(
+    Effect.catchDefect(() => Effect.void),
+  );
+
 type Work<Value> = (sql: SqlClient.SqlClient) => Effect.Effect<Value, SqlError.SqlError>;
 
 interface Use<Value> {
@@ -231,7 +236,7 @@ const afresh =
     Effect.gen(function* again() {
       yield* closeShelf(shelf);
       if (isBroken(error)) {
-        yield* once({ in: folderIn(shelf.cwd), name: "repair" }, removeBroken(shelf.cwd));
+        yield* repair(shelf.cwd);
       }
       return yield* patiently(shelf, use);
     });

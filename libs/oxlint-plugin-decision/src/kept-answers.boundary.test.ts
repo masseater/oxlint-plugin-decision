@@ -137,6 +137,19 @@ const repaired = Effect.fn(function* test() {
   );
 });
 
+const beyondRepair = Effect.fn(function* test() {
+  const files = {
+    "a.js": TWO,
+    "b.js": FOUR,
+    [SAVED.file]: "not a database",
+    [`${SAVED.folder}/repair.lock/file`]: "a folder, not a lock",
+  };
+  const { lintProject } = yield* keptProject(files);
+  const { run, seen } = yield* lintProject;
+  deepStrictEqual(seen, { findings: 6, asked: 4 }, outputOf(run));
+  assertInclude(run.stderr, NOT_SAVED);
+});
+
 /** @hime5 oxlint-plugin-decision.test.kept-answers.junk */
 const JUNK = { byte: 255, afterHeader: 100 };
 
@@ -219,6 +232,8 @@ layer(nodeServices, { excludeTestServices: true })("the file with the saved answ
   it.effect("stops no rule when it has no folder to be in", withoutFolder);
 
   it.effect("is made anew when it is not a database", repaired);
+
+  it.effect("stops no rule when it is not a database and cannot be repaired", beyondRepair);
 
   it.effect.each(UNREADABLE)("is made anew when $name", laidOutAnew);
 
