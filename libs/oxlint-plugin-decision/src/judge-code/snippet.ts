@@ -1,8 +1,8 @@
-import type { Context } from "@oxlint/plugins";
-import { Array as Arr, Match, Number as Num, Option, String as Str, pipe } from "effect";
+import type { Comment, Context, Token } from "@oxlint/plugins";
+import { Array as Arr, Match, Number as Num, Option, Predicate, String as Str, pipe } from "effect";
 
 import type { ResolvedRule, Source, SyntaxNode } from "./match.ts";
-import { FUNCTION_TYPES, snippetNodeFor, textOf } from "./nodes.ts";
+import { FUNCTION_TYPES, snippetNodeFor } from "./nodes.ts";
 import { linesText, numberedLines } from "./numbered-lines.ts";
 
 type RuleContext = ResolvedRule["context"];
@@ -13,6 +13,9 @@ type EnclosingKind = Extract<RuleContext, { readonly scope: "enclosing" }>["kind
 
 /** @hime5 oxlint-plugin-decision.snippet.default-lines */
 const DEFAULT_LINES = 5;
+
+/** @hime5 oxlint-plugin-decision.snippet.no-line */
+const NO_LINE = 0;
 
 /** @hime5 oxlint-plugin-decision.snippet.enclosing-types */
 const ENCLOSING_TYPES = {
@@ -28,42 +31,30 @@ const DECLARING_TYPES: ReadonlySet<string> = new Set([
   "ExportDefaultDeclaration",
 ]);
 
-const parentOf = ({ parent }: SyntaxNode): Option.Option<SyntaxNode> =>
-  Option.fromNullishOr(parent);
-
-const enclosingNode = (node: SyntaxNode, types: readonly string[]): SyntaxNode =>
-  Option.match(parentOf(node), {
-    onNone: () => node,
-    onSome: (parent) => {
-      if (parent.type === "Program") {
-        return node;
-      }
-      if (types.includes(parent.type)) {
-        return parent;
-      }
-      return enclosingNode(parent, types);
-    },
-  });
-
-const enclosingText = (reporter: Context, node: SyntaxNode, kind: EnclosingKind): string =>
-  textOf(reporter, enclosingNode(node, ENCLOSING_TYPES[kind]));
-
-const linesAround = (
-  reporter: Context,
-  { loc }: SyntaxNode,
-  { before = DEFAULT_LINES, after = DEFAULT_LINES }: LinesAround,
-): string =>
-  pipe(
-    numberedLines(reporter.sourceCode.text),
-    Arr.take(loc.end.line + after),
-    Arr.drop(Num.decrement(loc.start.line) - before),
-    linesText,
+const decoratorsOf = (node: SyntaxNode): readonly SyntaxNode[] =>
+  Match.value(node).pipe(
+    Match.when(
+      { type: Match.is("ClassDeclaration", "ClassExpression") },
+      ({ decorators }): readonly SyntaxNode[] => decorators,
+    ),
+    Match.when(
+      { type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") },
+      ({ declaration }) =>
+        Option.match(Option.fromNullishOr(declaration), {
+          onNone: () => [],
+          onSome: decoratorsOf,
+        }),
+    ),
+    Match.orElse(() => []),
   );
 
-const declarationOf = (node: SyntaxNode): SyntaxNode =>
-  parentOf(node).pipe(
-    Option.filter(({ type }) => DECLARING_TYPES.has(type)),
-    Option.match({ onNone: () => node, onSome: declarationOf }),
+const startOf = (node: SyntaxNode): number =>
+  Math.min(
+    node.start,
+    ...pipe(
+      decoratorsOf(node),
+      Arr.map(({ start }) => start),
+    ),
   );
 
 const sourceBetween = (
@@ -74,25 +65,66 @@ const sourceBetween = (
   start: sourceCode.getLocFromIndex(start),
 });
 
-const commentedSourceOf = (reporter: Context, node: SyntaxNode): Option.Option<Source> => {
-  const { sourceCode } = reporter;
-  const named = snippetNodeFor(node);
-  const { start } = declarationOf(named);
-  const nearestFirst = pipe(
-    sourceCode.getAllComments(),
-    Arr.filter((comment) => comment.type !== "Shebang" && comment.end <= start),
-    Arr.reverse,
-  );
-  let from = start;
-  for (const comment of nearestFirst) {
-    if (Str.isNonEmpty(Str.trim(Str.slice(comment.end, from)(sourceCode.text)))) {
-      break;
+const wholeSourceOf = (reporter: Context, node: SyntaxNode): Source =>
+  sourceBetween(reporter, { start: startOf(node), end: node.end });
+
+const enclosingNode = (node: SyntaxNode, types: readonly string[]): SyntaxNode => {
+  let inner = node;
+  let outer = node.parent;
+  while (Predicate.isNotNullish(outer) && outer.type !== "Program") {
+    if (types.includes(outer.type)) {
+      return outer;
     }
-    from = comment.start;
+    inner = outer;
+    outer = outer.parent;
   }
-  return Option.map(
-    Option.liftPredicate(from, (earliest) => earliest < start),
-    (earliest) => sourceBetween(reporter, { start: earliest, end: named.end }),
+  return inner;
+};
+
+const enclosingText = (reporter: Context, node: SyntaxNode, kind: EnclosingKind): string =>
+  wholeSourceOf(reporter, enclosingNode(node, ENCLOSING_TYPES[kind])).snippet;
+
+const linesAround = (
+  { sourceCode }: Context,
+  node: SyntaxNode,
+  { before = DEFAULT_LINES, after = DEFAULT_LINES }: LinesAround,
+): string => {
+  const first = sourceCode.getLocFromIndex(startOf(node));
+  return pipe(
+    numberedLines(sourceCode.text),
+    Arr.take(node.loc.end.line + after),
+    Arr.drop(Num.decrement(first.line) - before),
+    linesText,
+  );
+};
+
+const declarationOf = (node: SyntaxNode): SyntaxNode =>
+  Option.fromNullishOr(node.parent).pipe(
+    Option.filter(({ type }) => DECLARING_TYPES.has(type)),
+    Option.match({ onNone: () => node, onSome: declarationOf }),
+  );
+
+const commentsAbove = ({ sourceCode }: Context, first: Token): readonly Comment[] => {
+  const codeEndsAt = Option.match(Option.fromNullishOr(sourceCode.getTokenBefore(first)), {
+    onNone: () => NO_LINE,
+    onSome: ({ loc }) => loc.end.line,
+  });
+  return pipe(
+    sourceCode.getCommentsBefore(first),
+    Arr.filter(
+      ({ type, loc }) =>
+        type !== "Shebang" &&
+        (loc.start.line > codeEndsAt || loc.end.line === first.loc.start.line),
+    ),
+  );
+};
+
+const commentedSourceOf = (reporter: Context, node: SyntaxNode): Option.Option<Source> => {
+  const named = snippetNodeFor(node);
+  const start = startOf(declarationOf(named));
+  return Option.fromNullishOr(reporter.sourceCode.getTokenByRangeStart(start)).pipe(
+    Option.flatMap((first) => Arr.head(commentsAbove(reporter, first))),
+    Option.map((comment) => sourceBetween(reporter, { start: comment.start, end: named.end })),
   );
 };
 
@@ -101,7 +133,7 @@ const plainSourceOf = (reporter: Context, node: SyntaxNode): Source => {
   if (named.type === "Program") {
     return sourceBetween(reporter, { start: 0, end: reporter.sourceCode.text.length });
   }
-  return sourceBetween(reporter, named);
+  return wholeSourceOf(reporter, named);
 };
 
 export const sourceOf = (

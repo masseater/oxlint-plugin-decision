@@ -128,10 +128,13 @@ enum Eight { One }
 namespace Nine { export const nine = 9; }
 export default function ten() {}
 if (one) { four(); }
+@Eleventh()
+export class Eleven {}
 `;
 
 /** @hime5 oxlint-plugin-decision.test.selection.asked-statements */
 const ASKED_STATEMENTS: readonly string[] = [
+  "@Eleventh()\nexport class Eleven {}",
   "class Five {}",
   "enum Eight { One }",
   "export const four = () => 4;",
@@ -155,7 +158,7 @@ const byStatementName = Effect.fn(function* test() {
   const rule = defineDecisionRule({
     ...STATEMENT_RULE,
     select: (_node, { name = "" }): boolean =>
-      ["four", "Five", "Six", "Seven", "Eight", "Nine", "ten"].includes(name),
+      ["four", "Five", "Six", "Seven", "Eight", "Nine", "ten", "Eleven"].includes(name),
   });
   const { snippets } = yield* snippetsSent("statements.ts", STATEMENTS, rule);
   deepStrictEqual(
