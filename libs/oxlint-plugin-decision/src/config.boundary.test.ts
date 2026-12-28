@@ -150,6 +150,7 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
     { rules: [{ ...goodRule, answer: { kind: "classify" } }] },
     'at ["answer"]',
   ],
+  ["rules is missing", {}, "oxlint-plugin-decision: rules must list at least one rule"],
   ["no rule is listed", { rules: [] }, "oxlint-plugin-decision: rules must list at least one rule"],
   ["an id has a capital letter", { rules: [{ ...goodRule, id: "noPii" }] }, BAD_ID],
   ["an id has two hyphens in a row", { rules: [{ ...goodRule, id: "no--pii" }] }, BAD_ID],
@@ -189,13 +190,19 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   [
     "a context scope is unknown",
     { rules: [{ ...goodRule, context: { scope: "repo" } }] },
-    'at ["context"]["scope"]',
+    '| { readonly "scope": "lines", ... } | { readonly "scope": "enclosing", ... }',
   ],
+  [
+    "an enclosing context has no kind",
+    { rules: [{ ...goodRule, context: { scope: "enclosing" } }] },
+    'invalid rule "a": Missing key\n  |   at ["context"]["kind"]',
+  ],
+  ["rules is misspelled", { rule: [goodRule] }, 'at ["rule"]'],
 ];
 
 const refuses = Effect.fn(function* test([, setup, expected]: (typeof badConfigs)[number]) {
   const files = { "pass.js": "ok();\n" };
-  const run = yield* lintOnce({ files, setup, env: {}, format: "default" });
+  const run = yield* lintOnce({ files, setup, rules: {}, env: {}, format: "default" });
   notDeepStrictEqual(run.exit, "passed");
   assertInclude(outputOf(run), expected);
 });

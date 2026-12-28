@@ -70,8 +70,11 @@ const hurriedRun = Effect.fn(function* test() {
   });
   const { run, seen } = yield* lintProject;
   yield* waiting.kill;
-  deepStrictEqual(seen, { findings: 2, asked: 3 });
-  assertInclude(run.stderr, "did not answer about some code, so it passes: timeout");
+  deepStrictEqual(seen, { findings: 3, asked: 4 });
+  assertInclude(
+    run.stderr,
+    "did not answer about some code, so it passes: typesafe/jev-latest: timeout",
+  );
 });
 
 const sharedAnswer = Effect.fn(function* test() {
@@ -114,5 +117,8 @@ layer(nodeServices, { excludeTestServices: true })("an answer another run waits 
 
   it.effect("is asked for again when it takes too long", waitingRun);
 
-  it.effect("counts as late when the time of this run ends first", hurriedRun);
+  it.effect(
+    "is missing when the time of this run ends first, and the other questions are asked",
+    hurriedRun,
+  );
 });

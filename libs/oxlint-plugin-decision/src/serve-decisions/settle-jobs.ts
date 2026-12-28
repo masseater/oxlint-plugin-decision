@@ -55,7 +55,7 @@ const settledBy = (asked: AskedById, { model, answers }: DecisionResponse): Sett
     Rec.toEntries(asked),
     Arr.map(([id, ask]): readonly [string, Settled] => [
       ask.key,
-      Result.match(answerTo(ask, { model, value: answers[id] }), {
+      Result.match(answerTo(ask, answers[id]), {
         onFailure: (cause): Settled => ({ kind: "failed", cause }),
         onSuccess: (answer): Settled => ({ kind: "answered", model, answer, cached: false }),
       }),
@@ -141,7 +141,7 @@ const askAll = (asking: ModelAsking, asks: readonly KeyedAsk[]): Settling => {
   const askAgain: Settle = (some) => askAll(asking, some);
   return together(wiresFor(asking, asks), ({ request, asked, bytes, fits }) => {
     if (!fits) {
-      const cause = { kind: "exceeds-window", model: asking.model } as const;
+      const cause = { kind: "exceeds-window" } as const;
       return giveBack(asking, Rec.values(asked), { kind: "failed", cause });
     }
     const toSend = { ...asking, request, bytes, keep: keepIn(asking, asked) };

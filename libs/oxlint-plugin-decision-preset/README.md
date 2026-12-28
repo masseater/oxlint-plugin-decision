@@ -23,6 +23,8 @@ Node.js 26.13.1 or later and Oxlint 1.94 or later are required.
 vp add -D oxlint @r_masseater/oxlint-plugin-decision @r_masseater/oxlint-plugin-decision-preset
 ```
 
+`vp` is the CLI of [Vite+](https://viteplus.dev/guide); `pnpm add -D` and `npm install -D` take the same package names.
+
 Load the ready-made plugin and turn the rules on by name.
 
 ```ts

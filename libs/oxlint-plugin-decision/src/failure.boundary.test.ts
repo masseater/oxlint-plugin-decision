@@ -4,7 +4,7 @@ import { assertFalse, assertInclude, deepStrictEqual, strictEqual } from "@effec
 import { findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, replying, yes } from "@r_masseater/oxlint-trial/replies";
+import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
 
 import { CALL_RULE } from "./call-rule.test.fixture.ts";
@@ -26,6 +26,12 @@ const REASON = "http 401: bad key";
 const PASSES =
   "oxlint-plugin-decision: the decision model did not answer about some code, so it passes";
 
+/** @hime5 oxlint-plugin-decision.test.failure.jev-passes */
+const JEV_PASSES = `${PASSES}: typesafe/jev-latest`;
+
+/** @hime5 oxlint-plugin-decision.test.failure.log-finding */
+const LOG_FINDING = `log.js:1:1: [any-call] typesafe/jev-latest answered yes (0.95 >= 0.80): ${CALL_RULE.question} [Error/decision(any-call)]`;
+
 const refusesTheKey = replying({ status: 401, json: { detail: { message: "bad key" } } });
 
 /** @hime5 oxlint-plugin-decision.test.failure.spent */
@@ -33,7 +39,9 @@ const SPENT = [
   { status: 402, message: "Payment required" },
   { status: 403, message: "Workspace weekly budget of $5.00 exceeded." },
   { status: 403, message: "Key limit exceeded (monthly limit)." },
+  { status: 403, message: "Insufficient balance; add money to your gateway or use BYOK" },
   { status: 429, message: "you have used up your daily free allocation" },
+  { status: 429, message: "Spending limit exceeded" },
 ] as const;
 
 const runsWithEnv = Effect.fn(function* test() {
@@ -80,7 +88,7 @@ const warnsOnceAndPasses = Effect.fn(function* test() {
     Arr.filter(isAbout),
     Arr.map((line) => Str.replace(/ \(first in \S+\.js\)$/u, "")(line)),
   );
-  deepStrictEqual(warnings, [`${PASSES}: ${REASON}`], run.stderr);
+  deepStrictEqual(warnings, [`${JEV_PASSES}: ${REASON}`], run.stderr);
 });
 
 const stopsAsking = Effect.fn(function* test() {
@@ -93,7 +101,7 @@ const stopsAsking = Effect.fn(function* test() {
   const run = yield* lintOnce({ files, setup: { timeoutMs: 1000, rules: [CALL_RULE] }, env });
   const { length } = yield* requests;
   deepStrictEqual({ exit: run.exit, asked: length }, { exit: "passed", asked: 2 }, outputOf(run));
-  assertInclude(run.stderr, `${PASSES}: timeout`);
+  assertInclude(run.stderr, `${JEV_PASSES}: timeout`);
 });
 
 const failsInCi = Effect.fn(function* test() {
@@ -116,8 +124,8 @@ const countsByReason = Effect.fn(function* test() {
   const files = { "log.js": "ok();\nok(1);\nok(2);\n" };
   const run = yield* lintOnce({ files, setup, env: { ...env, CI: "true" } });
   deepStrictEqual(findingLines(run), [
-    "log.js:1:1: oxlint-plugin-decision: http 401: bad key; 3 questions about this file have no answer [Error/decision(any-call)]",
-    "log.js:1:1: oxlint-plugin-decision: http 400: odd; 3 questions about this file have no answer [Error/decision(any-call)]",
+    "log.js:1:1: oxlint-plugin-decision: typesafe/jev-latest: http 401: bad key; 3 questions about this file have no answer [Error/decision(any-call)]",
+    `log.js:1:1: oxlint-plugin-decision: ${CLEF}: http 400: odd; 3 questions about this file have no answer [Error/decision(any-call)]`,
   ]);
 });
 
@@ -132,6 +140,50 @@ const warnsInCiWhenSpent = Effect.fn(function* test({ status, message }: (typeof
   deepStrictEqual({ exit: run.exit, asked: length }, { exit: "passed", asked: 1 }, outputOf(run));
   deepStrictEqual(findingLines(run), []);
   assertInclude(run.stderr, message);
+});
+
+/** @hime5 oxlint-plugin-decision.test.failure.spending-settles */
+const SPENDING_SETTLES = {
+  status: 402,
+  json: {
+    error: {
+      code: 402,
+      message:
+        "This request would exceed your available credits given your current in-flight requests. Retry after in-flight requests settle, or add credits.",
+      metadata: {
+        reason: "in_flight_budget_exhausted",
+        limit_source: "openrouter_in_flight_budget",
+      },
+    },
+  },
+};
+
+const lintWhileSpendingSettles = Effect.fn(function* lintWhileSpendingSettles(retryAfter: string) {
+  const settling = replying({ ...SPENDING_SETTLES, headers: { "retry-after": retryAfter } });
+  const reply = yield* inTurn([settling], answering(yes));
+  const { env, requests } = yield* fakeProvider(reply);
+  const setup = { ci: "fail", rules: [CALL_RULE] };
+  const run = yield* lintOnce({ files: FILES, setup, env: { ...env, CI: "true" } });
+  const { length } = yield* requests;
+  return { asked: length, findings: findingLines(run) };
+});
+
+const waitsForTheSpending = Effect.fn(function* test() {
+  const { asked, findings } = yield* lintWhileSpendingSettles("1");
+  deepStrictEqual({ asked, findings }, { asked: 2, findings: [LOG_FINDING] });
+});
+
+const failsWhileSpendingSettles = Effect.fn(function* test() {
+  const { asked, findings } = yield* lintWhileSpendingSettles("3600");
+  deepStrictEqual(
+    { asked, findings },
+    {
+      asked: 1,
+      findings: [
+        `log.js:1:1: oxlint-plugin-decision: typesafe/jev-latest: http 402: ${SPENDING_SETTLES.json.error.message}; 1 questions about this file have no answer [Error/decision(any-call)]`,
+      ],
+    },
+  );
 });
 
 /** @hime5 oxlint-plugin-decision.test.failure.request-ids */
@@ -171,13 +223,13 @@ const warnsOnceForManyRequests = Effect.fn(function* test() {
   const { stderr } = yield* failManyRequests("skip", {});
   const [before, ...warnings] = Str.split(PASSES)(stderr);
   deepStrictEqual({ before, warnings: warnings.length }, { before: "", warnings: 1 }, stderr);
-  assertInclude(stderr, `${PASSES}: http 400: ${crashOf("one()")} (first in `);
+  assertInclude(stderr, `${PASSES}: ${CLEF}: http 400: ${crashOf("one()")} (first in `);
 });
 
 const countsManyRequests = Effect.fn(function* test() {
   const run = yield* failManyRequests("fail", { CI: "true" });
   deepStrictEqual(findingLines(run), [
-    `log.js:1:1: oxlint-plugin-decision: http 400: ${crashOf("one()")}; 3 questions about this file have no answer [Error/decision(any-call)]`,
+    `log.js:1:1: oxlint-plugin-decision: ${CLEF}: http 400: ${crashOf("one()")}; 3 questions about this file have no answer [Error/decision(any-call)]`,
   ]);
 });
 
@@ -199,6 +251,13 @@ layer(nodeServices, { excludeTestServices: true })("a failed decision request", 
   it.effect("fails the run in CI once for each reason", countsByReason);
 
   it.effect.each(SPENT)("only warns in CI when http $status says $message", warnsInCiWhenSpent);
+
+  it.effect("is sent again when earlier spending has settled", waitsForTheSpending);
+
+  it.effect(
+    "fails the run in CI when earlier spending settles too late",
+    failsWhileSpendingSettles,
+  );
 
   it.effect("warns once when each message names its own request", warnsOnceForManyRequests);
 

@@ -78,7 +78,7 @@ const savedIn =
     decodeRow(row).pipe(
       Option.flatMap(({ key, model, answer: value }) =>
         Option.fromUndefinedOr(asks.get(key)).pipe(
-          Option.flatMap((ask) => Result.getSuccess(answerTo(ask, { model, value }))),
+          Option.flatMap((ask) => Result.getSuccess(answerTo(ask, value))),
           Option.map((answer) => [key, { model, answer }]),
         ),
       ),

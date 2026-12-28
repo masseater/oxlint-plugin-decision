@@ -11,36 +11,7 @@ The repository publishes two npm packages:
 - [@r_masseater/oxlint-plugin-decision](libs/oxlint-plugin-decision/README.md) is the plugin. It turns the questions you write into Oxlint rules.
 - [@r_masseater/oxlint-plugin-decision-preset](libs/oxlint-plugin-decision-preset/README.md) is a set of ready-made rules for the plugin that are worth turning on in most projects.
 
-## Start with the preset
-
-Node.js 26.13.1 or later and Oxlint 1.94 or later are required.
-
-The default model runs on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/), so you need the id of a Cloudflare account and an account API token with Workers AI Read.
-
-```sh
-vp add -D oxlint @r_masseater/oxlint-plugin-decision @r_masseater/oxlint-plugin-decision-preset
-export CLOUDFLARE_ACCOUNT_ID="..."
-export CLOUDFLARE_API_TOKEN="..."
-```
-
-`vp` is the CLI of [Vite+](https://viteplus.dev/guide); `pnpm add -D` and `npm install -D` take the same package names.
-
-```ts
-// oxlint.config.ts
-import { defineConfig } from "oxlint";
-
-export default defineConfig({
-  jsPlugins: ["@r_masseater/oxlint-plugin-decision-preset/plugin"],
-  rules: {
-    "decision-preset/exclusive-status": "error",
-    "decision-preset/unnecessary-use-effect": "warn",
-  },
-});
-```
-
-Run `oxlint`. Without the two variables, or when the `CI` environment variable is set, no model is asked and every rule passes.
-
-To ask in CI, use another model or write your own rules, read the [README of the plugin](libs/oxlint-plugin-decision/README.md).
+To start with ready-made rules, follow [the setup of the preset](libs/oxlint-plugin-decision-preset/README.md#use); to write your own, follow [the README of the plugin](libs/oxlint-plugin-decision/README.md).
 
 The plugin is experimental, and a decision model can answer wrongly. Use it at your own risk.
 

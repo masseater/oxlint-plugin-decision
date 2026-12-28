@@ -176,6 +176,7 @@ const showsTheSource = Effect.fn(function* test({ source, context, sent }: (type
 /** @hime5 oxlint-plugin-decision.test.contexts.nothing-around */
 const NOTHING_AROUND = [
   { name: "a call of its own", target: "call", kind: "function", source: "log(1);" },
+  { name: "an optional call of its own", target: "call", kind: "class", source: "log?.(1);" },
   {
     name: "a function declaration",
     target: "function",
@@ -226,6 +227,22 @@ const countsFromTheDecorator = Effect.fn(function* test() {
       {
         snippets: { s0: "@Sale()\nexport class Shop {}" },
         contexts: { c0: "L2| @Sale()\nL3| export class Shop {}" },
+      },
+    ],
+    printed,
+  );
+});
+
+const countsFromTheMethod = Effect.fn(function* test() {
+  const source = "class Shop {\n  one = 1;\n  @Get()\n  @Auth()\n  find() {}\n}\n";
+  const context = { scope: "lines", before: 1, after: 0 };
+  const { states, printed } = yield* statesFor(source, { target: "function", context });
+  deepStrictEqual(
+    states,
+    [
+      {
+        snippets: { s0: "@Get()\n  @Auth()\n  find() {}" },
+        contexts: { c0: "L2|   one = 1;\nL3|   @Get()\nL4|   @Auth()\nL5|   find() {}" },
       },
     ],
     printed,
@@ -328,6 +345,35 @@ const ABOVE: readonly Commented[] = [
     ],
   },
   {
+    name: "a comment above an optional call in a declaration, an assignment and a return",
+    source:
+      "// Keeps.\nconst one = open?.();\n// Sets.\ntwo.three = shop?.open() as Door;\nfunction four() {\n  // Ends.\n  return shop.door?.close();\n}",
+    target: "call",
+    sent: [
+      "// Keeps.\nconst one = open?.()",
+      "// Sets.\ntwo.three = shop?.open()",
+      "// Ends.\n  return shop.door?.close()",
+    ],
+  },
+  {
+    name: "a comment between the start of a statement and its call",
+    source:
+      "const one =\n  // Opens.\n  open();\nfunction two() {\n  return (\n    // Closes.\n    close()\n  );\n}\nif (three) throw /* Fails. */ fail();",
+    target: "call",
+    sent: ["// Opens.\n  open()", "// Closes.\n    close()", "/* Fails. */ fail()"],
+  },
+  {
+    name: "a comment between a name and its function",
+    source: "const add = /** Adds. */ (one) => one;",
+    sent: ["add = /** Adds. */ (one) => one"],
+  },
+  {
+    name: "the comment above the statement before the one inside it",
+    source: "// Outer.\nconst one =\n  // Inner.\n  open();",
+    target: "call",
+    sent: ["// Outer.\nconst one =\n  // Inner.\n  open()"],
+  },
+  {
     name: "a comment above the second variable of a declaration alone",
     source: "// Both.\nconst one = () => 1,\n  // Second.\n  two = () => 2;",
     sent: ["// Both.\nconst one = () => 1", "// Second.\n  two = () => 2"],
@@ -358,6 +404,8 @@ layer(nodeServices, { excludeTestServices: true })("the context of a match", (it
   it.effect.each(NOTHING_AROUND)("is left out for $name with nothing around it", hasNoContext);
 
   it.effect("starts at the decorator before an export", countsFromTheDecorator);
+
+  it.effect("starts at the first decorator of a method", countsFromTheMethod);
 
   it.effect.each(ABOVE)("of scope comment takes $name", takesTheComment);
 });

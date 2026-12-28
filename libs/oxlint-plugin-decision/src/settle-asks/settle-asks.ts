@@ -3,7 +3,6 @@ import {
   MutableRef,
   Number as Num,
   Option,
-  Predicate,
   Record as Rec,
   Result,
   pipe,
@@ -30,10 +29,16 @@ interface AskingScope {
   readonly timeoutMs: number;
 }
 
+/** @hime5 oxlint-plugin-decision.settle-asks.settled-job */
+interface SettledJob {
+  readonly job: Job;
+  readonly settled: readonly Settled[];
+}
+
 /** @hime5 oxlint-plugin-decision.settle-asks.progress */
 interface Progress {
   readonly usedMs: number;
-  readonly timeliness: ReadonlyMap<string, Timeliness>;
+  readonly settledJobs: readonly SettledJob[];
 }
 
 /** @hime5 oxlint-plugin-decision.settle-asks.asking */
@@ -90,37 +95,42 @@ const SOURCES: readonly Source[] = [
   },
 ];
 
-const lateIn = (
-  { asks }: Job,
-  settled: SettledByKey,
-  isLate: Source["isLate"],
-): Option.Option<Timeliness> =>
+const settledAsks = ({ asks }: Job, settled: SettledByKey): readonly Settled[] =>
   pipe(
     asks,
-    Arr.findFirst(({ key }) => {
-      const { [key]: one } = settled;
-      if (Predicate.isUndefined(one) || one.kind === "answered" || !isLate(one)) {
-        return Option.none<Timeliness>();
-      }
-      return Option.some<Timeliness>({ kind: "late", cause: one.cause });
-    }),
+    Arr.map(({ key }) => Option.getOrThrow(Rec.get(settled, key))),
   );
 
-const timelinessWith = (
-  before: Progress["timeliness"],
-  jobs: Jobs,
-  settled: SettledByKey,
-): Progress["timeliness"] => {
-  const timeliness = new Map(before);
-  for (const [job, { nameIn, isLate }] of Arr.cartesian(jobs, SOURCES)) {
-    const source = nameIn(job);
-    const known = timeliness.get(source) ?? IN_TIME;
-    timeliness.set(
-      source,
-      Option.getOrElse(lateIn(job, settled, isLate), () => known),
-    );
+const timelinessOf = (settled: readonly Settled[], isLate: Source["isLate"]): Timeliness => {
+  const noAnswers = pipe(
+    settled,
+    Arr.filter((one) => one.kind !== "answered"),
+  );
+  if (noAnswers.length < settled.length) {
+    return IN_TIME;
   }
-  return timeliness;
+  return pipe(
+    noAnswers,
+    Arr.findFirst(isLate),
+    Option.match({
+      onNone: () => IN_TIME,
+      onSome: ({ cause }): Timeliness => ({ kind: "late", cause }),
+    }),
+  );
+};
+
+const restAfter = (settledJobs: Progress["settledJobs"]): void => {
+  const now = nowMs();
+  for (const { nameIn, isLate } of SOURCES) {
+    const bySource = Arr.groupBy(settledJobs, ({ job }) => nameIn(job));
+    for (const [source, jobs] of Rec.toEntries(bySource)) {
+      const settled = pipe(
+        jobs,
+        Arr.flatMap((one) => one.settled),
+      );
+      rests.finish({ source, now, timeliness: timelinessOf(settled, isLate) });
+    }
+  }
 };
 
 const restOf = (job: Job, now: number): ReturnType<typeof rests.at> =>
@@ -148,19 +158,25 @@ const askWorker = (
   if (Arr.isReadonlyArrayEmpty(jobs)) {
     return {};
   }
-  const { usedMs, timeliness } = MutableRef.get(progress);
+  const { usedMs, settledJobs } = MutableRef.get(progress);
   const leftMs = Num.clamp(timeoutMs - usedMs, { minimum: 0, maximum: timeoutMs });
   const { settled, troubles, tookMs } = callWorker({ cwd, leftMs, timeoutMs, jobs });
   MutableRef.set(progress, {
     usedMs: usedMs + tookMs,
-    timeliness: timelinessWith(timeliness, jobs, settled),
+    settledJobs: [
+      ...settledJobs,
+      ...pipe(
+        jobs,
+        Arr.map((job) => ({ job, settled: settledAsks(job, settled) })),
+      ),
+    ],
   });
   warnOfTroubles(troubles);
   return settled;
 };
 
 export const startAsking = (scope: AskingScope): Asking => {
-  const progress = MutableRef.make<Progress>({ usedMs: 0, timeliness: new Map() });
+  const progress = MutableRef.make<Progress>({ usedMs: 0, settledJobs: [] });
   return {
     settle: (models): readonly (readonly Settled[])[] => {
       const jobs = jobsFor(models);
@@ -177,19 +193,11 @@ export const startAsking = (scope: AskingScope): Asking => {
       };
       return pipe(
         jobs,
-        Arr.map((job) =>
-          pipe(
-            job.asks,
-            Arr.map(({ key }) => Option.getOrThrow(Rec.get(settled, key))),
-          ),
-        ),
+        Arr.map((job) => settledAsks(job, settled)),
       );
     },
     finish: (): void => {
-      const now = nowMs();
-      for (const [source, timeliness] of MutableRef.get(progress).timeliness) {
-        rests.finish({ source, now, timeliness });
-      }
+      restAfter(MutableRef.get(progress).settledJobs);
     },
   };
 };

@@ -13,7 +13,7 @@ import {
   replying,
   yes,
 } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -24,6 +24,8 @@ const FILES = {
   "c.js": "log(3);\n",
   "d.js": "log(4);\n",
 };
+
+type Asked = Parameters<Parameters<typeof answering>[0]>[0];
 
 const saysYes = answering(yes);
 
@@ -36,6 +38,48 @@ const lateInBetween = Effect.fn(function* test() {
   const run = yield* lintOnce({ files: FILES, setup, env });
   const { length } = yield* asked;
   deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 2, asked: 4 });
+});
+
+/** @hime5 oxlint-plugin-decision.test.resting.slow-files */
+const SLOW_FILES = pipe(
+  FILES,
+  Rec.map((source) => `log("slow");\n${source}`),
+);
+
+/** @hime5 oxlint-plugin-decision.test.resting.half-silent-case */
+interface HalfSilent {
+  readonly name: string;
+  readonly files: Readonly<Record<string, string>>;
+  readonly setup: object;
+  readonly isLate: (asked: Asked) => boolean;
+}
+
+/** @hime5 oxlint-plugin-decision.test.resting.half-silent */
+const HALF_SILENT: readonly HalfSilent[] = [
+  {
+    name: "one of two calls",
+    files: SLOW_FILES,
+    setup: { model: "cloudflare/@cf/cloudflare/clef-flash", rules: [LOG_RULE] },
+    isLate: ({ snippet }): boolean => snippet === 'log("slow")',
+  },
+  {
+    name: "the line of a violation",
+    files: FILES,
+    setup: { rules: [{ ...LOG_RULE, location: { question: "Select the log." } }] },
+    isLate: ({ type }): boolean => type === "choice",
+  },
+];
+
+const halfSilent = Effect.fn(function* test({ files, setup, isLate }: HalfSilent) {
+  const { env, asked } = yield* fakeProvider((received) => {
+    if (pipe(received.asked, Arr.some(isLate))) {
+      return silent(received);
+    }
+    return saysYes(received);
+  });
+  const run = yield* lintOnce({ files, setup: { ...setup, timeoutMs: 1000 }, env });
+  const { length } = yield* asked;
+  deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 4, asked: 8 });
 });
 
 const unreachable = Effect.fn(function* test() {
@@ -131,13 +175,15 @@ const afterTheWait = Effect.fn(function* test() {
   );
   deepStrictEqual(
     { findings: placesIn(run).length, toClef: toClef.length },
-    { findings: 2, toClef: 3 },
+    { findings: 3, toClef: 4 },
     run.stderr,
   );
 });
 
 layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
   it.effect("that answers between two late files keeps being asked", lateInBetween);
+
+  it.effect.each(HALF_SILENT)("that never answers about $name keeps being asked", halfSilent);
 
   it.effect.each(PROMPT_FAILURES)("that $name in time is asked about every file", failsInTime);
 
@@ -150,5 +196,8 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
     oneModelRests,
   );
 
-  it.effect("that names a long wait is asked again when it is over", afterTheWait);
+  it.effect(
+    "that names a long wait is asked again when it is over, also about the file that waits",
+    afterTheWait,
+  );
 });

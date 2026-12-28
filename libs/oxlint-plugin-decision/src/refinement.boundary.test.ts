@@ -109,7 +109,8 @@ const keepsLaterFindings = Effect.fn(function* test() {
       { about: "[no-personal-data", line: 1 },
       { about: "[another-file-rule", line: 1 },
       {
-        about: "oxlint-plugin-decision: http 401: bad key while locating [no-personal-data",
+        about:
+          "oxlint-plugin-decision: typesafe/jev-latest: http 401: bad key while locating [no-personal-data",
         line: 1,
       },
     ],
@@ -197,7 +198,7 @@ const sharesTheTime = Effect.fn(function* test() {
   const { run, seen } = yield* lintFile;
   deepStrictEqual(seen, { line: 1, reported: 1, requests: 2 });
   assertTrue(
-    /^oxlint-plugin-decision: the decision model did not answer where [^:]+: timeout \(first in \S+\)\n$/u.test(
+    /^oxlint-plugin-decision: the decision model did not answer where [^:]+: typesafe\/jev-latest: timeout \(first in \S+\)\n$/u.test(
       run.stderr,
     ),
     run.stderr,

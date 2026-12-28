@@ -1,23 +1,20 @@
 import { Config } from "effect";
 
+import { requestUrl } from "./base-url.ts";
 import { credentialFrom } from "./credential.ts";
 import type { DecisionProvider } from "./provider.ts";
 
 /** @hime5 oxlint-plugin-decision.bare-call.setting */
 interface BareCallSetting {
   readonly tokenEnv: string;
+  readonly baseUrlEnv: string;
   readonly path: string;
 }
 
 export const bareCall =
-  ({ tokenEnv, path }: BareCallSetting): DecisionProvider["call"] =>
+  ({ tokenEnv, baseUrlEnv, path }: BareCallSetting): DecisionProvider["call"] =>
   ({ endpoint }, model) =>
-    credentialFrom(tokenEnv).pipe(
-      Config.map((token) => ({
-        url: `${endpoint}${path}`,
-        model,
-        token,
-        headers: {},
-        reply: "bare",
-      })),
-    );
+    Config.all({
+      token: credentialFrom(tokenEnv),
+      url: requestUrl({ env: baseUrlEnv, url: `${endpoint}${path}` }),
+    }).pipe(Config.map(({ token, url }) => ({ url, model, token, headers: {}, reply: "bare" })));

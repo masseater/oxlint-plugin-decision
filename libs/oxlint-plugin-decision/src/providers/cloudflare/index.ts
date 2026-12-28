@@ -10,7 +10,7 @@ import {
   pipe,
 } from "effect";
 
-import { baseUrlFrom } from "#/providers/base-url.ts";
+import { baseUrlFrom, requestUrl } from "#/providers/base-url.ts";
 import { Callers } from "#/providers/caller.ts";
 import { credentialFrom, headerValueFrom } from "#/providers/credential.ts";
 import { PRINTABLE_ASCII } from "#/providers/printable-ascii.ts";
@@ -23,6 +23,9 @@ const API_TOKEN = "CLOUDFLARE_API_TOKEN";
 
 /** @hime5 oxlint-plugin-decision.cloudflare.account-id */
 const ACCOUNT_ID = "CLOUDFLARE_ACCOUNT_ID";
+
+/** @hime5 oxlint-plugin-decision.cloudflare.base-url */
+const BASE_URL = "CLOUDFLARE_API_BASE_URL";
 
 /** @hime5 oxlint-plugin-decision.cloudflare.default-gateway */
 const DEFAULT_GATEWAY = "default";
@@ -83,7 +86,7 @@ export const cloudflare = {
   modelsText: modelsText(ClefModel.literals),
   endpoint: Config.all({
     api: baseUrlFrom({
-      env: "CLOUDFLARE_API_BASE_URL",
+      env: BASE_URL,
       fallback: "https://api.cloudflare.com/client/v4",
     }),
     account: Config.NonEmptyString(ACCOUNT_ID),
@@ -96,10 +99,11 @@ export const cloudflare = {
   wires: snippetWires,
   call: Effect.fn(function* callWorkersAi({ endpoint, cwd }, model) {
     const { token, gateway, collectLog } = yield* settings;
+    const url = yield* requestUrl({ env: BASE_URL, url: `${endpoint}/ai/run/${model}` });
     const callers = yield* Callers;
     const caller = yield* callers.at(cwd);
     return {
-      url: `${endpoint}/ai/run/${model}`,
+      url,
       model: baseName(model),
       token,
       headers: {

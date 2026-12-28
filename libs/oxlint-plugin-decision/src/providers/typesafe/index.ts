@@ -17,6 +17,9 @@ const JevAlias = Schema.Literals(["jev-latest", "jev-preview"]);
 /** @hime5 oxlint-plugin-decision.typesafe.window-tokens */
 const WINDOW_TOKENS = 64_000;
 
+/** @hime5 oxlint-plugin-decision.typesafe.base-url */
+const BASE_URL = "TYPESAFE_BASE_URL";
+
 /** @hime5 oxlint-plugin-decision.typesafe.provider */
 export const typesafe = {
   name: "typesafe",
@@ -32,8 +35,8 @@ export const typesafe = {
     Arr.map((model) => `"typesafe/${model}"`),
     Arr.join(", "),
   ),
-  endpoint: baseUrlFrom({ env: "TYPESAFE_BASE_URL", fallback: "https://api.typesafe.ai" }),
+  endpoint: baseUrlFrom({ env: BASE_URL, fallback: "https://api.typesafe.ai" }),
   windowTokens: () => WINDOW_TOKENS,
   wires: fileWires,
-  call: bareCall({ tokenEnv: API_KEY, path: "/v1/systemone" }),
+  call: bareCall({ tokenEnv: API_KEY, baseUrlEnv: BASE_URL, path: "/v1/systemone" }),
 } as const satisfies DecisionProvider;

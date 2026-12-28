@@ -84,10 +84,10 @@ export const rangeChosen = (
 
 const lineQuestion = (
   { question, locationQuestion, ranges }: AskedLine,
-  ref: string,
+  snippet: string,
 ): ChoiceQuestion => ({
   type: "choice",
-  instructions: `Consider only the numbered source in state.snippets.${ref}. If it violates this rule, select the line (or range containing that line) to annotate. Rule: ${question} Location: ${locationQuestion} If multiple violations exist, select the earliest one. Select ${UNKNOWN_CHOICE} if no violation exists or its location is unclear.`,
+  instructions: `Consider only the numbered source in ${snippet} If it violates this rule, select the line (or range containing that line) to annotate. Rule: ${question} Location: ${locationQuestion} If multiple violations exist, select the earliest one. Select ${UNKNOWN_CHOICE} if no violation exists or its location is unclear.`,
   criteria: {
     ...pipe(ranges, Arr.map(optionOf), Rec.fromEntries),
     [UNKNOWN_CHOICE]: "No clear source location for this violation",
@@ -103,11 +103,12 @@ const contextNote = ({ context }: Ask, ref: string): string => {
 
 export const questionAt = (ask: Ask, refs: Refs = ALONE): ChoiceQuestion | NoulQuestion => {
   const { about } = ask;
+  const note = contextNote(ask, refs.context);
   if (about.kind === "line") {
-    return lineQuestion(about, refs.snippet);
+    return lineQuestion(about, `state.snippets.${refs.snippet}.${note}`);
   }
   return {
     type: "noul",
-    instructions: `Consider only snippet "${refs.snippet}" in state.snippets.${contextNote(ask, refs.context)} ${about.question}`,
+    instructions: `Consider only snippet "${refs.snippet}" in state.snippets.${note} ${about.question}`,
   };
 };

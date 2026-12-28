@@ -25,12 +25,6 @@ const RefusalAnswer = Schema.Struct({ type: Schema.Literal("refusal") });
 
 export type Answer = typeof AnswerSchema.Type;
 
-/** @hime5 oxlint-plugin-decision.answer.unchecked-answer */
-interface UncheckedAnswer {
-  readonly model: string;
-  readonly value: unknown;
-}
-
 const decodeAnswer = Schema.decodeUnknownOption(AnswerSchema);
 
 const isRefusal = Schema.is(RefusalAnswer);
@@ -51,15 +45,12 @@ const isAnswerTo = (ask: Ask, answer: Answer): boolean => {
   return Rec.has(question.criteria, choice) && Rec.has(probabilitiesOf(answer), choice);
 };
 
-export const answerTo = (
-  ask: Ask,
-  { model, value }: UncheckedAnswer,
-): Result.Result<Answer, NoAnswerCause> => {
+export const answerTo = (ask: Ask, value: unknown): Result.Result<Answer, NoAnswerCause> => {
   if (isRefusal(value)) {
-    return Result.fail({ kind: "refusal", model });
+    return Result.fail({ kind: "refusal" });
   }
   return decodeAnswer(value).pipe(
     Option.filter((answer) => isAnswerTo(ask, answer)),
-    Result.fromOption((): NoAnswerCause => ({ kind: "invalid-answer", model })),
+    Result.fromOption((): NoAnswerCause => ({ kind: "invalid-answer" })),
   );
 };

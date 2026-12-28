@@ -17,6 +17,7 @@ import type { Troubles } from "#/troubles.ts";
 import { InFlight } from "./in-flight.ts";
 import type { SendServices } from "./in-flight.ts";
 import { makeShutOutRests } from "./shut-out-rests.ts";
+import type { Rest } from "./shut-out-rests.ts";
 
 /** @hime5 oxlint-plugin-decision.ask-provider.network-retry-ms */
 const NETWORK_RETRY_MS = 100;
@@ -108,7 +109,7 @@ const restAfter = (destination: Destination, failure: SendFailure): void => {
   }
 };
 
-const restOf = (destination: Destination): Option.Option<SendFailure["cause"]> => {
+const restOf = (destination: Destination): Option.Option<Rest> => {
   const now = nowMs();
   return Option.orElse(rests.at(destination.endpoint, now), () =>
     rests.at(modelAt(destination), now),
@@ -155,11 +156,20 @@ const sendUntilAnswered = (
       Effect.flatMap(Effect.sleep),
       Effect.andThen(sendUntilAnswered(toSend, failures)),
     );
+  const afterRest = ({
+    until,
+    cause,
+  }: Rest): Effect.Effect<DecisionResponse, NoAnswer, Services> => {
+    if (cause.kind === "busy" && until < toSend.deadline) {
+      return Effect.andThen(Effect.sleep(until - nowMs()), sendUntilAnswered(toSend, failures));
+    }
+    return Effect.fail<NoAnswer>({ kind: "failed", cause });
+  };
   return Effect.suspend(() =>
     Option.match(restOf(toSend), {
       onNone: () =>
         send(toSend).pipe(Effect.matchEffect({ onFailure: again, onSuccess: Effect.succeed })),
-      onSome: (cause) => Effect.fail<NoAnswer>({ kind: "failed", cause }),
+      onSome: afterRest,
     }),
   );
 };

@@ -6,8 +6,10 @@ import {
   notDeepStrictEqual,
   strictEqual,
 } from "@effect/vitest/utils";
-import { outputOf } from "@r_masseater/oxlint-trial/findings";
+import { findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { installPreset, lint, makeFolder } from "@r_masseater/oxlint-trial/project";
+import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
+import { answering, choose, lineWith, yes } from "@r_masseater/oxlint-trial/replies";
 import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
 
@@ -65,8 +67,46 @@ const acceptsSolution = Effect.fn(function* test() {
   assertInclude(run.stderr, "OXLINT_PLUGIN_DECISION is off");
 });
 
+/** @hime5 oxlint-plugin-decision-preset.test.skill-tasks.view */
+const VIEW = `export function View({ items }) {
+  const [names, setNames] = useState([]);
+  const [isLoading, setLoading] = useState(false), [isError, setError] = useState(false);
+  useEffect(() => setNames(items.map(({ name }) => name)), [items]);
+  return <List names={names} isLoading={isLoading} isError={isError} />;
+}
+`;
+
+const findsBoth = answering((asked) => {
+  if (asked.type === "choice") {
+    return choose({ choice: lineWith(asked, "isLoading"), probability: 0.95 });
+  }
+  return yes();
+});
+
+const reportsBoth = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider(findsBoth);
+  const config = { ...SOLUTION, categories: { correctness: "off" } };
+  const cwd = yield* makeFolder({
+    "oxlint.config.ts": `export default ${toJson(config)};\n`,
+    "a.tsx": VIEW,
+  });
+  yield* installPreset(cwd);
+  const run = yield* lint(cwd, { env });
+  const model = "cloudflare/@cf/cloudflare/clef-flash";
+  deepStrictEqual(
+    findingLines(run),
+    [
+      `a.tsx:3:3: [exclusive-status] ${model} answered yes (0.95 >= 0.90): 状態は排他的なstatusを持つ判別共用体で表し、booleanフラグの組を使わない。 [Error/decision-preset(exclusive-status)]`,
+      `a.tsx:4:3: [unnecessary-use-effect] ${model} answered yes (0.95 >= 0.90): useEffectは外部システムとの同期にだけ使い、値の導出・状態の調整・イベント起因の処理は、レンダリング中かイベントハンドラーで行う。 [Warning/decision-preset(unnecessary-use-effect)]`,
+    ],
+    outputOf(run),
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("the apply-decision-preset task", (it) => {
   it.effect("turns on every rule of the plugin entry in oxlint", acceptsSolution);
+
+  it.effect("reports what breaks the rules, with their messages", reportsBoth);
 
   it.effect.each(MISTAKES)("is not solved with $name", refusesMistake);
 });

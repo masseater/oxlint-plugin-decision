@@ -1,6 +1,7 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
+import { explanationsIn } from "@r_masseater/oxlint-trial/explanations";
 import { findingLines, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -36,7 +37,7 @@ const warningsIn = ({ stderr }: { readonly stderr: string }): string =>
   Str.replaceAll(/ \(first in \S+a\.js\)$/gmu, " (first in a.js)")(stderr);
 
 const warningsAbout = (reason: string): string =>
-  `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: ${reason} (first in a.js)\n`;
+  `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: typesafe/jev-latest: ${reason} (first in a.js)\n`;
 
 const quotes = Effect.fn(function* test({ status, json, reason }: (typeof BODIES)[number]) {
   const { env, requests } = yield* fakeProvider(replying({ status, json }));
@@ -183,16 +184,21 @@ const halves = Effect.fn(function* test(failure: TooLong) {
 
 const gaveUp = Effect.fn(function* test(failure: TooLong) {
   const { env, requests } = yield* fakeProvider(replying(failure));
-  const run = yield* lintOnce({ files: { "a.js": "log(1);\n" }, setup: SETUP, env });
+  const setup = { ...SETUP, explain: "json" };
+  const run = yield* lintOnce({ files: { "a.js": "log(1);\n" }, setup, env });
   const { length } = yield* requests;
+  const explained = pipe(
+    explanationsIn(run),
+    Arr.map(({ error, reported }) => ({ error, reported })),
+  );
   deepStrictEqual(
-    { findings: findingLines(run), requests: length, warnings: warningsIn(run) },
+    { findings: findingLines(run), requests: length, explained },
     {
       findings: [
-        `a.js:1:1: [logs] ${failure.reason}; split it into parts that the model can read [Error/decision(logs)]`,
+        `a.js:1:1: [logs] typesafe/jev-latest: ${failure.reason}; split it into parts that the model can read [Error/decision(logs)]`,
       ],
       requests: 1,
-      warnings: "",
+      explained: [{ error: failure.reason, reported: true }],
     },
   );
 });

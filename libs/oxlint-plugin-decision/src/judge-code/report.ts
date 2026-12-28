@@ -3,7 +3,7 @@ import { Array as Arr, Option, pipe } from "effect";
 
 import type { AskingPolicy } from "./environment.ts";
 import { explainerFor } from "./explain.ts";
-import { reportFailures } from "./failures.ts";
+import { reasonOf, reportFailures } from "./failures.ts";
 import type { Failure } from "./failures.ts";
 import { judgeMatches } from "./judge-matches.ts";
 import type { Asking, Judged, ModelMatches, Violation } from "./judge-matches.ts";
@@ -40,15 +40,21 @@ const reportViolation = ({ match, outcome }: Violation, loc: Location): void => 
   });
 };
 
+const reportTooLong = ({ match, model }: Judged, noAnswer: Failure["noAnswer"]): void => {
+  const { reporter, loc, rule } = match;
+  const data = { id: rule.id, reason: reasonOf({ model, noAnswer }) };
+  reporter.report({ loc, messageId: "tooLong", data });
+};
+
 const failureOf = (
-  { match, outcome }: Judged,
+  { model, match, outcome }: Judged,
   { noAnswer: unlocated }: Place,
 ): Option.Option<Failure> => {
   if (outcome.kind === "unanswered") {
-    return Option.some({ kind: "unanswered", match, noAnswer: outcome.noAnswer });
+    return Option.some({ kind: "unanswered", model, match, noAnswer: outcome.noAnswer });
   }
   return unlocated.pipe(
-    Option.map((noAnswer): Failure => ({ kind: "unlocated", match, noAnswer })),
+    Option.map((noAnswer): Failure => ({ kind: "unlocated", model, match, noAnswer })),
   );
 };
 
@@ -73,6 +79,8 @@ export const reportModels = (run: FileRun, models: readonly ModelMatches[]): voi
       explain(one, place);
       if (isViolation(one)) {
         reportViolation(one, place.loc);
+      } else if (one.outcome.kind === "unreadable") {
+        reportTooLong(one, one.outcome.noAnswer);
       }
       return failureOf(one, place);
     }),

@@ -1,4 +1,4 @@
-import { Array as Arr, Match, Number as Num, Predicate, pipe } from "effect";
+import { Array as Arr, Match, Option, Predicate, pipe } from "effect";
 
 import type { Candidate, SyntaxNode } from "./candidate.ts";
 
@@ -28,21 +28,69 @@ const COMPARISONS: ReadonlySet<string> = new Set([
   "instanceof",
 ]);
 
+/** @hime5 oxlint-plugin-decision-preset.flags.declaring-types */
+const DECLARING_TYPES: ReadonlySet<string> = new Set([
+  "AccessorProperty",
+  "AssignmentExpression",
+  "Property",
+  "PropertyDefinition",
+  "TSPropertySignature",
+  "VariableDeclarator",
+]);
+
+/** @hime5 oxlint-plugin-decision-preset.flags.declaring-keys */
+const DECLARING_KEYS: ReadonlySet<string> = new Set([
+  "elementTypes",
+  "elements",
+  "params",
+  "returnType",
+]);
+
+/** @hime5 oxlint-plugin-decision-preset.flags.owned */
+interface Owned {
+  readonly node: SyntaxNode;
+  readonly owner: Option.Option<SyntaxNode>;
+}
+
 const isNode = (value: unknown): value is SyntaxNode =>
   Predicate.hasProperty(value, "type") && Predicate.isString(value.type);
 
-const childrenOf = (node: SyntaxNode, visitorKeys: VisitorKeys): readonly SyntaxNode[] => {
-  const fields: Readonly<Record<string, unknown>> = { ...node };
+const isDeclared = (child: SyntaxNode, key: string, parent: SyntaxNode): boolean =>
+  DECLARING_TYPES.has(child.type) ||
+  (DECLARING_KEYS.has(key) && parent.type !== "TSTypeParameterInstantiation");
+
+const ownerIn = (
+  { node: parent, owner }: Owned,
+  key: string,
+  child: SyntaxNode,
+): Owned["owner"] => {
+  if (isDeclared(child, key, parent)) {
+    return Option.some(child);
+  }
+  if (child.type === "BlockStatement") {
+    return Option.none();
+  }
+  return owner;
+};
+
+const childrenOf = (parent: Owned, visitorKeys: VisitorKeys): readonly Owned[] => {
+  const fields: Readonly<Record<string, unknown>> = { ...parent.node };
   return pipe(
-    visitorKeys[node.type] ?? [],
-    Arr.flatMap((key) => Arr.ensure(fields[key])),
-    Arr.filter(isNode),
+    visitorKeys[parent.node.type] ?? [],
+    Arr.flatMap((key) =>
+      pipe(
+        Arr.ensure(fields[key]),
+        Arr.filter(isNode),
+        Arr.map((node) => ({ node, owner: ownerIn(parent, key, node) })),
+      ),
+    ),
   );
 };
 
 const isFlagValue = (node: SyntaxNode | null): boolean =>
   Match.value(node).pipe(
     Match.when({ type: "Literal" }, ({ raw }) => raw === "null"),
+    Match.when({ type: "Identifier" }, ({ name }) => name === "undefined"),
     Match.when({ type: "UnaryExpression" }, ({ operator }) => operator === "!"),
     Match.when({ type: "BinaryExpression" }, ({ operator }) => COMPARISONS.has(operator)),
     Match.when({ type: "LogicalExpression" }, ({ operator }) => operator !== "??"),
@@ -66,6 +114,10 @@ const isFlag = (node: SyntaxNode): boolean =>
     Match.when({ type: "Identifier" }, ({ name }) => FLAG_NAMES.test(name)),
     Match.when({ type: "CallExpression" }, ({ callee }) => isCalledFlag(callee)),
     Match.when({ type: "VariableDeclarator" }, ({ init }) => isFlagValue(init)),
+    Match.when(
+      { type: "AssignmentExpression", operator: "=" },
+      ({ right }) => right.type !== "LogicalExpression" && isFlagValue(right),
+    ),
     Match.when({ type: Match.is("Property", "PropertyDefinition") }, ({ value }) =>
       isFlagValue(value),
     ),
@@ -77,18 +129,30 @@ const isOptional = (node: SyntaxNode): boolean =>
   "optional" in node &&
   node.optional === true;
 
-export const mayHoldFlags = (statement: SyntaxNode, { context }: Candidate): boolean => {
-  const unread = [statement];
-  let flags = 0;
-  for (let node = unread.pop(); Predicate.isNotUndefined(node); node = unread.pop()) {
-    if (isFlag(node) || isOptional(node)) {
-      flags = Num.increment(flags);
-    }
-    if (flags >= FEWEST_FLAGS) {
-      return true;
-    }
-    for (const child of childrenOf(node, context.sourceCode.visitorKeys)) {
+const flagIn = ({ node, owner }: Owned): Option.Option<SyntaxNode> =>
+  Option.liftPredicate(node, () => isFlag(node) || isOptional(node)).pipe(
+    Option.map((flag) => Option.getOrElse(owner, () => flag)),
+  );
+
+const nodesIn = function* nodesIn(
+  statement: SyntaxNode,
+  visitorKeys: VisitorKeys,
+): Generator<Owned> {
+  const unread: Owned[] = [{ node: statement, owner: Option.none() }];
+  for (let next = unread.pop(); Predicate.isNotUndefined(next); next = unread.pop()) {
+    yield next;
+    for (const child of childrenOf(next, visitorKeys)) {
       unread.push(child);
+    }
+  }
+};
+
+export const mayHoldFlags = (statement: SyntaxNode, { context }: Candidate): boolean => {
+  const flags = new Set<SyntaxNode>();
+  for (const owned of nodesIn(statement, context.sourceCode.visitorKeys)) {
+    Option.map(flagIn(owned), (flag) => flags.add(flag));
+    if (flags.size >= FEWEST_FLAGS) {
+      return true;
     }
   }
   return false;

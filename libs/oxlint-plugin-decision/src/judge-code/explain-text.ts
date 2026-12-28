@@ -32,7 +32,7 @@ type ExplainedOutcome =
       readonly yes: number;
       readonly reported: boolean;
     }
-  | { readonly kind: "unanswered"; readonly error: string };
+  | { readonly kind: "unanswered"; readonly error: string; readonly reported: boolean };
 
 /** @hime5 oxlint-plugin-decision.explain-text.explanation */
 export interface Explanation {
@@ -63,13 +63,13 @@ const servedText = (outcome: ExplainedOutcome): string => {
 };
 
 const verdictText = ({ about, outcome }: Explanation): string => {
-  if (outcome.kind === "unanswered") {
-    return `error: ${outcome.error}`;
-  }
   const reported = Bool.match(outcome.reported, {
     onTrue: () => "reported",
     onFalse: () => "not reported",
   });
+  if (outcome.kind === "unanswered") {
+    return `error: ${outcome.error}, ${reported}`;
+  }
   return `yes ${String(outcome.yes)}, cutoff ${String(about.cutoff)}, ${reported}`;
 };
 
@@ -94,7 +94,7 @@ const asText = (explanation: Explanation): string => {
 
 const asJson = ({ about, outcome }: Explanation): string => {
   if (outcome.kind === "unanswered") {
-    return toJson({ ...about, error: outcome.error, reported: false });
+    return toJson({ ...about, error: outcome.error, reported: outcome.reported });
   }
   const { served, cached, yes, reported } = outcome;
   return toJson({ ...about, served, cached, yes, reported });

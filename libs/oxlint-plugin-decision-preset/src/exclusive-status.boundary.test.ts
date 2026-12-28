@@ -39,6 +39,14 @@ const MAY_HOLD_FLAGS: readonly string[] = [
   "const same = (one, two) => { const isSame = one == two; const isNot = one != two; };",
   "const order = (one, two) => { const isLess = one < two; const isMost = one <= two; };",
   "const last = (one, two) => { const isMore = one >= two; const isA = one instanceof two; };",
+  "interface Query { data?: { isLoading: boolean; isError: boolean } }",
+  "const useAsk = () => { const [state] = useState<{ isOpen: boolean; isBusy: boolean }>(); };",
+  "const Reply = z.object({ isLoading: z.boolean(), isError: z.boolean() }).nullable();",
+  "const readBoth = ([isOpen = false, isBusy = false]) => isOpen;",
+  "class Loader { constructor() { this.data = null; this.error = null; } }",
+  "class Runner { constructor() { this.isBusy = !one; this.hasFailed = one > two; } }",
+  "class Trio { constructor() { this.data = null; this.isLoading = true; } }",
+  "const unset = { data: undefined, error: undefined };",
 ];
 
 /** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.holds-none */
@@ -50,6 +58,16 @@ const HOLDS_NONE: readonly string[] = [
   "if (one === 1 && !two) { run(); }",
   'const users = table("users", { name: text({ nullable: true }) });',
   "const both = and(eq(one, null), eq(two, null));",
+  "interface Props { label: string; disabled?: boolean }",
+  "function Menu() { const [open, setOpen] = useState(false); return open; }",
+  "function force(isForced?: boolean) {}",
+  "class Lid { isOpen: boolean = false }",
+  "let isDone: boolean = false;",
+  "const Opened = z.object({ open: z.boolean().optional() });",
+  "const Shown = Schema.Struct({ open: Schema.optionalKey(Schema.Boolean) });",
+  "const pick = (value: string | null | undefined) => value;",
+  "const useUser = () => useState<User | null>(null);",
+  "class Host { constructor(o) { this.host = o.host || 'x'; this.port = o.port || 80; } }",
   `const sum = 0${Str.repeat(MANY_TERMS)(" + 1")};`,
 ];
 

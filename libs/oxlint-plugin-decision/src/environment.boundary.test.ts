@@ -255,6 +255,57 @@ const namesTheBrokenKey = Effect.fn(function* test({ name, model }: (typeof BROK
   assertInclude(run.stderr, `${name} holds a character that is not printable ASCII`);
 });
 
+/** @hime5 oxlint-plugin-decision.test.environment.user-info */
+const USER_INFO = "hidden";
+
+/** @hime5 oxlint-plugin-decision.test.environment.unusable-urls */
+const UNUSABLE_URLS = [
+  {
+    name: "TYPESAFE_BASE_URL",
+    model: "typesafe/jev-latest",
+    holds: "a password",
+    url: `http://me:${USER_INFO}@127.0.0.1`,
+  },
+  {
+    name: "TYPESAFE_BASE_URL",
+    model: "typesafe/jev-latest",
+    holds: "a user name alone",
+    url: `http://${USER_INFO}@127.0.0.1`,
+  },
+  {
+    name: "OPENROUTER_BASE_URL",
+    model: "openrouter/acme/decider",
+    holds: "a password and no scheme",
+    url: `me:${USER_INFO}@127.0.0.1`,
+  },
+  {
+    name: "CLOUDFLARE_API_BASE_URL",
+    model: "cloudflare/@cf/cloudflare/clef-flash",
+    holds: "a password",
+    url: `http://me:${USER_INFO}@127.0.0.1`,
+  },
+] as const;
+
+const hidesThePassword = Effect.fn(function* test({
+  name,
+  model,
+  url,
+}: (typeof UNUSABLE_URLS)[number]) {
+  const variables = { [name]: url };
+  const passing = yield* lintWith(variables, { model });
+  const failing = yield* lintWith({ ...variables, CI: "1" }, { model, ci: "fail" });
+  const printed = `${outputOf(passing.run)}${outputOf(failing.run)}`;
+  deepStrictEqual(
+    {
+      exits: [passing.run.exit, failing.run.exit],
+      isSaid: Str.includes(`${name} must be an HTTP URL without a user name or password`)(printed),
+      isShown: Str.includes(USER_INFO)(printed),
+    },
+    { exits: ["passed", "failed"], isSaid: true, isShown: false },
+    printed,
+  );
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.two-files */
 const TWO_FILES = { ...FILES, "b.js": "log(3);\n" };
 
@@ -298,6 +349,8 @@ layer(nodeServices, { excludeTestServices: true })("without the credentials", (i
   it.effect.each(CREDENTIALS)("$missing a run in CI fails when ci is fail", failsForTheKey);
 
   it.effect.each(BROKEN_KEYS)("$name with a line break is named and not sent", namesTheBrokenKey);
+
+  it.effect.each(UNUSABLE_URLS)("$name with $holds is named without its value", hidesThePassword);
 
   it.effect("a run says once for each provider what is missing", saysItOnce);
 });
