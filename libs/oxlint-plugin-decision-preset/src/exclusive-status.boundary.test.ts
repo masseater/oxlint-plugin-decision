@@ -6,9 +6,12 @@ import { lint, makeFolder } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, no } from "@r_masseater/oxlint-trial/replies";
 import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Path, pipe } from "effect";
+import { Array as Arr, Effect, Path, String as Str, pipe } from "effect";
 
 import { exclusiveStatus } from "./exclusive-status.ts";
+
+/** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.many-terms */
+const MANY_TERMS = 2000;
 
 /** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.may-hold-flags */
 const MAY_HOLD_FLAGS: readonly string[] = [
@@ -20,6 +23,7 @@ const MAY_HOLD_FLAGS: readonly string[] = [
   "const State = Schema.Struct({ data: Schema.optionalKey(Data), isBusy: Schema.Boolean });",
   "function read(one, two) { const isOne = one === 1; const isTwo = !two; }",
   "class Door { isOpen = this.width > 0; isLocked = this.key && this.bolt; }",
+  `const Sum = [Boolean${Str.repeat(MANY_TERMS)(" + 1")}, Option];`,
   "const load = (isFirst?: number, isLast?: number) => isFirst;",
 ];
 
@@ -30,6 +34,7 @@ const HOLDS_NONE: readonly string[] = [
   "const isOpen = true;",
   "const name = user?.address?.name ?? other?.name;",
   "if (one === 1 && !two) { run(); }",
+  `const sum = 0${Str.repeat(MANY_TERMS)(" + 1")};`,
 ];
 
 const asksOnlyAboutFlags = Effect.fn(function* test() {

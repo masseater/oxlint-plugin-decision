@@ -7,12 +7,6 @@ type VisitorKeys = Candidate["context"]["sourceCode"]["visitorKeys"];
 /** @hime5 oxlint-plugin-decision-preset.flags.fewest-flags */
 const FEWEST_FLAGS = 2;
 
-/** @hime5 oxlint-plugin-decision-preset.flags.no-flag */
-const NO_FLAG = 0;
-
-/** @hime5 oxlint-plugin-decision-preset.flags.one-flag */
-const ONE_FLAG = 1;
-
 /** @hime5 oxlint-plugin-decision-preset.flags.flag-names */
 const FLAG_NAMES =
   /^(?:Boolean|Option|OptionFrom\w*|optional|optionalKey|UndefinedOr|NullOr|NullishOr|useState|useReducer|useRef)$/u;
@@ -71,20 +65,19 @@ const isOptional = (node: SyntaxNode): boolean =>
   "optional" in node &&
   node.optional === true;
 
-const ownFlags = (node: SyntaxNode): number => {
-  if (isFlag(node) || isOptional(node)) {
-    return ONE_FLAG;
+export const mayHoldFlags = (statement: SyntaxNode, { context }: Candidate): boolean => {
+  const unread = [statement];
+  let flags = 0;
+  for (let node = unread.pop(); Predicate.isNotUndefined(node); node = unread.pop()) {
+    if (isFlag(node) || isOptional(node)) {
+      flags = Num.increment(flags);
+    }
+    if (flags >= FEWEST_FLAGS) {
+      return true;
+    }
+    for (const child of childrenOf(node, context.sourceCode.visitorKeys)) {
+      unread.push(child);
+    }
   }
-  return NO_FLAG;
+  return false;
 };
-
-const flagsIn = (node: SyntaxNode, visitorKeys: VisitorKeys): number =>
-  pipe(
-    childrenOf(node, visitorKeys),
-    Arr.map((child) => flagsIn(child, visitorKeys)),
-    Arr.append(ownFlags(node)),
-    Num.sumAll,
-  );
-
-export const mayHoldFlags = (node: SyntaxNode, { context }: Candidate): boolean =>
-  flagsIn(node, context.sourceCode.visitorKeys) >= FEWEST_FLAGS;
