@@ -199,8 +199,8 @@ catalogs:
       specifier: 1.99.0
       version: 1.99.0
     '@r_masseater/msch':
-      specifier: 0.210.0
-      version: 0.210.0
+      specifier: 0.212.0
+      version: 0.212.0
     '@r_masseater/node-repo':
       specifier: 0.20.1
       version: 0.20.1
@@ -261,7 +261,7 @@ importers:
         version: 0.80.0
       '@r_masseater/msch':
         specifier: 'catalog:'
-        version: 0.210.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@effect/tsgo@0.80.0)(@eslint-community/regexpp@4.12.4)(@r_masseater/oxlint-typed-rules@0.19.4(effect@4.2.2)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(eslint@10.17.0(jiti@2.7.0))(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))(textlint@16.2.1)(tsrs@7.1.0)(typescript@7.1.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(vitest@5.1.2)
+        version: 0.212.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@effect/tsgo@0.80.0)(@eslint-community/regexpp@4.12.4)(@r_masseater/oxlint-typed-rules@0.19.4(effect@4.2.2)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(eslint@10.17.0(jiti@2.7.0))(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))(textlint@16.2.1)(tsrs@7.1.0)(typescript@7.1.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(vitest@5.1.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
@@ -1371,13 +1371,13 @@ packages:
       '@pnpm/workspace.workspace-manifest-writer':
         optional: true
 
-  '@r_masseater/msch@0.210.0':
-    resolution: {integrity: sha512-mZOU63zr24LJ6wS1DnRYLN2xH0677tmQIQC1HMZogeEHJaTmJB7O/8hI+2UZ6F2D/HvtJU0yEo5g3bJOfhTl9Q==}
+  '@r_masseater/msch@0.212.0':
+    resolution: {integrity: sha512-MQFNd+HqEg9J8xdgwnA6AkPBd00s1Co8dn8olmJExcxh72ZBfs6vkVrT0fdBRZTFbLPgUL+IFct1pYsE9eEfXw==}
     engines: {node: '>=26.13.1'}
     hasBin: true
     peerDependencies:
       '@effect/platform-node-shared': ^4.2.0
-      '@effect/sql-sqlite-node': '>=4.1.5'
+      '@effect/sql-sqlite-node': ^4.2.0
       '@effect/tsgo': '>=0.74.3'
       '@eslint-community/regexpp': '>=4.12.2'
       '@r_masseater/oxlint-typed-rules': 0.19.4
@@ -1413,22 +1413,22 @@ packages:
       effect: ^4.2.0
       string-width: '>=9.0.0'
 
-  '@r_masseater/oxlint-plugin-decision-preset@0.3.1':
-    resolution: {integrity: sha512-QgdbLnioN9p60o2duXhtlCmfukbWTtL+HKZ30czn8Yobv7wBPJY7zp9xlsPTpnQT+Xng36023tXqobrdfPx1Og==}
+  '@r_masseater/oxlint-plugin-decision-preset@0.5.0':
+    resolution: {integrity: sha512-UY6ffNc8e4rLUncjRQMtPez0HEKA7RZIFRjcLRRgu49zPphO0yoFWShhwhsNgd4TZW3xwsV8bDkMT0p/68fFsQ==}
     engines: {node: '>=26.13.1'}
     peerDependencies:
-      '@effect/platform-node-shared': ^4.1.0
-      '@effect/sql-sqlite-node': ^4.1.0
-      '@r_masseater/oxlint-plugin-decision': 0.28.1
-      effect: ^4.1.0
+      '@effect/platform-node-shared': ^4.2.0
+      '@effect/sql-sqlite-node': ^4.2.0
+      '@r_masseater/oxlint-plugin-decision': 0.30.0
+      effect: ^4.2.0
 
-  '@r_masseater/oxlint-plugin-decision@0.28.1':
-    resolution: {integrity: sha512-gfqYr1xKV2n9efWpjCgKk69JL1HcpMYeIyDc1J6LXYUQA/j3AWSKonId2rTdBzRydMNwjR2DJlPN2DKLzFwLdA==}
+  '@r_masseater/oxlint-plugin-decision@0.30.0':
+    resolution: {integrity: sha512-gpy3W+i7I9T5hHWXMc2X4nL4JvMK2t47ZVUUCGyyAO5xDej0KEbv1JWyPj6a2/HuUTJIBXZFhPlu6KVCGpm4OQ==}
     engines: {node: '>=26.13.1'}
     peerDependencies:
-      '@effect/platform-node-shared': ^4.1.0
-      '@effect/sql-sqlite-node': ^4.1.0
-      effect: ^4.1.0
+      '@effect/platform-node-shared': ^4.2.0
+      '@effect/sql-sqlite-node': ^4.2.0
+      effect: ^4.2.0
       oxlint: '>=1.94.0'
 
   '@r_masseater/oxlint-typed-rules-drizzle@0.2.4':
@@ -5680,7 +5680,7 @@ snapshots:
       '@pnpm/workspace.workspace-manifest-reader': 1100.3.4
       '@pnpm/workspace.workspace-manifest-writer': 1100.2.13
 
-  '@r_masseater/msch@0.210.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@effect/tsgo@0.80.0)(@eslint-community/regexpp@4.12.4)(@r_masseater/oxlint-typed-rules@0.19.4(effect@4.2.2)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(eslint@10.17.0(jiti@2.7.0))(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))(textlint@16.2.1)(tsrs@7.1.0)(typescript@7.1.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(vitest@5.1.2)':
+  '@r_masseater/msch@0.212.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@effect/tsgo@0.80.0)(@eslint-community/regexpp@4.12.4)(@r_masseater/oxlint-typed-rules@0.19.4(effect@4.2.2)(tsrs@7.1.0))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(effect@4.2.2)(eslint@10.17.0(jiti@2.7.0))(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))(textlint@16.2.1)(tsrs@7.1.0)(typescript@7.1.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))(vitest@5.1.2)':
     dependencies:
       '@commitlint/config-conventional': 21.3.0
       '@effect/platform-node-shared': 4.2.2(effect@4.2.2)
@@ -5705,8 +5705,8 @@ snapshots:
       '@r_masseater/hime5-rules': 0.7.3(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@r_masseater/hime5@0.24.4(9cc9907f6344b9f47d1b533f23da263d))(@r_masseater/vpa-lintframe@0.8.0(6d8403e9d45d2507cd7f965755b4a659))(@r_masseater/vpa@0.8.0(870b27e96d4fe08c4c209c1866932a0e))(effect@4.2.2)(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))
       '@r_masseater/kestrion': 0.2.1(@npmcli/package-json@8.0.1)(@pnpm/deps.path@1101.0.11)(@pnpm/lockfile.fs@1100.2.20(@pnpm/logger@1100.0.0))(@pnpm/workspace.projects-reader@1101.1.9(@pnpm/logger@1100.0.0))(@pnpm/workspace.workspace-manifest-reader@1100.3.4)(@pnpm/workspace.workspace-manifest-writer@1100.2.13)(@r_masseater/glossary@0.2.1)(@r_masseater/quinvaro@0.5.1(@r_masseater/glossary@0.2.1)(effect@4.2.2)(minimatch@11.0.28))(effect@4.2.2)
       '@r_masseater/node-repo': 0.20.1(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@r_masseater/quinvaro@0.5.1(@r_masseater/glossary@0.2.1)(effect@4.2.2)(minimatch@11.0.28))(effect@4.2.2)(string-width@9.0.0)
-      '@r_masseater/oxlint-plugin-decision': 0.28.1(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))
-      '@r_masseater/oxlint-plugin-decision-preset': 0.3.1(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@r_masseater/oxlint-plugin-decision@0.28.1(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))))(effect@4.2.2)
+      '@r_masseater/oxlint-plugin-decision': 0.30.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))
+      '@r_masseater/oxlint-plugin-decision-preset': 0.5.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@r_masseater/oxlint-plugin-decision@0.30.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))))(effect@4.2.2)
       '@r_masseater/oxlint-typed-rules-drizzle': 0.2.4(@r_masseater/oxlint-typed-rules@0.19.4(effect@4.2.2)(tsrs@7.1.0))(effect@4.2.2)(tsrs@7.1.0)
       '@r_masseater/quinvaro': 0.5.1(@r_masseater/glossary@0.2.1)(effect@4.2.2)(minimatch@11.0.28)
       '@r_masseater/textlint-rule-preset-ja': 0.20.2(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@r_masseater/glossary@0.2.1)(@r_masseater/quinvaro@0.5.1(@r_masseater/glossary@0.2.1)(effect@4.2.2)(minimatch@11.0.28))(effect@4.2.2)(sentence-splitter@5.1.2)(string-width@9.0.0)
@@ -5775,14 +5775,14 @@ snapshots:
       effect: 4.2.2
       string-width: 9.0.0
 
-  '@r_masseater/oxlint-plugin-decision-preset@0.3.1(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@r_masseater/oxlint-plugin-decision@0.28.1(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))))(effect@4.2.2)':
+  '@r_masseater/oxlint-plugin-decision-preset@0.5.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(@r_masseater/oxlint-plugin-decision@0.30.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1))))(effect@4.2.2)':
     dependencies:
       '@effect/platform-node-shared': 4.2.2(effect@4.2.2)
       '@effect/sql-sqlite-node': 4.2.2(effect@4.2.2)
-      '@r_masseater/oxlint-plugin-decision': 0.28.1(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))
+      '@r_masseater/oxlint-plugin-decision': 0.30.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))
       effect: 4.2.2
 
-  '@r_masseater/oxlint-plugin-decision@0.28.1(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))':
+  '@r_masseater/oxlint-plugin-decision@0.30.0(@effect/platform-node-shared@4.2.2(effect@4.2.2))(@effect/sql-sqlite-node@4.2.2(effect@4.2.2))(effect@4.2.2)(oxlint@1.99.0(vite-plus@1.12.0(@opentelemetry/api@1.9.1)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)))':
     dependencies:
       '@effect/platform-node-shared': 4.2.2(effect@4.2.2)
       '@effect/sql-sqlite-node': 4.2.2(effect@4.2.2)
