@@ -12,13 +12,9 @@ export default defineConfig({
   },
   pack: await library({
     directory: import.meta.dirname,
-    deps: { resolveDepSubpath: true },
     entry: { worker: "src/worker.ts" },
   }),
-  test: {
-    testTimeout: 120_000,
-    include: ["src/**/*.test.ts"],
-  },
+  test: { testTimeout: 120_000 },
   run: {
     tasks: {
       build: { command: "vp pack", cache: lockedCache() },

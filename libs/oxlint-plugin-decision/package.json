@@ -10,7 +10,6 @@
     "openrouter",
     "oxlint",
     "oxlint-plugin",
-    "preset",
     "tanstack-intent",
     "typesafe"
   ],
