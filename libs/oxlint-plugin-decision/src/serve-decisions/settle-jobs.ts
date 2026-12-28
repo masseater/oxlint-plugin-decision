@@ -20,6 +20,9 @@ const LOOK_AGAIN_EVERY = "50 millis";
 /** @hime5 oxlint-plugin-decision.settle-jobs.halves */
 const HALVES = 2;
 
+/** @hime5 oxlint-plugin-decision.settle-jobs.share-of-timeout */
+const SHARE_OF_TIMEOUT = 2;
+
 /** @hime5 oxlint-plugin-decision.settle-jobs.one */
 const ONE = 1;
 
@@ -187,7 +190,7 @@ export const settleJobs = ({
     const startedAt = nowMs();
     const settled = yield* together(
       jobs,
-      settleJob({ cwd, deadline: startedAt + leftMs, holdMs: timeoutMs / HALVES }),
+      settleJob({ cwd, deadline: startedAt + leftMs, holdMs: timeoutMs / SHARE_OF_TIMEOUT }),
     );
     const { take } = yield* Troubles;
     const troubles = yield* take;
