@@ -188,6 +188,19 @@ const RESTS = [
     reason: "http 429: You have used up your daily free allocation",
   },
   {
+    name: "the key has spent its limit",
+    reply: replying({
+      status: 403,
+      json: { error: { code: 403, message: "Key limit exceeded (monthly limit)" } },
+    }),
+    reason: "http 403: Key limit exceeded",
+  },
+  {
+    name: "the provider wants to be paid",
+    reply: replying({ status: 402, json: { errors: [{ message: "Payment required" }] } }),
+    reason: "http 402: Payment required",
+  },
+  {
     name: "the provider wants a longer wait than the file has",
     reply: replying({
       status: 429,

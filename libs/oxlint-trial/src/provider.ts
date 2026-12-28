@@ -67,6 +67,7 @@ interface FakeProvider {
   readonly env: Env;
   readonly requests: Effect.Effect<readonly Received[]>;
   readonly asked: Effect.Effect<readonly Asked[]>;
+  readonly traces: Effect.Effect<readonly string[]>;
   readonly forget: Effect.Effect<void>;
 }
 
@@ -126,6 +127,17 @@ const responseOf = (
   return Effect.succeed(HttpServerResponse.jsonUnsafe(json, { status, headers }));
 };
 
+/** @hime5 oxlint-trial.provider.collect-traces */
+const collectTraces = Effect.gen(function* collectTraces() {
+  const received = yield* Ref.make<readonly string[]>([]);
+  const collect = HttpServerRequest.HttpServerRequest.pipe(
+    Effect.flatMap(({ text }) => text),
+    Effect.flatMap((one) => Ref.update(received, (all) => [...all, one])),
+    Effect.as(HttpServerResponse.jsonUnsafe({})),
+  );
+  return { traces: Ref.get(received), route: HttpRouter.add("POST", "/v1/traces", collect) };
+});
+
 export const fakeProvider = (reply: Replier): Effect.Effect<FakeProvider, never, Scope.Scope> =>
   Effect.gen(function* start() {
     const received = yield* Ref.make<readonly Received[]>([]);
@@ -134,7 +146,9 @@ export const fakeProvider = (reply: Replier): Effect.Effect<FakeProvider, never,
       Effect.flatMap(reply),
       Effect.flatMap(responseOf),
     );
-    const served = HttpRouter.serve(HttpRouter.add("POST", "/*", handler), {
+    const { traces, route } = yield* collectTraces;
+    const routes = Layer.mergeAll(route, HttpRouter.add("POST", "/*", handler));
+    const served = HttpRouter.serve(routes, {
       disableLogger: true,
       disableListenLog: true,
     });
@@ -144,5 +158,5 @@ export const fakeProvider = (reply: Replier): Effect.Effect<FakeProvider, never,
     );
     const requests = Ref.get(received);
     const asked = requests.pipe(Effect.map(Arr.flatMap((one) => one.asked)));
-    return { env: envFor(url), requests, asked, forget: Ref.set(received, []) };
+    return { env: envFor(url), requests, asked, traces, forget: Ref.set(received, []) };
   }).pipe(Effect.orDie);

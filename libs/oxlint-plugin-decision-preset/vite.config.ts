@@ -14,7 +14,7 @@ export default defineConfig({
       build: { command: "vp pack", cache: lockedCache() },
       test: {
         command: "vp test run",
-        dependsOn: ["build", { task: "build", from: "devDependencies" }],
+        dependsOn: ["build", "@r_masseater/oxlint-plugin-decision#build"],
         cache: lockedCache(),
       },
     },

@@ -29,6 +29,19 @@ export default defineConfig({
 });
 ```
 
+With `vp lint` of Vite+, put the same object under `lint` in `vite.config.ts`; `vp lint` does not read `oxlint.config.ts`.
+
+```ts
+import { defineConfig } from "vite-plus";
+
+export default defineConfig({
+  lint: {
+    jsPlugins: ["@r_masseater/oxlint-plugin-decision-preset/plugin"],
+    rules: { "decision-preset/exclusive-status": "error" },
+  },
+});
+```
+
 Result: `oxlint` reports `decision-preset(exclusive-status)` on code that keeps one state in `isLoading`, `isError` and `data` together, and `decision-preset(unnecessary-use-effect)` on a `useEffect` that only copies a prop into state.
 
 ## Core Patterns

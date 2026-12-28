@@ -15,35 +15,35 @@ export type Timeliness =
   | { readonly kind: "in-time" }
   | { readonly kind: "late"; readonly cause: NoAnswerCause };
 
-/** @hime5 oxlint-plugin-decision.late-rests.endpoint-timeliness */
-interface EndpointTimeliness {
-  readonly endpoint: string;
+/** @hime5 oxlint-plugin-decision.late-rests.finished-file */
+interface FinishedFile {
+  readonly source: string;
   readonly now: number;
   readonly timeliness: Timeliness;
 }
 
 /** @hime5 oxlint-plugin-decision.late-rests.late-rests */
 interface LateRests {
-  readonly at: (endpoint: string, now: number) => Option.Option<NoAnswerCause>;
-  readonly finish: (ended: EndpointTimeliness) => void;
+  readonly at: (source: string, now: number) => Option.Option<NoAnswerCause>;
+  readonly finish: (file: FinishedFile) => void;
 }
 
 export const makeLateRests = (): LateRests => {
   const streaks = new Map<string, LateStreak>();
   return {
-    at: (endpoint, now): Option.Option<NoAnswerCause> =>
-      Option.fromUndefinedOr(streaks.get(endpoint)).pipe(
+    at: (source, now): Option.Option<NoAnswerCause> =>
+      Option.fromUndefinedOr(streaks.get(source)).pipe(
         Option.filter((streak) => streak.kind === "resting"),
         Option.filter(({ until }) => now < until),
         Option.map(({ cause }) => cause),
       ),
-    finish: ({ endpoint, now, timeliness }): void => {
+    finish: ({ source, now, timeliness }): void => {
       if (timeliness.kind === "in-time") {
-        streaks.delete(endpoint);
-      } else if (streaks.has(endpoint)) {
-        streaks.set(endpoint, { kind: "resting", cause: timeliness.cause, until: now + REST_MS });
+        streaks.delete(source);
+      } else if (streaks.has(source)) {
+        streaks.set(source, { kind: "resting", cause: timeliness.cause, until: now + REST_MS });
       } else {
-        streaks.set(endpoint, { kind: "late-once" });
+        streaks.set(source, { kind: "late-once" });
       }
     },
   };

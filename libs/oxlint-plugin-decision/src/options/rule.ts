@@ -117,8 +117,8 @@ const decodeRule = Schema.decodeUnknownResult(RuleSchema, STRICT);
 const showsTheWholeFile = ({ target, context }: CheckedRule): boolean =>
   target === TargetSchema.enums.file || context.scope === SourceScopeSchema.enums.file;
 
-const asksForACommentAboveTheFile = ({ target, context }: CheckedRule): boolean =>
-  target === TargetSchema.enums.file && context.scope === SourceScopeSchema.enums.comment;
+const looksOutsideTheFile = ({ target, context }: CheckedRule): boolean =>
+  target === TargetSchema.enums.file && context.scope !== SourceScopeSchema.enums.node;
 
 const checkedRule = (written: DecisionRule): CheckedRule => {
   const { letTheModelReadTheWholeFile: isAllowed = false } = checked(
@@ -131,9 +131,9 @@ const checkedRule = (written: DecisionRule): CheckedRule => {
       `rule "${rule.id}" shows the model the whole file, which needs letTheModelReadTheWholeFile: true`,
     );
   }
-  if (asksForACommentAboveTheFile(rule)) {
+  if (looksOutsideTheFile(rule)) {
     throw optionsError(
-      `rule "${rule.id}" asks about the whole file, which has no comment above it, so context.scope cannot be "comment"`,
+      `rule "${rule.id}" asks about the whole file, which has nothing around it, so context.scope cannot be "${rule.context.scope}"`,
     );
   }
   return rule;

@@ -25,6 +25,20 @@ const MAY_HOLD_FLAGS: readonly string[] = [
   "class Door { isOpen = this.width > 0; isLocked = this.key && this.bolt; }",
   `const Sum = [Boolean${Str.repeat(MANY_TERMS)(" + 1")}, Option];`,
   "const load = (isFirst?: number, isLast?: number) => isFirst;",
+  "const Zod = z.object({ isLoading: z.boolean(), isError: z.boolean() });",
+  "const Row = { data: z.string().nullable(), error: z.string().nullish() };",
+  "const Valibot = v.object({ data: v.nullable(v.string()), isBusy: v.boolean() });",
+  "const Old = S.Struct({ data: S.optionalWith(Data, {}), error: S.optionalWith(Text, {}) });",
+  "const initialState = { data: null, error: null };",
+  "let data = null, error = null;",
+  "const One = Struct({ data: NullOr(Data), error: UndefinedOr(Text) });",
+  "const Two = Struct({ data: NullishOr(Data), error: optional(Text) });",
+  "const Three = Struct({ data: OptionFromNullOr(Data), error: OptionFromOptionalKey(Text) });",
+  "const useBoth = () => { const last = useRef(); const [open] = useReducer(toggle); };",
+  "const differ = (one, two) => { const isOther = one !== two; const has = one in two; };",
+  "const same = (one, two) => { const isSame = one == two; const isNot = one != two; };",
+  "const order = (one, two) => { const isLess = one < two; const isMost = one <= two; };",
+  "const last = (one, two) => { const isMore = one >= two; const isA = one instanceof two; };",
 ];
 
 /** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.holds-none */
@@ -34,6 +48,8 @@ const HOLDS_NONE: readonly string[] = [
   "const isOpen = true;",
   "const name = user?.address?.name ?? other?.name;",
   "if (one === 1 && !two) { run(); }",
+  'const users = table("users", { name: text({ nullable: true }) });',
+  "const both = and(eq(one, null), eq(two, null));",
   `const sum = 0${Str.repeat(MANY_TERMS)(" + 1")};`,
 ];
 

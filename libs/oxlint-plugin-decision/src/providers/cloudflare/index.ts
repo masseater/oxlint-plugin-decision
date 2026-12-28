@@ -12,7 +12,7 @@ import {
 
 import { baseUrlFrom } from "#/providers/base-url.ts";
 import { Callers } from "#/providers/caller.ts";
-import { credentialFrom } from "#/providers/credential.ts";
+import { credentialFrom, headerValueFrom } from "#/providers/credential.ts";
 import { PRINTABLE_ASCII } from "#/providers/printable-ascii.ts";
 import type { DecisionProvider } from "#/providers/provider.ts";
 import { snippetWires } from "#/providers/wire.ts";
@@ -30,9 +30,7 @@ const DEFAULT_GATEWAY = "default";
 /** @hime5 oxlint-plugin-decision.cloudflare.settings */
 const settings = Config.all({
   token: credentialFrom(API_TOKEN),
-  gateway: Config.NonEmptyString("CLOUDFLARE_AI_GATEWAY_ID").pipe(
-    Config.withDefault(DEFAULT_GATEWAY),
-  ),
+  gateway: headerValueFrom("CLOUDFLARE_AI_GATEWAY_ID").pipe(Config.withDefault(DEFAULT_GATEWAY)),
   collectLog: Config.Boolean("CLOUDFLARE_AI_GATEWAY_COLLECT_LOG").pipe(Config.withDefault(false)),
 });
 

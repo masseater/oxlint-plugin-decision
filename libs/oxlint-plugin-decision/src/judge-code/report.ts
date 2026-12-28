@@ -10,7 +10,9 @@ import type { Asking, Judged, ModelMatches, Violation } from "./judge-matches.ts
 import { placesOf } from "./locate.ts";
 import type { Place } from "./locate.ts";
 import type { ResolvedOptions } from "./match.ts";
-import { twoDecimals } from "./two-decimals.ts";
+
+/** @hime5 oxlint-plugin-decision.report.decimals */
+const DECIMALS = 2;
 
 /** @hime5 oxlint-plugin-decision.report.file-run */
 interface FileRun {
@@ -31,8 +33,8 @@ const reportViolation = ({ match, outcome }: Violation, loc: Location): void => 
     data: {
       id: rule.id,
       model: outcome.served,
-      score: twoDecimals(outcome.yes),
-      cutoff: twoDecimals(rule.cutoff),
+      score: outcome.yes.toFixed(DECIMALS),
+      cutoff: rule.cutoff.toFixed(DECIMALS),
       question: rule.message ?? rule.question,
     },
   });

@@ -37,9 +37,6 @@ const ARROW = `() => { return ${CLASS}; }`;
 /** @hime5 oxlint-plugin-decision.test.contexts.in-function */
 const IN_FUNCTION = "function shop() { class Cart { total = log(1); } }";
 
-/** @hime5 oxlint-plugin-decision.test.contexts.outside */
-const OUTSIDE = "// Opens.\nopen;\nlog(1);\n";
-
 /** @hime5 oxlint-plugin-decision.test.contexts.many-terms */
 const MANY_TERMS = 2000;
 
@@ -76,13 +73,13 @@ const CASES = [
     name: "the nearest function",
     source: `export const make = ${ARROW};\n`,
     context: { scope: "enclosing", kind: "function" },
-    sent: ARROW,
+    sent: `make = ${ARROW}`,
   },
   {
     name: "a method, the nearest function",
     source: `export const make = () => ({ make() { log(1); } });\n`,
     context: { scope: "enclosing", kind: "function" },
-    sent: "() { log(1); }",
+    sent: "make() { log(1); }",
   },
   {
     name: "the nearest class",
@@ -128,21 +125,21 @@ const CASES = [
   },
   {
     name: "the statement outside every function",
-    source: OUTSIDE,
+    source: "// Opens.\nopen(log(1));\n",
     context: { scope: "enclosing", kind: "function" },
-    sent: "log(1);",
+    sent: "open(log(1));",
   },
   {
     name: "the statement outside every class",
-    source: OUTSIDE,
+    source: "const one = 1, two = log(1);\n",
     context: { scope: "enclosing", kind: "class" },
-    sent: "log(1);",
+    sent: "const one = 1, two = log(1);",
   },
   {
     name: "the statement outside every block",
-    source: OUTSIDE,
+    source: "export const one = log(1), two = 2;\n",
     context: { scope: "enclosing", kind: "block" },
-    sent: "log(1);",
+    sent: "export const one = log(1), two = 2;",
   },
   {
     name: "the statement around a call at the bottom of a long sum",
@@ -155,7 +152,7 @@ const CASES = [
 const statesFor = Effect.fn(function* statesFor(source: string, rule: object) {
   const { env, requests } = yield* fakeProvider(answering(no));
   const setup = { rules: [{ ...LOG_RULE, ...rule }] };
-  const run = yield* lintOnce({ files: { "a.js": source }, setup, env });
+  const run = yield* lintOnce({ files: { "a.ts": source }, setup, env });
   const received = yield* requests;
   const states = pipe(
     received,
@@ -172,6 +169,49 @@ const showsTheSource = Effect.fn(function* test({ source, context, sent }: (type
       Arr.map(({ contexts }) => contexts),
     ),
     [{ c0: sent }],
+    printed,
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.contexts.nothing-around */
+const NOTHING_AROUND = [
+  { name: "a call of its own", target: "call", kind: "function", source: "log(1);" },
+  {
+    name: "a function declaration",
+    target: "function",
+    kind: "class",
+    source: "function one() {}",
+  },
+  {
+    name: "an exported function declaration",
+    target: "function",
+    kind: "function",
+    source: "export default function one() {}",
+  },
+  {
+    name: "a function in an exported variable",
+    target: "function",
+    kind: "block",
+    source: "export const one = () => 1;",
+  },
+  { name: "a statement", target: "statement", kind: "class", source: "const one = log(1);" },
+] as const;
+
+const hasNoContext = Effect.fn(function* test({
+  target,
+  kind,
+  source,
+}: (typeof NOTHING_AROUND)[number]) {
+  const { states, printed } = yield* statesFor(`${source}\n`, {
+    target,
+    context: { scope: "enclosing", kind },
+  });
+  deepStrictEqual(
+    pipe(
+      states,
+      Arr.map((state) => "contexts" in state),
+    ),
+    [false],
     printed,
   );
 });
@@ -269,6 +309,35 @@ const ABOVE: readonly Commented[] = [
     source: `${MANY_COMMENTS}${RUN}`,
     sent: [`${MANY_COMMENTS}${RUN}`],
   },
+  {
+    name: "no license above a gap",
+    source: `// Copyright.\n// All rights.\n\n// Runs.\n// Fast.\n${RUN}`,
+    sent: [`// Runs.\n// Fast.\n${RUN}`],
+  },
+  { name: "nothing when a gap follows the comment", source: `// Helpers.\n\n${RUN}`, sent: [] },
+  {
+    name: "a comment above an awaited, an assigned and a returned call",
+    source:
+      "// Waits.\nawait one();\n// Keeps.\nconst two = await two()!;\n// Sets.\nthree.four = five();\nfunction six() {\n  // Ends.\n  return seven();\n}",
+    target: "call",
+    sent: [
+      "// Waits.\nawait one()",
+      "// Keeps.\nconst two = await two()",
+      "// Sets.\nthree.four = five()",
+      "// Ends.\n  return seven()",
+    ],
+  },
+  {
+    name: "a comment above the second variable of a declaration alone",
+    source: "// Both.\nconst one = () => 1,\n  // Second.\n  two = () => 2;",
+    sent: ["// Both.\nconst one = () => 1", "// Second.\n  two = () => 2"],
+  },
+  {
+    name: "no comment above the call around the match",
+    source: "// Outer.\nouter(inner());",
+    target: "call",
+    sent: ["// Outer.\nouter(inner())"],
+  },
   { name: "no comment before other code", source: `// Opens.\nopen;\n${RUN}`, sent: [] },
   { name: "no first line that names the program", source: `#!/usr/bin/env node\n${RUN}`, sent: [] },
 ];
@@ -285,6 +354,8 @@ const takesTheComment = Effect.fn(function* test({ source, target = "function", 
 
 layer(nodeServices, { excludeTestServices: true })("the context of a match", (it) => {
   it.effect.each(CASES)("is $name", showsTheSource);
+
+  it.effect.each(NOTHING_AROUND)("is left out for $name with nothing around it", hasNoContext);
 
   it.effect("starts at the decorator before an export", countsFromTheDecorator);
 

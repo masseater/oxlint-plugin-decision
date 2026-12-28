@@ -2,7 +2,7 @@ import type { Comment, Context, Token } from "@oxlint/plugins";
 import { Array as Arr, Match, Number as Num, Option, Predicate, String as Str, pipe } from "effect";
 
 import type { ResolvedRule, Source, SyntaxNode } from "./match.ts";
-import { FUNCTION_TYPES, snippetNodeFor } from "./nodes.ts";
+import { FUNCTION_TYPES, TYPED_TYPES, snippetNodeFor } from "./nodes.ts";
 import { linesText, numbered } from "./numbered-lines.ts";
 
 type RuleContext = ResolvedRule["context"];
@@ -23,13 +23,6 @@ const ENCLOSING_TYPES = {
   class: ["ClassDeclaration", "ClassExpression"],
   block: ["BlockStatement", "StaticBlock"],
 } as const satisfies Readonly<Record<EnclosingKind, readonly SyntaxNode["type"][]>>;
-
-/** @hime5 oxlint-plugin-decision.snippet.declaring-types */
-const DECLARING_TYPES: ReadonlySet<string> = new Set([
-  "VariableDeclaration",
-  "ExportNamedDeclaration",
-  "ExportDefaultDeclaration",
-]);
 
 const decoratorsOf = (node: SyntaxNode): readonly SyntaxNode[] =>
   Match.value(node).pipe(
@@ -68,21 +61,56 @@ const sourceBetween = (
 const wholeSourceOf = (reporter: Context, node: SyntaxNode): Source =>
   sourceBetween(reporter, { start: startOf(node), end: node.end });
 
-const enclosingNode = (node: SyntaxNode, types: readonly string[]): SyntaxNode => {
+const onlyDeclaredBy = (statement: SyntaxNode): SyntaxNode =>
+  Match.value(statement).pipe(
+    Match.when(
+      { type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") },
+      ({ declaration }) =>
+        Option.match(Option.fromNullishOr(declaration), {
+          onNone: () => statement,
+          onSome: onlyDeclaredBy,
+        }),
+    ),
+    Match.when({ type: "VariableDeclaration" }, ({ declarations }) => {
+      const [first, ...others] = declarations;
+      if (Predicate.isNotUndefined(first) && Arr.isReadonlyArrayEmpty(others)) {
+        return first;
+      }
+      return statement;
+    }),
+    Match.when({ type: "ExpressionStatement" }, ({ expression }) => expression),
+    Match.orElse(() => statement),
+  );
+
+const enclosingNode = (node: SyntaxNode, types: readonly string[]): Option.Option<SyntaxNode> => {
   let inner = node;
   let outer = node.parent;
   while (Predicate.isNotNullish(outer) && outer.type !== "Program") {
     if (types.includes(outer.type)) {
-      return outer;
+      return Option.some(snippetNodeFor(outer));
     }
     inner = outer;
     outer = outer.parent;
   }
-  return inner;
+  const alone = onlyDeclaredBy(snippetNodeFor(node));
+  return Option.liftPredicate(inner, () => onlyDeclaredBy(inner) !== alone);
 };
 
-const enclosingText = (reporter: Context, node: SyntaxNode, kind: EnclosingKind): string =>
-  wholeSourceOf(reporter, enclosingNode(node, ENCLOSING_TYPES[kind])).snippet;
+const plainSourceOf = (reporter: Context, node: SyntaxNode): Source => {
+  const named = snippetNodeFor(node);
+  if (named.type === "Program") {
+    return sourceBetween(reporter, { start: 0, end: reporter.sourceCode.text.length });
+  }
+  return wholeSourceOf(reporter, named);
+};
+
+const enclosingSourceOf = (reporter: Context, node: SyntaxNode, kind: EnclosingKind): Source => {
+  const source = plainSourceOf(reporter, node);
+  return Option.match(enclosingNode(node, ENCLOSING_TYPES[kind]), {
+    onNone: () => source,
+    onSome: (outer) => ({ ...source, context: wholeSourceOf(reporter, outer).snippet }),
+  });
+};
 
 const linesAround = (
   { sourceCode }: Context,
@@ -95,18 +123,63 @@ const linesAround = (
   return linesText(numbered(shown, linesAbove));
 };
 
-const declarationOf = (node: SyntaxNode): SyntaxNode =>
-  Option.fromNullishOr(node.parent).pipe(
-    Option.filter(({ type }) => DECLARING_TYPES.has(type)),
-    Option.match({ onNone: () => node, onSome: declarationOf }),
+const leads = (node: SyntaxNode, parent: SyntaxNode): boolean =>
+  Match.value(parent).pipe(
+    Match.when({ type: "VariableDeclaration" }, ({ declarations }) =>
+      Option.contains(Arr.head(declarations), node),
+    ),
+    Match.when({ type: "VariableDeclarator" }, ({ init }) => init === node),
+    Match.when({ type: "AssignmentExpression" }, ({ right }) => right === node),
+    Match.when(
+      {
+        type: Match.is(
+          ...TYPED_TYPES,
+          "AwaitExpression",
+          "ExportDefaultDeclaration",
+          "ExportNamedDeclaration",
+          "ExpressionStatement",
+          "ReturnStatement",
+          "ThrowStatement",
+          "UnaryExpression",
+          "YieldExpression",
+        ),
+      },
+      () => true,
+    ),
+    Match.orElse(() => false),
   );
 
-const commentsAbove = ({ sourceCode }: Context, first: Token): readonly Comment[] => {
+const leadBy = (node: SyntaxNode): SyntaxNode =>
+  Option.fromNullishOr(node.parent).pipe(
+    Option.filter((parent) => leads(node, parent)),
+    Option.match({ onNone: () => node, onSome: leadBy }),
+  );
+
+const isAttached = ({ loc }: Comment, below: Token | Comment): boolean =>
+  loc.end.line >= Num.decrement(below.loc.start.line);
+
+const topAttached = (comments: readonly Comment[], first: Token): Option.Option<Comment> => {
+  const [, ...others] = comments;
+  return pipe(
+    Arr.zip(comments, [...others, first]),
+    Arr.findLast(([comment, below]) => !isAttached(comment, below)),
+    Option.match({
+      onNone: () => Arr.head(comments),
+      onSome: ([, below]) =>
+        pipe(
+          others,
+          Arr.findFirst((comment) => comment === below),
+        ),
+    }),
+  );
+};
+
+const topCommentAbove = ({ sourceCode }: Context, first: Token): Option.Option<Comment> => {
   const codeEndsAt = Option.match(Option.fromNullishOr(sourceCode.getTokenBefore(first)), {
     onNone: () => NO_LINE,
     onSome: ({ loc }) => loc.end.line,
   });
-  return pipe(
+  const own = pipe(
     sourceCode.getCommentsBefore(first),
     Arr.filter(
       ({ type, loc }) =>
@@ -114,23 +187,16 @@ const commentsAbove = ({ sourceCode }: Context, first: Token): readonly Comment[
         (loc.start.line > codeEndsAt || loc.end.line === first.loc.start.line),
     ),
   );
+  return topAttached(own, first);
 };
 
 const commentedSourceOf = (reporter: Context, node: SyntaxNode): Option.Option<Source> => {
   const named = snippetNodeFor(node);
-  const start = startOf(declarationOf(named));
+  const start = startOf(leadBy(named));
   return Option.fromNullishOr(reporter.sourceCode.getTokenByRangeStart(start)).pipe(
-    Option.flatMap((first) => Arr.head(commentsAbove(reporter, first))),
+    Option.flatMap((first) => topCommentAbove(reporter, first)),
     Option.map((comment) => sourceBetween(reporter, { start: comment.start, end: named.end })),
   );
-};
-
-const plainSourceOf = (reporter: Context, node: SyntaxNode): Source => {
-  const named = snippetNodeFor(node);
-  if (named.type === "Program") {
-    return sourceBetween(reporter, { start: 0, end: reporter.sourceCode.text.length });
-  }
-  return wholeSourceOf(reporter, named);
 };
 
 export const sourceOf = (
@@ -147,7 +213,7 @@ export const sourceOf = (
       file: () => within(reporter.sourceCode.text),
       comment: () => commentedSourceOf(reporter, node),
       lines: (lines) => within(linesAround(reporter, node, lines)),
-      enclosing: ({ kind }) => within(enclosingText(reporter, node, kind)),
+      enclosing: ({ kind }) => Option.some(enclosingSourceOf(reporter, node, kind)),
     }),
   );
 };

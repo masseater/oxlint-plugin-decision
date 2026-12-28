@@ -222,13 +222,20 @@ export type Used<Value> =
   | { readonly kind: "failed"; readonly trouble: string }
   | { readonly kind: "resting" };
 
+const causeOf = (error: StoreError): unknown => {
+  if (SqlError.isSqlError(error)) {
+    return error.reason.cause;
+  }
+  return error;
+};
+
 const giveUp =
   (shelf: Shelf) =>
   (error: StoreError): Effect.Effect<Used<never>> =>
     Effect.gen(function* rest() {
       yield* closeShelf(shelf);
       MutableRef.set(shelf.state, { kind: "resting", until: nowMs() + REST_MS });
-      const trouble = `the answers are not saved in ${databaseIn(shelf.cwd)}: ${reasonOf(error)}`;
+      const trouble = `the answers are not saved in ${databaseIn(shelf.cwd)}: ${error.pipe(causeOf, reasonOf)}`;
       return { kind: "failed", trouble } as const;
     });
 

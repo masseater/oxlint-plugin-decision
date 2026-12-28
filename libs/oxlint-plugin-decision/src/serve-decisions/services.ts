@@ -16,7 +16,8 @@ import { tracing } from "./tracing.ts";
  * @internal
  */
 export const workerServices = inFlightLayer.pipe(
-  Layer.provideMerge(Layer.mergeAll(answerStoreLayer, callersLayer, tracing)),
+  Layer.provideMerge(Layer.mergeAll(answerStoreLayer, callersLayer)),
+  Layer.provideMerge(tracing),
   Layer.provideMerge(Layer.mergeAll(FetchHttpClient.layer, troublesLayer)),
   Layer.provide(childProcesses),
   Layer.provide([fileSystem, path]),

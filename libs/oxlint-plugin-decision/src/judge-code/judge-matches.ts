@@ -48,7 +48,6 @@ interface Violated extends Verdict {
 export interface Judged {
   readonly model: ModelRef;
   readonly match: Match;
-  readonly index: number;
   readonly verdictAsk: SettledAsk;
   readonly outcome: Passed | Unanswered | Violated;
 }
@@ -92,10 +91,9 @@ export const judgeMatches = (
     Arr.flatMap(([{ model, matches }, [{ asks }, answers]]) =>
       pipe(
         Arr.zip(matches, Arr.zip(asks, answers)),
-        Arr.map(([match, [ask, one]], index) => ({
+        Arr.map(([match, [ask, one]]) => ({
           model,
           match,
-          index,
           verdictAsk: { ask, settled: one },
           outcome: outcomeOf(model, match, one),
         })),

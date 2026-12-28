@@ -72,18 +72,11 @@ const probabilitiesIn = ({ settled }: SettledAsk): Readonly<Record<string, numbe
   return {};
 };
 
-const explained =
-  (index: number) =>
-  (asked: SettledAsk): AskedMatch["questions"][number] => {
-    const { ask } = asked;
-    const snippet = `s${String(index)}`;
-    const { instructions } = questionAt(ask, { snippet, context: `c${String(index)}` });
-    return {
-      id: questionIdAt(ask, snippet),
-      question: instructions,
-      probabilities: probabilitiesIn(asked),
-    };
-  };
+const explained = (asked: SettledAsk): AskedMatch["questions"][number] => ({
+  id: questionIdAt(asked.ask),
+  question: questionAt(asked.ask).instructions,
+  probabilities: probabilitiesIn(asked),
+});
 
 const summaryOf = (text: string): AskedMatch["state"] => ({
   chars: text.length,
@@ -120,7 +113,7 @@ const explanationOf = (
   judged: Judged,
   place: Place,
 ): Explanation => {
-  const { match, model, index, verdictAsk } = judged;
+  const { match, model, verdictAsk } = judged;
   const { start } = place.loc;
   const asked = Arr.prepend(place.asked, verdictAsk);
   return {
@@ -133,7 +126,7 @@ const explanationOf = (
       cutoff: match.rule.cutoff,
       durationMs,
       state: summaryOf(match.snippet),
-      questions: pipe(asked, Arr.map(explained(index))),
+      questions: pipe(asked, Arr.map(explained)),
     },
     outcome: explainedOutcomeOf(judged, asked),
   };

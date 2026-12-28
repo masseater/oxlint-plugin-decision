@@ -66,9 +66,9 @@ const jsonFromEnv = Effect.fn(function* test() {
       state: { chars: 35, head: "console.log(user.email, user.phone)" },
       questions: [
         {
-          id: "s1",
+          id: "s0",
           question:
-            'Consider only snippet "s1" in state.snippets. Does this call write personal data to a log?',
+            'Consider only snippet "s0" in state.snippets. Does this call write personal data to a log?',
           probabilities: { yes: 0.95 },
         },
       ],
@@ -159,7 +159,7 @@ const everyQuestion = Effect.fn(function* test() {
   deepStrictEqual(second, [
     ...BY_EACH_MODEL,
     { ...OF_CALL, about: "calls:2", cached: true, questions: { s0: { yes: 0.95 } } },
-    { ...OF_CALL, about: "calls:3", questions: { s1: { yes: 0.95 } } },
+    { ...OF_CALL, about: "calls:3", questions: { s0: { yes: 0.95 } } },
   ]);
 });
 

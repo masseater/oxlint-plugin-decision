@@ -6,7 +6,7 @@ import { constantFrom, nat, record } from "fast-check";
 import { RuleTester } from "oxlint/plugins-dev";
 
 import type { ResolvedRule, SyntaxNode } from "./match.ts";
-import { TARGET_NODE_TYPES, matchedNodes, reportLocOf, snippetNodeFor, textOf } from "./nodes.ts";
+import { reportLocOf, snippetNodeFor, targetingOf, textOf } from "./nodes.ts";
 
 type Target = ResolvedRule["target"];
 
@@ -74,6 +74,7 @@ const NAMING_HOLDERS: readonly Omit<Held, "value">[] = [
   { open: "const ", name: "held = ", close: ";" },
   { open: "run({ ", name: "held: ", close: " });" },
   { open: "class One { ", name: "held = ", close: " }" },
+  { open: "(", name: "one.held = ", close: ");" },
 ];
 
 /** @hime5 oxlint-plugin-decision.test.nodes.other-holders */
@@ -186,7 +187,7 @@ const underlinedOf = (plan: Placed): Location => {
 };
 
 const sentWith = ({ open, name, value, close }: Held): string => {
-  const types = [...TARGET_NODE_TYPES.function, ...TARGET_NODE_TYPES.call];
+  const types = [...targetingOf("function").visited, ...targetingOf("call").visited];
   const sent = readNodes(`${open}${name}${value}${close}`, types, (context, node) => ({
     alone: textOf(context, node),
     snippet: textOf(context, snippetNodeFor(node)),
@@ -258,10 +259,11 @@ oracleProperty<Placed, Location>({
   ],
   model: underlinedOf,
   driver: (plan, observe) => {
-    const [locs] = readNodes(codeOf(plan), TARGET_NODE_TYPES[plan.target], (context, node) =>
+    const { visited, asked } = targetingOf(plan.target);
+    const [locs] = readNodes(codeOf(plan), visited, (context, node) =>
       pipe(
-        matchedNodes(plan.target, node),
-        Arr.map((matched) => reportLocOf(context, matched, plan.target)),
+        asked(node),
+        Arr.map((one) => reportLocOf(context, one, plan.target)),
       ),
     );
     observe("loc", pipe(locs ?? [], Arr.head, Option.getOrUndefined));
@@ -275,7 +277,7 @@ oracleProperty<Held, string>({
   owns: ["src/judge-code/nodes.ts#snippetNodeFor"],
   law: {
     statement:
-      "A function without a name of its own is sent together with the variable, property or method that holds it as its value, and any other node is sent alone.",
+      "A function without a name of its own is sent together with the variable, property, method or assignment that holds it as its value, and any other node is sent alone.",
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "The holders and the nodes listed in this file.",
   },

@@ -12,8 +12,7 @@ const TimeoutMs = Schema.Int.check(Schema.isGreaterThanOrEqualTo(SHORTEST_TIMEOU
 /** @hime5 oxlint-plugin-decision.settings.ci-behavior */
 const CiBehaviorSchema = Schema.Enum({ off: "off", skip: "skip", fail: "fail" } as const);
 
-/** @hime5 oxlint-plugin-decision.settings.outside-ci */
-export const OUTSIDE_CI = CiBehaviorSchema.enums.skip;
+export const CI_BEHAVIOR = CiBehaviorSchema.enums;
 
 /** @hime5 oxlint-plugin-decision.settings.explain-format */
 const ExplainFormatSchema = Schema.Enum({ text: "text", json: "json" } as const);
@@ -30,7 +29,7 @@ export type Settings = typeof SettingsSchema.Type;
 
 /** @hime5 oxlint-plugin-decision.settings.defaults */
 const DEFAULTS = {
-  ci: CiBehaviorSchema.enums.off,
+  ci: CI_BEHAVIOR.off,
   timeoutMs: 10_000,
   model: "cloudflare/@cf/cloudflare/clef-flash",
   explain: false,

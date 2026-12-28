@@ -16,21 +16,21 @@ interface Rest {
 
 /** @hime5 oxlint-plugin-decision.shut-out-rests.shut-out-rests */
 interface ShutOutRests {
-  readonly at: (endpoint: string, now: number) => Option.Option<SendFailure["cause"]>;
-  readonly add: (endpoint: string, now: number, failure: SendFailure) => void;
+  readonly at: (source: string, now: number) => Option.Option<SendFailure["cause"]>;
+  readonly add: (source: string, now: number, failure: SendFailure) => void;
 }
 
 export const makeShutOutRests = (): ShutOutRests => {
   const rests = new Map<string, Rest>();
   return {
-    at: (endpoint, now): Option.Option<SendFailure["cause"]> =>
-      Option.fromUndefinedOr(rests.get(endpoint)).pipe(
+    at: (source, now): Option.Option<SendFailure["cause"]> =>
+      Option.fromUndefinedOr(rests.get(source)).pipe(
         Option.filter(({ until }) => now < until),
         Option.map(({ cause }) => cause),
       ),
-    add: (endpoint, now, { cause, retryAfterMs }): void => {
+    add: (source, now, { cause, retryAfterMs }): void => {
       const wanted = Option.getOrElse(retryAfterMs, () => LONGEST_REST_MS);
-      rests.set(endpoint, { until: now + Math.min(wanted, LONGEST_REST_MS), cause });
+      rests.set(source, { until: now + Math.min(wanted, LONGEST_REST_MS), cause });
     },
   };
 };

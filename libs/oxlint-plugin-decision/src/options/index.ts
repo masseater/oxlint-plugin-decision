@@ -1,4 +1,4 @@
 export { optionsFrom } from "./resolved-options.ts";
 export { ruleOptionsSchema } from "./rule-options.ts";
 export { checkedRules, defineDecisionRule } from "./rule.ts";
-export { OUTSIDE_CI } from "./settings.ts";
+export { CI_BEHAVIOR } from "./settings.ts";

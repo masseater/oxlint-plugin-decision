@@ -1,4 +1,13 @@
-import { Array as Arr, Duration, Effect, MutableRef, Option, Random, pipe } from "effect";
+import {
+  Array as Arr,
+  Boolean as Bool,
+  Duration,
+  Effect,
+  MutableRef,
+  Option,
+  Random,
+  pipe,
+} from "effect";
 
 import type { NoAnswer } from "#/ask/index.ts";
 import { nowMs } from "#/now-ms.ts";
@@ -58,6 +67,8 @@ const backoffAfter = (retries: number): Effect.Effect<number> => {
   );
 };
 
+const isNetwork = ({ cause: { kind } }: SendFailure): boolean => kind === "network";
+
 const waitAfter = (
   { cause: { kind }, retryAfterMs }: SendFailure,
   earlier: readonly SendFailure[],
@@ -75,7 +86,7 @@ const waitAfter = (
   return Effect.succeed(
     Option.liftPredicate(
       NETWORK_RETRY_MS,
-      () => kind === "network" && Arr.isReadonlyArrayEmpty(earlier),
+      () => kind === "network" && !pipe(earlier, Arr.some(isNetwork)),
     ),
   );
 };
@@ -85,10 +96,23 @@ const isShutOut = ({ cause: { kind }, retryAfterMs }: SendFailure): boolean =>
   kind === "out-of-budget" ||
   (kind === "busy" && Option.isSome(retryAfterMs));
 
-const restAfter = (endpoint: string, failure: SendFailure): void => {
+const modelAt = ({ endpoint, model }: Destination): string => `${endpoint} ${model}`;
+
+const restAfter = (destination: Destination, failure: SendFailure): void => {
   if (isShutOut(failure)) {
-    rests.add(endpoint, nowMs(), failure);
+    const source = Bool.match(failure.cause.kind === "busy", {
+      onTrue: () => modelAt(destination),
+      onFalse: () => destination.endpoint,
+    });
+    rests.add(source, nowMs(), failure);
   }
+};
+
+const restOf = (destination: Destination): Option.Option<SendFailure["cause"]> => {
+  const now = nowMs();
+  return Option.orElse(rests.at(destination.endpoint, now), () =>
+    rests.at(modelAt(destination), now),
+  );
 };
 
 const send = ({
@@ -104,7 +128,7 @@ const send = ({
   );
 
 const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
-  { endpoint, deadline }: RequestToSend,
+  toSend: RequestToSend,
   failures: Failures,
   failure: SendFailure,
 ) {
@@ -112,11 +136,11 @@ const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
   const wait = yield* waitAfter(failure, MutableRef.get(failures));
   MutableRef.update(failures, Arr.append(failure));
   if (Option.isNone(wait)) {
-    restAfter(endpoint, failure);
+    restAfter(toSend, failure);
     return yield* Effect.fail<NoAnswer>({ kind: "failed", cause });
   }
-  if (nowMs() + wait.value >= deadline) {
-    restAfter(endpoint, failure);
+  if (nowMs() + wait.value >= toSend.deadline) {
+    restAfter(toSend, failure);
     return yield* Effect.fail<NoAnswer>({ kind: "late", cause });
   }
   return wait.value;
@@ -132,7 +156,7 @@ const sendUntilAnswered = (
       Effect.andThen(sendUntilAnswered(toSend, failures)),
     );
   return Effect.suspend(() =>
-    Option.match(rests.at(toSend.endpoint, nowMs()), {
+    Option.match(restOf(toSend), {
       onNone: () =>
         send(toSend).pipe(Effect.matchEffect({ onFailure: again, onSuccess: Effect.succeed })),
       onSome: (cause) => Effect.fail<NoAnswer>({ kind: "failed", cause }),

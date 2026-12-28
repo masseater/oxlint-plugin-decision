@@ -24,6 +24,7 @@ interface FileLint {
   readonly replies: Effect.Effect<Replier>;
   readonly text?: string;
   readonly setup?: object;
+  readonly rules?: Readonly<Record<string, string>>;
 }
 
 /** @hime5 oxlint-plugin-decision.test.refinement.padding-lines */
@@ -43,12 +44,14 @@ const projectWith = Effect.fn(function* projectWith({
   replies,
   text = LARGE_SOURCE,
   setup = {},
+  ...severities
 }: FileLint) {
   const reply = yield* replies;
   const { env, requests } = yield* fakeProvider(reply);
   const cwd = yield* makeProject({
     files: { "source.ts": text },
     setup: { ...FILE_RULE_SETUP, ...setup },
+    ...severities,
   });
   const lintFile = Effect.gen(function* lintFile() {
     const run = yield* lint(cwd, { env: { ...env, CI: "1" }, format: "json" });
@@ -169,6 +172,22 @@ const preservesFinding = Effect.fn(function* test({
   deepStrictEqual(seen, { line: 1, reported, requests });
 });
 
+/** @hime5 oxlint-plugin-decision.test.refinement.warned */
+const WARNED = [
+  { ci: "fail", exit: "failed" },
+  { ci: "skip", exit: "passed" },
+] as const;
+
+const endsForAWarning = Effect.fn(function* test({ ci, exit }: (typeof WARNED)[number]) {
+  const { lintFile } = yield* projectWith({
+    replies: repliesFor("location-fails"),
+    setup: { ci },
+    rules: { [`decision/${FILE_RULE.id}`]: "warn" },
+  });
+  const { run } = yield* lintFile;
+  strictEqual(run.exit, exit, outputOf(run));
+});
+
 const sharesTheTime = Effect.fn(function* test() {
   const { lintFile } = yield* projectWith({
     text: SOURCE,
@@ -225,6 +244,11 @@ layer(nodeServices, { excludeTestServices: true })("refining a large file's loca
   it.effect.each(failedRefinements)(
     "keeps the finding when refinement fails (%o)",
     preservesFinding,
+  );
+
+  it.effect.each(WARNED)(
+    "leaves a run with only a warning $exit when it fails and ci is $ci",
+    endsForAWarning,
   );
 
   it.effect("has only the time that the rule's own question left", sharesTheTime);

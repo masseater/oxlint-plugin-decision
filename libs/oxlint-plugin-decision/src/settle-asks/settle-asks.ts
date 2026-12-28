@@ -71,12 +71,35 @@ const missingJobs = (jobs: Jobs, saved: SettledByKey): Jobs =>
     Arr.filter(({ asks }) => Arr.isReadonlyArrayNonEmpty(asks)),
   );
 
-const lateIn = ({ asks }: Job, settled: SettledByKey): Option.Option<Timeliness> =>
+type NoAnswer = Exclude<Settled, { readonly kind: "answered" }>;
+
+/** @hime5 oxlint-plugin-decision.settle-asks.source */
+interface Source {
+  readonly nameIn: (job: Job) => string;
+  readonly isLate: (noAnswer: NoAnswer) => boolean;
+}
+
+const isUnreachable = ({ cause }: NoAnswer): boolean => cause.kind === "network";
+
+/** @hime5 oxlint-plugin-decision.settle-asks.sources */
+const SOURCES: readonly Source[] = [
+  { nameIn: ({ endpoint }) => endpoint, isLate: isUnreachable },
+  {
+    nameIn: ({ endpoint, model }) => `${endpoint} ${model}`,
+    isLate: (noAnswer) => noAnswer.kind === "late" && !isUnreachable(noAnswer),
+  },
+];
+
+const lateIn = (
+  { asks }: Job,
+  settled: SettledByKey,
+  isLate: Source["isLate"],
+): Option.Option<Timeliness> =>
   pipe(
     asks,
     Arr.findFirst(({ key }) => {
       const { [key]: one } = settled;
-      if (Predicate.isUndefined(one) || one.kind !== "late") {
+      if (Predicate.isUndefined(one) || one.kind === "answered" || !isLate(one)) {
         return Option.none<Timeliness>();
       }
       return Option.some<Timeliness>({ kind: "late", cause: one.cause });
@@ -89,20 +112,27 @@ const timelinessWith = (
   settled: SettledByKey,
 ): Progress["timeliness"] => {
   const timeliness = new Map(before);
-  for (const job of jobs) {
-    const known = timeliness.get(job.endpoint) ?? IN_TIME;
+  for (const [job, { nameIn, isLate }] of Arr.cartesian(jobs, SOURCES)) {
+    const source = nameIn(job);
+    const known = timeliness.get(source) ?? IN_TIME;
     timeliness.set(
-      job.endpoint,
-      Option.getOrElse(lateIn(job, settled), () => known),
+      source,
+      Option.getOrElse(lateIn(job, settled, isLate), () => known),
     );
   }
   return timeliness;
 };
 
+const restOf = (job: Job, now: number): ReturnType<typeof rests.at> =>
+  pipe(
+    SOURCES,
+    Arr.findFirst(({ nameIn }) => rests.at(nameIn(job), now)),
+  );
+
 const restingOnes = (jobs: Jobs): readonly [SettledByKey, Jobs] => {
   const now = nowMs();
   const [resting, open] = Arr.partition(jobs, (job) =>
-    Option.match(rests.at(job.endpoint, now), {
+    Option.match(restOf(job, now), {
       onNone: () => Result.fail(job),
       onSome: (cause) => Result.succeed(unanswered(job.asks, { kind: "failed", cause })),
     }),
@@ -157,8 +187,8 @@ export const startAsking = (scope: AskingScope): Asking => {
     },
     finish: (): void => {
       const now = nowMs();
-      for (const [endpoint, timeliness] of MutableRef.get(progress).timeliness) {
-        rests.finish({ endpoint, now, timeliness });
+      for (const [source, timeliness] of MutableRef.get(progress).timeliness) {
+        rests.finish({ source, now, timeliness });
       }
     },
   };

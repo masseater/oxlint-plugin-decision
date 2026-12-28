@@ -78,6 +78,11 @@ const switchedOff = Effect.fn(function* test({ env, setup }: (typeof WHENEVER)[n
   deepStrictEqual({ exit: run.exit, requests, stderr: run.stderr }, SWITCHED_OFF);
 });
 
+const switchedOffBy = Effect.fn(function* test(word: string) {
+  const { run, requests } = yield* lintWith({ OXLINT_PLUGIN_DECISION: word });
+  deepStrictEqual({ exit: run.exit, requests, stderr: run.stderr }, SWITCHED_OFF);
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.needs-a-variable */
 const NEEDS_VARIABLES = { rules: [{ ...LOG_RULE, env: ["FIRST_NEED", "SECOND_NEED"] }] };
 
@@ -115,6 +120,41 @@ const withoutTraces = Effect.fn(function* test({ env }: (typeof TELEMETRY)[numbe
   deepStrictEqual({ before, notices: notices.length }, { before: "", notices: 1 }, run.stderr);
 });
 
+/** @hime5 oxlint-plugin-decision.test.environment.traced */
+const TRACED = [
+  "/v1/systemone",
+  "SELECT",
+  "INSERT OR REPLACE INTO asking",
+  "INSERT OR REPLACE INTO answers",
+];
+
+/** @hime5 oxlint-plugin-decision.test.environment.untraced */
+const UNTRACED = ["log(1)", LOG_RULE.question, "typesafe-key"];
+
+const sendsTraces = Effect.fn(function* test() {
+  const { env, traces } = yield* fakeProvider(answering(yes));
+  const variables = {
+    OTEL_TRACES_EXPORTER: "otlp",
+    OTEL_EXPORTER_OTLP_ENDPOINT: env["TYPESAFE_BASE_URL"] ?? "",
+  };
+  const run = yield* lintOnce({
+    files: FILES,
+    setup: { rules: [LOG_RULE] },
+    env: { ...env, ...variables },
+  });
+  deepStrictEqual({ places: placesIn(run), stderr: run.stderr }, { places: PLACES, stderr: "" });
+  const sent = yield* traces;
+  const holding = (texts: readonly string[]): readonly string[] =>
+    pipe(
+      texts,
+      Arr.filter((text) => pipe(sent, Arr.some(Str.includes(text)))),
+    );
+  deepStrictEqual(
+    { traced: holding(TRACED), untraced: holding(UNTRACED) },
+    { traced: TRACED, untraced: [] },
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
   it.effect.each(["false", "0", "off", "no", "FALSE", ""])("is asked when CI is %s", (value) =>
     isAsked({ CI: value }),
@@ -126,7 +166,12 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
 
   it.effect.each(WHENEVER)("is not asked $name when the plugin is off", switchedOff);
 
-  it.effect.each(["", "on", "0", "OFF"])("is asked when OXLINT_PLUGIN_DECISION is %j", (value) =>
+  it.effect.each(["OFF", "0", "false", "no"])(
+    "is not asked when OXLINT_PLUGIN_DECISION is %s",
+    switchedOffBy,
+  );
+
+  it.effect.each(["", "on", "1"])("is asked when OXLINT_PLUGIN_DECISION is %j", (value) =>
     isAsked({ OXLINT_PLUGIN_DECISION: value }),
   );
 
@@ -134,6 +179,8 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
     "is not asked for a rule that lacks a variable (%o)",
     needsEveryVariable,
   );
+
+  it.effect("sends traces without the code, the questions and the credentials", sendsTraces);
 
   it.effect.each(TELEMETRY)("is asked when OpenTelemetry is set to $name", withoutTraces);
 });
@@ -199,6 +246,7 @@ const BROKEN_KEYS = [
   { name: "TYPESAFE_API_KEY", model: "typesafe/jev-latest" },
   { name: "OPENROUTER_API_KEY", model: "openrouter/acme/decider" },
   { name: "CLOUDFLARE_API_TOKEN", model: "cloudflare/@cf/cloudflare/clef-flash" },
+  { name: "CLOUDFLARE_AI_GATEWAY_ID", model: "cloudflare/@cf/cloudflare/clef-flash" },
 ] as const;
 
 const namesTheBrokenKey = Effect.fn(function* test({ name, model }: (typeof BROKEN_KEYS)[number]) {

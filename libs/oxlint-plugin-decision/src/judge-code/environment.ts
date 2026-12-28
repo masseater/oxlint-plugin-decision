@@ -1,7 +1,7 @@
 import { Array as Arr, Config, Option, Schema, String as Str, pipe } from "effect";
 
 import { warnOnce } from "#/notices.ts";
-import { OUTSIDE_CI } from "#/options/index.ts";
+import { CI_BEHAVIOR } from "#/options/index.ts";
 import { runOrElse } from "#/run-or-else.ts";
 
 import type { ResolvedOptions } from "./match.ts";
@@ -33,7 +33,7 @@ export const unsetEnvOf = (names: readonly string[]): readonly string[] =>
     Arr.filter((name) => Option.isNone(envOf(name))),
   );
 
-export const isSwitchedOff = (): boolean => Option.contains(envOf(SWITCH_ENV), OffWord.enums.off);
+export const isSwitchedOff = (): boolean => Option.exists(envOf(SWITCH_ENV), isOffWord);
 
 export const warnSwitchedOff = (): void => {
   warnOnce("switched-off", `${SWITCH_ENV} is ${OffWord.enums.off}, so no decision model is asked.`);
@@ -45,5 +45,5 @@ export const policyFor = (ci: ResolvedOptions["ci"]): ResolvedOptions["ci"] => {
   if (Option.exists(envOf(CI_ENV), (value) => !isOffWord(value))) {
     return ci;
   }
-  return OUTSIDE_CI;
+  return CI_BEHAVIOR.skip;
 };

@@ -70,6 +70,8 @@ export default defineConfig({
 });
 ```
 
+With `vp lint` of Vite+, put the same object under `lint` in `vite.config.ts`; `vp lint` does not read `oxlint.config.ts`.
+
 Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request, up to 64 questions in a request. Jev gets the questions about different code of a file together too. A request holds no more than the model can read at once, counted as 2 bytes a token: 49,152 bytes for `clef-flash` and between 128,000 and 131,072 bytes for the other models. Code that does not fit even with a single question is reported, whatever `ci` says, until it is split.
 
 Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, and the same question about the same code is not asked again, wherever in the project that code is.
@@ -81,7 +83,7 @@ When the `CI` environment variable is set, the plugin asks no model and every ru
 - `ci: "fail"` asks in CI, and fails the run when the credentials are missing or a question gets no answer. An answer that says the credit or budget is spent only warns.
 - `ci: "skip"` asks in CI, and only warns about those questions, as every run outside CI does. The code they ask about passes.
 
-To run a rule only where an environment variable is set, give it `env: ["NAME"]`. To ask no model for any rule, set `OXLINT_PLUGIN_DECISION=off`.
+To run a rule only where an environment variable is set, give it `env: ["NAME"]`. To ask no model for any rule, set `OXLINT_PLUGIN_DECISION` to `off`, `no`, `false` or `0`.
 
 ## Use another model
 

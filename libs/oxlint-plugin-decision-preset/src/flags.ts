@@ -11,6 +11,9 @@ const FEWEST_FLAGS = 2;
 const FLAG_NAMES =
   /^(?:Boolean|Option|OptionFrom\w*|optional|optionalKey|UndefinedOr|NullOr|NullishOr|useState|useReducer|useRef)$/u;
 
+/** @hime5 oxlint-plugin-decision-preset.flags.called-flag-names */
+const CALLED_FLAG_NAMES = /^(?:boolean|nullable|nullish|optionalWith)$/u;
+
 /** @hime5 oxlint-plugin-decision-preset.flags.comparisons */
 const COMPARISONS: ReadonlySet<string> = new Set([
   "==",
@@ -37,11 +40,19 @@ const childrenOf = (node: SyntaxNode, visitorKeys: VisitorKeys): readonly Syntax
   );
 };
 
-const isTruthValue = (node: SyntaxNode | null): boolean =>
+const isFlagValue = (node: SyntaxNode | null): boolean =>
   Match.value(node).pipe(
+    Match.when({ type: "Literal" }, ({ raw }) => raw === "null"),
     Match.when({ type: "UnaryExpression" }, ({ operator }) => operator === "!"),
     Match.when({ type: "BinaryExpression" }, ({ operator }) => COMPARISONS.has(operator)),
     Match.when({ type: "LogicalExpression" }, ({ operator }) => operator !== "??"),
+    Match.orElse(() => false),
+  );
+
+const isCalledFlag = (callee: SyntaxNode): boolean =>
+  Match.value(callee).pipe(
+    Match.when({ type: "Identifier" }, ({ name }) => CALLED_FLAG_NAMES.test(name)),
+    Match.when({ type: "MemberExpression" }, ({ property }) => isCalledFlag(property)),
     Match.orElse(() => false),
   );
 
@@ -53,9 +64,10 @@ const isFlag = (node: SyntaxNode): boolean =>
     ),
     Match.when({ type: "Literal" }, ({ value }) => Predicate.isBoolean(value)),
     Match.when({ type: "Identifier" }, ({ name }) => FLAG_NAMES.test(name)),
-    Match.when({ type: "VariableDeclarator" }, ({ init }) => isTruthValue(init)),
+    Match.when({ type: "CallExpression" }, ({ callee }) => isCalledFlag(callee)),
+    Match.when({ type: "VariableDeclarator" }, ({ init }) => isFlagValue(init)),
     Match.when({ type: Match.is("Property", "PropertyDefinition") }, ({ value }) =>
-      isTruthValue(value),
+      isFlagValue(value),
     ),
     Match.orElse(() => false),
   );

@@ -31,6 +31,9 @@ const answersMost = answering((asked) => {
   if (asked.snippet === "load()") {
     return { type: "refusal" };
   }
+  if (asked.snippet === "free()") {
+    return { type: "noul", noul: 0.8973 };
+  }
   return yesIf(Str.includes("log(")(asked.snippet));
 }, "decider");
 
@@ -41,22 +44,22 @@ const AS_TEXT = `oxlint-plugin-decision explain: a.js:3:1 [leaks] typesafe/jev-l
     Consider only snippet "s0" in state.snippets. Does this file leak?
   s0_location: L3=0.95 unknown=0.05
     Consider only the numbered source in state.snippets.s0. If it violates this rule, select the line (or range containing that line) to annotate. Rule: Does this file leak? Location: Select the leak. If multiple violations exist, select the earliest one. Select unknown if no violation exists or its location is unclear.
-  verdict: yes 0.95, cutoff 0.90, reported
+  verdict: yes 0.95, cutoff 0.9, reported
 oxlint-plugin-decision explain: a.js:1:14 [logs] typesafe/jev-latest 0ms
   state: 6 chars "load()"
-  s1: (no answer)
-    Consider only snippet "s1" in state.snippets. state.contexts.c1 shows the source around it; use it only to understand the snippet. Does this call log?
+  s0: (no answer)
+    Consider only snippet "s0" in state.snippets. state.contexts.c0 shows the source around it; use it only to understand the snippet. Does this call log?
   verdict: error: decider refused to answer
 oxlint-plugin-decision explain: a.js:3:1 [logs] typesafe/jev-latest (served typesafe/decider) cached=no 0ms
   state: 23 chars "log(user, user.email)"
-  s2: yes=0.95
-    Consider only snippet "s2" in state.snippets. state.contexts.c2 shows the source around it; use it only to understand the snippet. Does this call log?
-  verdict: yes 0.95, cutoff 0.90, reported
+  s0: yes=0.95
+    Consider only snippet "s0" in state.snippets. state.contexts.c0 shows the source around it; use it only to understand the snippet. Does this call log?
+  verdict: yes 0.95, cutoff 0.9, reported
 oxlint-plugin-decision explain: a.js:5:1 [logs] typesafe/jev-latest (served typesafe/decider) cached=no 0ms
   state: 6 chars "free()"
-  s3: yes=0.05
-    Consider only snippet "s3" in state.snippets. state.contexts.c3 shows the source around it; use it only to understand the snippet. Does this call log?
-  verdict: yes 0.05, cutoff 0.90, not reported
+  s0: yes=0.8973
+    Consider only snippet "s0" in state.snippets. state.contexts.c0 shows the source around it; use it only to understand the snippet. Does this call log?
+  verdict: yes 0.8973, cutoff 0.9, not reported
 `;
 
 const explainedWith = Effect.fn(function* explainedWith(

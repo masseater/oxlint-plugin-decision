@@ -213,6 +213,7 @@ const lockedDatabase = Effect.fn(function* test() {
   const { run, seen } = yield* whileLocked(cwd, lintProject);
   deepStrictEqual(seen, { findings: 3, asked: 3 }, outputOf(run));
   assertInclude(run.stderr, NOT_SAVED);
+  assertInclude(run.stderr, "database is locked");
 });
 
 /** @hime5 oxlint-plugin-decision.test.kept-answers.held-until-last */
