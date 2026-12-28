@@ -95,10 +95,3 @@ export default defineConfig({
 
 1. Run `oxlint` on a file with a `useEffect` that only copies a prop into state, with the credentials set. The output names `decision-preset(unnecessary-use-effect)`. A `Plugin 'decision-preset' not found` error means the `jsPlugins` entry or a rule key is wrong.
 2. Run it with the credentials unset. A single warning that names the missing variables, and no reports, means the credentials are the only thing missing.
-
-## 出典
-
-- [README](../../README.md)
-- [package.json](../../package.json)
-- [index.ts](../../src/index.ts)
-- [plugin.ts](../../src/plugin.ts)
