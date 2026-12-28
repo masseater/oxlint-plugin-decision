@@ -7,7 +7,7 @@ import { linesText, numberedLines } from "./numbered-lines.ts";
 
 export type Ask = Parameters<typeof questionAt>[0];
 
-export type Candidates = Extract<Ask["about"], { readonly candidates: unknown }>["candidates"];
+export type LineRanges = Extract<Ask["about"], { readonly ranges: unknown }>["ranges"];
 
 const askAbout = ({ snippet, context, location }: Match, about: Ask["about"]): Ask => {
   const text = Option.match(location, {
@@ -26,5 +26,5 @@ export const verdictAsk = (match: Match): Ask =>
 export const lineAsk = (
   match: Match,
   { question: place }: Option.Option.Value<Match["location"]>,
-  candidates: Candidates,
-): Ask => askAbout(match, { kind: "line", question: match.rule.question, place, candidates });
+  ranges: LineRanges,
+): Ask => askAbout(match, { kind: "line", question: match.rule.question, place, ranges });

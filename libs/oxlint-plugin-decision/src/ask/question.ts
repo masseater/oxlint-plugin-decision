@@ -1,4 +1,5 @@
-import { Boolean as Bool, Predicate, Record as Rec, pipe } from "effect";
+import type { Option } from "effect";
+import { Array as Arr, Boolean as Bool, Predicate, Record as Rec, pipe } from "effect";
 
 /** @hime5 oxlint-plugin-decision.question.unknown-choice */
 const UNKNOWN_CHOICE = "unknown";
@@ -20,7 +21,7 @@ interface AskedLine {
   readonly kind: "line";
   readonly question: string;
   readonly place: string;
-  readonly candidates: Readonly<Record<string, LineRange>>;
+  readonly ranges: readonly LineRange[];
 }
 
 /** @hime5 oxlint-plugin-decision.question.ask */
@@ -60,17 +61,32 @@ const ID_SUFFIXES = { verdict: "", line: "_location" } as const satisfies Readon
 export const questionIdAt = ({ about }: Ask, ref: string): string =>
   `${ref}${ID_SUFFIXES[about.kind]}`;
 
-const rangeLabel = ({ start, end }: LineRange): string =>
+const optionOf = ({ start, end }: LineRange): readonly [choice: string, label: string] =>
   Bool.match(start === end, {
-    onTrue: () => `Line ${String(start)}`,
-    onFalse: () => `Lines ${String(start)} to ${String(end)}`,
+    onTrue: () => [`L${String(start)}`, `Line ${String(start)}`],
+    onFalse: () => [
+      `L${String(start)}-L${String(end)}`,
+      `Lines ${String(start)} to ${String(end)}`,
+    ],
   });
 
-const lineQuestion = ({ question, place, candidates }: AskedLine, ref: string): ChoiceQuestion => ({
+export const rangeChosen = (
+  ranges: readonly LineRange[],
+  choice: string,
+): Option.Option<LineRange> =>
+  pipe(
+    ranges,
+    Arr.findFirst((range) => {
+      const [option] = optionOf(range);
+      return option === choice;
+    }),
+  );
+
+const lineQuestion = ({ question, place, ranges }: AskedLine, ref: string): ChoiceQuestion => ({
   type: "choice",
   instructions: `Consider only the numbered source in state.snippets.${ref}. If it violates this rule, select the line (or range containing that line) to annotate. Rule: ${question} Location: ${place} If multiple violations exist, select the earliest one. Select ${UNKNOWN_CHOICE} if no violation exists or its location is unclear.`,
   criteria: {
-    ...pipe(candidates, Rec.map(rangeLabel)),
+    ...pipe(ranges, Arr.map(optionOf), Rec.fromEntries),
     [UNKNOWN_CHOICE]: "No clear source location for this violation",
   },
 });

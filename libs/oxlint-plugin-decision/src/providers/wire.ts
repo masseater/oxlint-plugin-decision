@@ -204,23 +204,27 @@ const bySnippet = <Asked extends Ask>(asks: readonly Asked[]): readonly (readonl
   );
 };
 
-export const fileWires = <Asked extends Ask>(
-  model: string,
-  asks: readonly Asked[],
-): readonly Wire<Asked>[] =>
-  pipe(
-    bySnippet(asks),
-    Arr.flatten,
-    packed,
-    Arr.map((some) => wireOf(model, some)),
-  );
+/** @hime5 oxlint-plugin-decision.wire.batches */
+type Batches = <Asked extends Ask>(
+  sameSnippet: readonly (readonly Asked[])[],
+) => readonly (readonly Asked[])[];
 
-export const snippetWires = <Asked extends Ask>(
-  model: string,
-  asks: readonly Asked[],
-): readonly Wire<Asked>[] =>
+/** @hime5 oxlint-plugin-decision.wire.wires-of */
+type WiresOf = <Asked extends Ask>(model: string, asks: readonly Asked[]) => readonly Wire<Asked>[];
+
+const wiresIn =
+  (batches: Batches): WiresOf =>
+  (model, asks) =>
+    pipe(
+      batches(bySnippet(asks)),
+      Arr.map((some) => wireOf(model, some)),
+    );
+
+export const fileWires = wiresIn((sameSnippet) => packed(Arr.flatten(sameSnippet)));
+
+export const snippetWires = wiresIn((sameSnippet) =>
   pipe(
-    bySnippet(asks),
+    sameSnippet,
     Arr.flatMap((some) => Arr.chunksOf(some, MAX_QUESTIONS)),
-    Arr.map((some) => wireOf(model, some)),
-  );
+  ),
+);

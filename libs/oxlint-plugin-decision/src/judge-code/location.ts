@@ -1,20 +1,12 @@
 import type { Location } from "@oxlint/plugins";
-import {
-  Array as Arr,
-  Boolean as Bool,
-  Number as Num,
-  Option,
-  Record as Rec,
-  String as Str,
-  pipe,
-} from "effect";
+import { Array as Arr, Number as Num, Option, Record as Rec, String as Str, pipe } from "effect";
 
-import { probabilitiesOf } from "#/ask/index.ts";
+import { probabilitiesOf, rangeChosen } from "#/ask/index.ts";
 
-import type { Candidates } from "./asks.ts";
+import type { LineRanges } from "./asks.ts";
 import { numberedLines } from "./numbered-lines.ts";
 
-export type LineRange = Candidates[string];
+export type LineRange = LineRanges[number];
 
 type Answer = Parameters<typeof probabilitiesOf>[0];
 
@@ -24,13 +16,7 @@ const CHOICE_OPTION_LIMIT = 254;
 /** @hime5 oxlint-plugin-decision.location.every-line */
 export const EVERY_LINE: LineRange = { start: 1, end: Number.POSITIVE_INFINITY };
 
-const rangeKey = ({ start, end }: LineRange): string =>
-  Bool.match(start === end, {
-    onTrue: () => `L${String(start)}`,
-    onFalse: () => `L${String(start)}-L${String(end)}`,
-  });
-
-export const locationCandidates = (snippet: string, { start, end }: LineRange): Candidates => {
+export const rangesWithin = (snippet: string, { start, end }: LineRange): LineRanges => {
   const lines = pipe(
     numberedLines(snippet),
     Arr.filter(
@@ -40,17 +26,16 @@ export const locationCandidates = (snippet: string, { start, end }: LineRange): 
   );
   return pipe(
     Arr.chunksOf(lines, Math.ceil(lines.length / CHOICE_OPTION_LIMIT)),
-    Arr.map((group): readonly [string, LineRange] => {
-      const range = { start: Arr.headNonEmpty(group).line, end: Arr.lastNonEmpty(group).line };
-      return [rangeKey(range), range];
-    }),
-    Rec.fromEntries,
+    Arr.map((group) => ({
+      start: Arr.headNonEmpty(group).line,
+      end: Arr.lastNonEmpty(group).line,
+    })),
   );
 };
 
 export const selectedRange = (
   answer: Answer,
-  candidates: Candidates,
+  ranges: LineRanges,
   cutoff: number,
 ): Option.Option<LineRange> => {
   if (answer.type === "noul") {
@@ -59,7 +44,7 @@ export const selectedRange = (
   const { choice } = answer;
   return Rec.get(probabilitiesOf(answer), choice).pipe(
     Option.filter((probability) => probability >= cutoff),
-    Option.flatMap(() => Rec.get(candidates, choice)),
+    Option.flatMap(() => rangeChosen(ranges, choice)),
   );
 };
 

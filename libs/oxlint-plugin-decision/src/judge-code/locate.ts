@@ -2,9 +2,9 @@ import type { Location } from "@oxlint/plugins";
 import { Array as Arr, Option, Record as Rec, Result, pipe } from "effect";
 
 import { lineAsk } from "./asks.ts";
-import type { Ask, Candidates } from "./asks.ts";
+import type { Ask, LineRanges } from "./asks.ts";
 import type { AskedAbout, Asking, Judged, NoAnswer, Settled, Violation } from "./judge-matches.ts";
-import { EVERY_LINE, locationCandidates, locationOfLine, selectedRange } from "./location.ts";
+import { EVERY_LINE, rangesWithin, locationOfLine, selectedRange } from "./location.ts";
 import type { LineRange } from "./location.ts";
 import type { Match } from "./match.ts";
 
@@ -32,7 +32,7 @@ interface Search {
 
 /** @hime5 oxlint-plugin-decision.locate.line-question */
 interface LineQuestion extends Search {
-  readonly candidates: Candidates;
+  readonly ranges: LineRanges;
   readonly ask: Ask;
 }
 
@@ -46,8 +46,8 @@ const searchFor = (violation: Violation): Option.Option<Search> =>
 
 const lineQuestion = (search: Search): LineQuestion => {
   const { match } = search.violation;
-  const candidates = locationCandidates(match.snippet, search.within);
-  return { ...search, candidates, ask: lineAsk(match, search.location, candidates) };
+  const ranges = rangesWithin(match.snippet, search.within);
+  return { ...search, ranges, ask: lineAsk(match, search.location, ranges) };
 };
 
 const askedOf = (
@@ -79,13 +79,13 @@ const placeAt = (
 ): Result.Result<Spot, LineRange> => Result.succeed({ loc, failure });
 
 const spotOf = (
-  { violation: { match }, location, candidates }: LineQuestion,
+  { violation: { match }, location, ranges }: LineQuestion,
   settled: Settled,
 ): Result.Result<Spot, LineRange> => {
   if (settled.kind !== "answered") {
     return placeAt(match.loc, Option.some(settled));
   }
-  return Option.match(selectedRange(settled.answer, candidates, location.cutoff), {
+  return Option.match(selectedRange(settled.answer, ranges, location.cutoff), {
     onNone: () => placeAt(match.loc),
     onSome: (within) => {
       if (within.start === within.end) {
