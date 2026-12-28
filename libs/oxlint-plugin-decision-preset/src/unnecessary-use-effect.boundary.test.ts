@@ -1,60 +1,50 @@
-import { it } from "@effect/vitest";
-import { Effect } from "effect";
-import type { Rule } from "vite-plus/lint/plugins";
-import { RuleTester } from "vite-plus/lint/plugins-dev";
+import { layer as nodeServices } from "@effect/platform-node/NodeServices";
+import { layer } from "@effect/vitest";
+import { deepStrictEqual } from "@effect/vitest/utils";
+import { outputOf } from "@r_masseater/oxlint-trial/findings";
+import { lint, makeFolder } from "@r_masseater/oxlint-trial/project";
+import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
+import { answering, no } from "@r_masseater/oxlint-trial/replies";
+import { toJson } from "@r_masseater/quinvaro";
+import { Array as Arr, Effect, Path, pipe } from "effect";
 
 import { unnecessaryUseEffect } from "./unnecessary-use-effect.ts";
 
-/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.probe */
-const probe: Rule = {
-  meta: { messages: { selected: "selected" } },
-  create: (context) => ({
-    CallExpression(node): void {
-      if (unnecessaryUseEffect.select(node)) {
-        context.report({ node, messageId: "selected" });
-      }
-    },
-  }),
-};
+/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.effect-calls */
+const EFFECT_CALLS: readonly string[] = [
+  "useEffect(() => {}, [])",
+  "useLayoutEffect(() => {})",
+  "React.useEffect(() => {}, [])",
+];
 
-const runImmediately = (_name: string, body: () => void): void => {
-  body();
-};
+/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.other-code */
+const OTHER_CODE: readonly string[] = [
+  "useState(0)",
+  "effect(() => {})",
+  "React.useMemo(() => 1, [])",
+  "const useEffect = () => {}",
+];
 
-/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.hooks */
-type Hooks = Readonly<{ describe: typeof RuleTester.describe; it: typeof RuleTester.it }>;
-
-/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.immediate-hooks */
-const immediateHooks = Effect.sync((): Hooks => {
-  const previous = { describe: RuleTester.describe, it: RuleTester.it };
-  RuleTester.describe = runImmediately;
-  RuleTester.it = runImmediately;
-  return previous;
+const asksOnlyAboutEffects = Effect.fn(function* test() {
+  const path = yield* Path.Path;
+  const { env, asked } = yield* fakeProvider(answering(no));
+  const config = {
+    jsPlugins: [path.join(import.meta.dirname, "../dist/plugin.mjs")],
+    rules: { [`decision-preset/${unnecessaryUseEffect.id}`]: "error" },
+  };
+  const cwd = yield* makeFolder({
+    "oxlint.config.ts": `export default ${toJson(config)};\n`,
+    "a.tsx": pipe([...EFFECT_CALLS, ...OTHER_CODE], Arr.join(";\n")),
+  });
+  const run = yield* lint(cwd, { env });
+  const questions = yield* asked;
+  const snippets = pipe(
+    questions,
+    Arr.map(({ snippet }) => snippet),
+  );
+  deepStrictEqual(new Set(snippets), new Set(EFFECT_CALLS), outputOf(run));
 });
 
-const restoreHooks = (previous: Hooks): Effect.Effect<void> =>
-  Effect.sync(() => {
-    RuleTester.describe = previous.describe;
-    RuleTester.it = previous.it;
-  });
-
-/** @hime5 oxlint-plugin-decision-preset.test.unnecessary-use-effect.run-probe */
-const runProbe = Effect.sync(() => {
-  new RuleTester({ languageOptions: { parserOptions: { lang: "tsx" } } }).run("selects", probe, {
-    valid: [
-      { code: "useState(0);" },
-      { code: "effect(() => {});" },
-      { code: "React.useMemo(() => 1, []);" },
-      { code: "const useEffect = () => {};" },
-    ],
-    invalid: [
-      { code: "useEffect(() => {}, []);", errors: [{ messageId: "selected" }] },
-      { code: "useLayoutEffect(() => {});", errors: [{ messageId: "selected" }] },
-      { code: "React.useEffect(() => {}, []);", errors: [{ messageId: "selected" }] },
-    ],
-  });
+layer(nodeServices, { excludeTestServices: true })("the unnecessary-use-effect rule", (it) => {
+  it.effect("asks only about calls of an effect hook", asksOnlyAboutEffects);
 });
-
-it.effect("selects only calls of an effect hook", () =>
-  Effect.acquireUseRelease(immediateHooks, () => runProbe, restoreHooks),
-);
