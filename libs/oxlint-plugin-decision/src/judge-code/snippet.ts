@@ -2,7 +2,7 @@ import type { Comment, Context, Token } from "@oxlint/plugins";
 import { Array as Arr, Match, Number as Num, Option, Predicate, String as Str, pipe } from "effect";
 
 import type { ResolvedRule, Source, SyntaxNode } from "./match.ts";
-import { FUNCTION_TYPES, TYPED_TYPES, firstOf, snippetNodeFor } from "./nodes.ts";
+import { FUNCTION_TYPES, TYPED_TYPES, decoratorsOf, firstOf, snippetNodeFor } from "./nodes.ts";
 
 type RuleContext = ResolvedRule["context"];
 
@@ -53,8 +53,9 @@ const onlyDeclaredBy = (statement: SyntaxNode): SyntaxNode =>
       }
       return statement;
     }),
-    Match.when({ type: Match.is("ChainExpression", "ExpressionStatement") }, ({ expression }) =>
-      onlyDeclaredBy(expression),
+    Match.when(
+      { type: Match.is("ChainExpression", "ExpressionStatement", "TSExportAssignment") },
+      ({ expression }) => onlyDeclaredBy(expression),
     ),
     Match.orElse(() => statement),
   );
@@ -122,6 +123,7 @@ const leads = (node: SyntaxNode, parent: SyntaxNode): boolean =>
           "ExportNamedDeclaration",
           "ExpressionStatement",
           "ReturnStatement",
+          "TSExportAssignment",
           "ThrowStatement",
           "UnaryExpression",
           "YieldExpression",
@@ -188,11 +190,25 @@ const topCommentAbove = (reporter: Context, token: Token): Option.Option<Comment
   return topAttached(own, first);
 };
 
+const tokensToReadAbove = ({ sourceCode }: Context, node: SyntaxNode): readonly Token[] => {
+  const first = Option.fromNullishOr(sourceCode.getTokenByRangeStart(startOf(node)));
+  const afterDecorators = pipe(
+    decoratorsOf(node),
+    Arr.map(({ end }) =>
+      Option.flatMapNullishOr(first, (token) =>
+        sourceCode.getTokenAfter(token, ({ start }) => start >= end),
+      ),
+    ),
+  );
+  return pipe([first, ...afterDecorators], Arr.getSomes);
+};
+
 const commentedSourceOf = (reporter: Context, node: SyntaxNode): Option.Option<Source> => {
   const named = snippetNodeFor(node);
   const commentAbove = (led: SyntaxNode): Option.Option<Comment> =>
-    Option.fromNullishOr(reporter.sourceCode.getTokenByRangeStart(startOf(led))).pipe(
-      Option.flatMap((first) => topCommentAbove(reporter, first)),
+    pipe(
+      tokensToReadAbove(reporter, led),
+      Arr.findFirst((first) => topCommentAbove(reporter, first)),
     );
   return pipe(
     [...ledFrom(named), node],

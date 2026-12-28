@@ -36,7 +36,6 @@ export const typesafe = {
     Arr.join(", "),
   ),
   endpoint: baseUrlFrom({ env: BASE_URL, fallback: "https://api.typesafe.ai" }),
-  windowTokens: () => WINDOW_TOKENS,
-  wires: fileWires,
+  wires: (_model, asks) => fileWires(WINDOW_TOKENS, asks),
   call: bareCall({ tokenEnv: API_KEY, baseUrlEnv: BASE_URL, path: "/v1/systemone" }),
 } as const satisfies DecisionProvider;

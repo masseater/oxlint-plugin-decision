@@ -1,7 +1,7 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertFalse, deepStrictEqual } from "@effect/vitest/utils";
-import { explanationsIn } from "@r_masseater/oxlint-trial/explanations";
+import { durationsIn, explanationsIn } from "@r_masseater/oxlint-trial/explanations";
 import { placesIn } from "@r_masseater/oxlint-trial/findings";
 import {
   lint,
@@ -89,7 +89,7 @@ const jsonFromEnv = Effect.fn(function* test() {
 
 /** @hime5 oxlint-plugin-decision.test.explain.wide */
 const WIDE = {
-  "text.js": 'const text = "日本語 😀"; console.log(text);\n',
+  "src/text.js": 'const text = "日本語 😀"; console.log(text);\n',
   "mark.js": "\uFEFFopen; console.log(open);\nopen; console.log(1);\n",
 };
 
@@ -128,6 +128,42 @@ const locatesLogs = answering((asked) => {
     return choose({ choice: lineWith(asked, "log("), probability: 0.95 });
   }
   return yesIf(Str.includes("log(")(asked.snippet));
+});
+
+/** @hime5 oxlint-plugin-decision.test.explain.wait-for-the-line-ms */
+const WAIT_FOR_THE_LINE_MS = 1500;
+
+const countsTheLineToo = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider((received) => {
+    const isAboutTheLine = pipe(
+      received.asked,
+      Arr.some(({ type }) => type === "choice"),
+    );
+    if (isAboutTheLine) {
+      return Effect.delay(locatesLogs(received), WAIT_FOR_THE_LINE_MS);
+    }
+    return locatesLogs(received);
+  });
+  const { rules } = EVERY_QUESTION;
+  const run = yield* lintOnce({
+    files: { "a.js": SOURCE },
+    setup: {
+      explain: "json",
+      rules: pipe(
+        rules,
+        Arr.filter(({ target }) => target === "file"),
+      ),
+    },
+    env,
+  });
+  deepStrictEqual(
+    pipe(
+      durationsIn(run),
+      Arr.map((durationMs) => durationMs >= WAIT_FOR_THE_LINE_MS),
+    ),
+    [true],
+    run.stderr,
+  );
 });
 
 const answersIn = (run: Parameters<typeof explanationsIn>[0]): unknown =>
@@ -245,6 +281,8 @@ layer(nodeServices, { excludeTestServices: true })("explain mode", (it) => {
   it.effect("names the column that the finding has after wide characters", sameColumn);
 
   it.effect("shows every question of a match and whether its answers were saved", everyQuestion);
+
+  it.effect("counts the time of the question about the line", countsTheLineToo);
 
   it.effect("says that an answer was saved only when all of them were", savedInPart);
 });

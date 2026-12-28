@@ -1,4 +1,4 @@
-Our app lints with `vp lint` (Oxlint). We want the two preset rules of `@r_masseater/oxlint-plugin-decision-preset`, `exclusive-status` as an error and `unnecessary-use-effect` as a warning, without writing any question of our own.
+Our app lints with `oxlint`. We want the two preset rules of `@r_masseater/oxlint-plugin-decision-preset`, `exclusive-status` as an error and `unnecessary-use-effect` as a warning, without writing any question of our own.
 
 Starting point: a project with Oxlint, `@r_masseater/oxlint-plugin-decision` and the preset installed. Write `oxlint.config.ts`.
 

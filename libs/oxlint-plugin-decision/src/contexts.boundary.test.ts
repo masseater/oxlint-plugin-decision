@@ -196,6 +196,12 @@ const NOTHING_AROUND = [
     source: "export const one = () => 1;",
   },
   { name: "a statement", target: "statement", kind: "class", source: "const one = log(1);" },
+  {
+    name: "a call that is exported whole",
+    target: "call",
+    kind: "block",
+    source: "export = log(1);",
+  },
 ] as const;
 
 const hasNoContext = Effect.fn(function* test({
@@ -315,6 +321,44 @@ const ABOVE: readonly Commented[] = [
     name: "a comment above a default export",
     source: `// Runs.\nexport default ${RUN}`,
     sent: [`// Runs.\nexport default ${RUN}`],
+  },
+  {
+    name: "a comment above an export assignment",
+    source: "// Runs.\nexport = () => 1;",
+    sent: ["// Runs.\nexport = () => 1"],
+  },
+  {
+    name: "a comment above an export assignment of a call",
+    source: "// Makes.\nexport = make(1);",
+    target: "call",
+    sent: ["// Makes.\nexport = make(1)"],
+  },
+  {
+    name: "a comment between the decorator and a method",
+    source: "class Shop {\n  @Get()\n  /** Finds. */\n  find() {}\n}",
+    sent: ["@Get()\n  /** Finds. */\n  find() {}"],
+  },
+  {
+    name: "a comment between two decorators",
+    source: "class Shop {\n  @Get()\n  /** Finds. */\n  @Auth()\n  find() {}\n}",
+    sent: ["@Get()\n  /** Finds. */\n  @Auth()\n  find() {}"],
+  },
+  {
+    name: "a comment between the decorator and an export",
+    source: "@Sale()\n/** A shop. */\nexport class Shop {}",
+    target: "statement",
+    sent: ["@Sale()\n/** A shop. */\nexport class Shop {}"],
+  },
+  {
+    name: "a comment between the decorator and the field of a call",
+    source: "class Shop {\n  @Input()\n  /** Label. */\n  label = make();\n}",
+    target: "call",
+    sent: ["/** Label. */\n  label = make()"],
+  },
+  {
+    name: "no comment that ends the line of a decorator",
+    source: "class Shop {\n  @Get() // By id.\n  find() {}\n}",
+    sent: [],
   },
   {
     name: "a comment after other code",

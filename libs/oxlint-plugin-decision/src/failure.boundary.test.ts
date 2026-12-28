@@ -302,7 +302,7 @@ const failManyRequests = Effect.fn(function* failManyRequests(
 ) {
   const { env, requests } = yield* fakeProvider(crashesEachTime);
   const run = yield* lintOnce({
-    files: { "log.js": "one();\ntwo();\nten();\n" },
+    files: { "src/log.js": "one();\ntwo();\nten();\n" },
     setup: { ci, model: CLEF, rules: [CALL_RULE] },
     env: { ...env, ...variables },
   });
@@ -315,13 +315,13 @@ const warnsOnceForManyRequests = Effect.fn(function* test() {
   const { stderr } = yield* failManyRequests("skip", {});
   const [before, ...warnings] = Str.split(PASSES)(stderr);
   deepStrictEqual({ before, warnings: warnings.length }, { before: "", warnings: 1 }, stderr);
-  assertInclude(stderr, `${PASSES}: ${CLEF}: http 400: ${crashOf("one()")} (first in log.js)`);
+  assertInclude(stderr, `${PASSES}: ${CLEF}: http 400: ${crashOf("one()")} (first in src/log.js)`);
 });
 
 const countsManyRequests = Effect.fn(function* test() {
   const run = yield* failManyRequests("fail", { CI: "true" });
   deepStrictEqual(findingLines(run), [
-    `log.js:1:1: oxlint-plugin-decision: ${CLEF}: http 400: ${crashOf("one()")}; 3 questions about this file have no answer [Error/decision(any-call)]`,
+    `src/log.js:1:1: oxlint-plugin-decision: ${CLEF}: http 400: ${crashOf("one()")}; 3 questions about this file have no answer [Error/decision(any-call)]`,
   ]);
 });
 

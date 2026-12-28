@@ -30,14 +30,25 @@ const Explanation = Schema.Struct({
 
 const decodeLine = Schema.decodeUnknownOption(Schema.fromJsonString(Explanation));
 
-export const explanationsIn = ({
-  stderr,
-}: {
+/** @hime5 oxlint-trial.explanations.printed */
+interface Printed {
   readonly stderr: string;
-}): readonly Omit<typeof Explanation.Type, "durationMs">[] =>
+}
+
+const recordsIn = ({ stderr }: Printed): readonly (typeof Explanation.Type)[] =>
   pipe(
     Str.split(stderr, "\n"),
     Arr.map((line) => decodeLine(line)),
     Arr.getSomes,
-    Arr.map(Struct.omit(["durationMs"])),
+  );
+
+export const explanationsIn = (
+  printed: Printed,
+): readonly Omit<typeof Explanation.Type, "durationMs">[] =>
+  pipe(recordsIn(printed), Arr.map(Struct.omit(["durationMs"])));
+
+export const durationsIn = (printed: Printed): readonly number[] =>
+  pipe(
+    recordsIn(printed),
+    Arr.map(({ durationMs }) => durationMs),
   );

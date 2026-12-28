@@ -7,7 +7,4 @@ import type { Wire } from "./wire.ts";
 export const wiresFor = <Asked extends Ask>(
   { provider, model }: Pick<Destination, "model" | "provider">,
   asks: readonly Asked[],
-): readonly Wire<Asked>[] => {
-  const { windowTokens, wires } = providerNamed(provider);
-  return wires({ model, tokens: windowTokens(model) }, asks);
-};
+): readonly Wire<Asked>[] => providerNamed(provider).wires(model, asks);

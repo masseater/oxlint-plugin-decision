@@ -1,5 +1,15 @@
 import { includesAny, reasonOf } from "@r_masseater/quinvaro";
-import { Array as Arr, Duration, Match, Option, Predicate, Result, Schema, pipe } from "effect";
+import {
+  Array as Arr,
+  Duration,
+  Match,
+  Option,
+  Predicate,
+  Result,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
 import { Headers, Url } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 
@@ -109,10 +119,17 @@ const rootOf = (error: unknown): unknown => {
   return error;
 };
 
+const isVagueCode = Str.startsWith("UND_ERR_");
+
 const rootReasonOf = (root: unknown): string =>
   Option.match(decodeCoded(root), {
     onNone: () => reasonOf(root),
-    onSome: ({ code }) => code,
+    onSome: ({ code }) => {
+      if (isVagueCode(code)) {
+        return `${code}: ${reasonOf(root)}`;
+      }
+      return code;
+    },
   });
 
 export const networkFailure = (error: Readonly<Error>): SendFailure =>

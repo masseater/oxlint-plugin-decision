@@ -1,5 +1,5 @@
 import type { Location } from "@oxlint/plugins";
-import { Array as Arr, Option, Record as Rec, Result, pipe } from "effect";
+import { Array as Arr, Function as Fn, Option, Record as Rec, Result, pipe } from "effect";
 
 import type { Ask, NoAnswer } from "#/ask/index.ts";
 
@@ -41,15 +41,23 @@ interface SearchStep extends Search {
 /** @hime5 oxlint-plugin-decision.locate.found */
 type Found = readonly [Judged, Place];
 
-const searchFor = (violation: Violation): Option.Option<Search> =>
-  violation.match.rule.locationQuestion.pipe(
-    Option.map((locationQuestion) => ({
-      violation,
-      locationQuestion,
-      within: EVERY_LINE,
-      asked: [],
-    })),
+const beginning = (violation: Violation): Option.Option<Result.Result<Found, Search>> => {
+  const { match } = violation;
+  return match.rule.locationQuestion.pipe(
+    Option.flatMap((locationQuestion) => {
+      const [first, ...others] = rangesWithin(match.snippet, EVERY_LINE);
+      return Option.fromUndefinedOr(first).pipe(
+        Option.map((range): Result.Result<Found, Search> => {
+          if (Arr.isReadonlyArrayEmpty(others)) {
+            const loc = locationOfLine(match, range.start);
+            return Result.succeed([violation, { loc, noAnswer: Option.none(), asked: [] }]);
+          }
+          return Result.fail({ violation, locationQuestion, within: EVERY_LINE, asked: [] });
+        }),
+      );
+    }),
   );
+};
 
 const nextStep = (search: Search): SearchStep => {
   const { match } = search.violation;
@@ -118,8 +126,14 @@ const readLine = ([step, settled]: readonly [SearchStep, Settled]): Result.Resul
 };
 
 export const placesOf = (asking: Asking, violations: readonly Violation[]): Places => {
-  const places = new Map<Judged, Place>();
-  let searches: readonly Search[] = pipe(violations, Arr.map(searchFor), Arr.getSomes);
+  const [known, begun] = pipe(
+    violations,
+    Arr.map(beginning),
+    Arr.getSomes,
+    Arr.partition(Fn.identity),
+  );
+  const places = new Map<Judged, Place>(known);
+  let searches: readonly Search[] = begun;
   while (Arr.isReadonlyArrayNonEmpty(searches)) {
     const steps = pipe(searches, Arr.map(nextStep));
     const [found, narrowed] = Arr.partition(askedOf(asking, steps), readLine);

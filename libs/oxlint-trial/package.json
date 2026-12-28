@@ -12,6 +12,7 @@
     "./findings": "./src/findings.ts",
     "./project": "./src/project.ts",
     "./provider": "./src/provider.ts",
+    "./raw-server": "./src/raw-server.ts",
     "./replies": "./src/replies.ts",
     "./saved-answers": "./src/saved-answers.ts"
   },

@@ -198,22 +198,16 @@ type Groups = <Asked extends Ask>(
   sameSnippet: readonly (readonly Asked[])[],
 ) => readonly (readonly Asked[])[];
 
-/** @hime5 oxlint-plugin-decision.wire.model-window */
-export interface ModelWindow {
-  readonly model: string;
-  readonly tokens: number;
-}
-
 /** @hime5 oxlint-plugin-decision.wire.wires-of */
 type WiresOf = <Asked extends Ask>(
-  window: ModelWindow,
+  windowTokens: number,
   asks: readonly Asked[],
 ) => readonly Wire<Asked>[];
 
 const wiresIn =
   (groups: Groups): WiresOf =>
-  ({ tokens }, asks) => {
-    const maxBytes = tokens * FEWEST_BYTES_PER_TOKEN;
+  (windowTokens, asks) => {
+    const maxBytes = windowTokens * FEWEST_BYTES_PER_TOKEN;
     return pipe(
       groups(bySnippet(asks)),
       Arr.flatMap((some) => packed(some, maxBytes)),

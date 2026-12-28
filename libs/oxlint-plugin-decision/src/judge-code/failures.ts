@@ -1,7 +1,7 @@
 import type { Context, Location } from "@oxlint/plugins";
 import { Array as Arr, Record as Rec, String as Str } from "effect";
 
-import { isOutOfBudget, noAnswerReason } from "#/ask/index.ts";
+import { isOutOfBudget, isTooLong, noAnswerReason } from "#/ask/index.ts";
 import type { NoAnswer } from "#/ask/index.ts";
 import { warnOnce } from "#/notices.ts";
 import { CI_BEHAVIOR } from "#/options/index.ts";
@@ -94,6 +94,9 @@ const failInCi = (file: string, failure: Failure, same: readonly Failure[]): voi
   }
 };
 
+const mayFailTheRun = ({ noAnswer }: Failure): boolean =>
+  !isOutOfBudget(noAnswer) && !isTooLong(noAnswer);
+
 const kindOfFailure = (failure: Failure): string =>
   `${failure.kind} ${withoutRequestIds(reasonOf(failure))}`;
 
@@ -103,7 +106,7 @@ export const reportFailures = (
 ): void => {
   for (const same of Rec.values(Arr.groupBy(failures, kindOfFailure))) {
     const first = Arr.headNonEmpty(same);
-    if (policy === CI_BEHAVIOR.fail && !isOutOfBudget(first.noAnswer)) {
+    if (policy === CI_BEHAVIOR.fail && mayFailTheRun(first)) {
       failInCi(file, first, same);
     } else {
       warnAbout({ kind: first.kind, outcome: "passes", reason: reasonOf(first), file });

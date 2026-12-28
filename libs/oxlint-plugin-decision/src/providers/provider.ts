@@ -1,7 +1,9 @@
 import type { Config, Effect, Redacted, Schema } from "effect";
 
+import type { Ask } from "#/ask/index.ts";
+
 import type { Callers } from "./caller.ts";
-import type { fileWires } from "./wire.ts";
+import type { Wire } from "./wire.ts";
 
 /** @hime5 oxlint-plugin-decision.provider.route */
 export interface Route {
@@ -25,8 +27,10 @@ export interface DecisionProvider {
   readonly models: Schema.Codec<string>;
   readonly modelsText: string;
   readonly endpoint: Config.Config<string>;
-  readonly windowTokens: (model: string) => number;
-  readonly wires: typeof fileWires;
+  readonly wires: <Asked extends Ask>(
+    model: string,
+    asks: readonly Asked[],
+  ) => readonly Wire<Asked>[];
   readonly call: (
     route: Route,
     model: string,

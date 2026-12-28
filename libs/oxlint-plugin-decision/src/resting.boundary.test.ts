@@ -90,6 +90,9 @@ interface HalfSilent {
   readonly isLate: (asked: Asked) => boolean;
 }
 
+/** @hime5 oxlint-plugin-decision.test.resting.two-line-files */
+const TWO_LINE_FILES = pipe(FILES, Rec.map(Str.replace("(", "(\n")));
+
 /** @hime5 oxlint-plugin-decision.test.resting.half-silent */
 const HALF_SILENT: readonly HalfSilent[] = [
   {
@@ -100,7 +103,7 @@ const HALF_SILENT: readonly HalfSilent[] = [
   },
   {
     name: "the line of a violation",
-    files: FILES,
+    files: TWO_LINE_FILES,
     setup: { rules: [{ ...LOG_RULE, location: { question: "Select the log." } }] },
     isLate: ({ type }): boolean => type === "choice",
   },

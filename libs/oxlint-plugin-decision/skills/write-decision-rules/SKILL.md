@@ -115,13 +115,13 @@ By default the model sees only the match. `context` adds surrounding source, whi
 - `{ scope: "lines", before, after }`: the lines around the match, 5 before and 5 after by default.
 - `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, with the name that holds it, class or block. When there is none, it is the top-level statement that holds the match, and nothing when that statement is only the match.
 - `{ scope: "file" }`: the whole file; needs `letTheModelReadTheWholeFile: true`.
-- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. For a call or a function it is also the comment above the declaration, class field, assignment, `await` or `return` that starts with it. A comment that ends a line of other code belongs to that code, one with an empty line below it belongs to no code, and neither is sent. A comment in braces between JSX children is not read. Use it for rules that compare a comment with the code it describes.
+- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. For a call or a function it is also the comment above the declaration, class field, assignment, `await` or `return` that starts with it. For a class or a class member with decorators, it is also the comment between the decorators and the rest. A comment that ends a line of other code belongs to that code, one with an empty line below it belongs to no code, and neither is sent. A comment in braces between JSX children is not read. Use it for rules that compare a comment with the code it describes.
 
 Nothing is around a whole file, so `target: "file"` takes no `context`.
 
 ### Point at a line inside the match with `location`
 
-A rule reports at the start of the match unless it has `location: { question, cutoffOffset }`. When a match breaks the rule, the model is asked again, for the numbered line that holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at the start of the match. Use it for targets that can be long, such as `statement` and `function`.
+A rule reports at the start of the match unless it has `location: { question, cutoffOffset }`. When a match with text on more than one line breaks the rule, the model is asked again, for the numbered line that holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at the start of the match. Use it for targets that can be long, such as `statement` and `function`.
 
 ```js
 defineDecisionRule({

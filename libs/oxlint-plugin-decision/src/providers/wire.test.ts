@@ -24,7 +24,7 @@ const START = 0;
 const FIXED_SEEDS: readonly number[] = [ONE];
 
 /** @hime5 oxlint-plugin-decision.test.wire.window */
-const WINDOW = { model: "jev-latest", tokens: 40_000 };
+const WINDOW = 40_000;
 
 /** @hime5 oxlint-plugin-decision.test.wire.most-asks */
 const MOST_ASKS = 150;

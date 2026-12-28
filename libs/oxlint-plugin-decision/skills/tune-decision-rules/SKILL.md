@@ -50,7 +50,7 @@ oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-la
 
 - The first line gives the place where the diagnostic is or would be (in a `.vue`, `.svelte` or `.astro` file, counted from the start of the script block), the rule id, the model asked and the model that served it, whether every answer of the record came from the cache, and the time the questions of the whole file took.
 - `state` is the length and the start of the snippet sent. The model gets all of it.
-- Each question line gives the probabilities returned; `s0_location` is the line question of a rule with `location`, which is asked only when the match breaks the rule. Each question is shown as if it were sent alone, as `s0` and `c0`; a request to Jev that holds several snippets numbers them `s0`, `s1` and so on.
+- Each question line gives the probabilities returned; `s0_location` is the line question of a rule with `location`, which is asked only when the match breaks the rule and has text on more than one line. Each question is shown as if it were sent alone, as `s0` and `c0`; a request to Jev that holds several snippets numbers them `s0`, `s1` and so on.
 - `verdict` is the probability of yes compared with the cutoff, then `reported` or `not reported`; `error: <reason>` stands in place of the probability when the question got no answer.
 
 JSON records carry the same data as `file`, `line`, `column`, `rule`, `model`, `cutoff`, `durationMs`, `state`, `questions` (`id`, `question`, `probabilities`) and `reported`. A question that was answered adds `served`, `cached` and `yes`, the probability compared with the cutoff; one that was not adds `error`.
@@ -71,8 +71,8 @@ The question got no answer, and the match is `not reported` unless the reason is
 
 - `timeout`: the answer did not come within `timeoutMs` (default 10000, shared by all rules of one file). Raise `timeoutMs`.
 - `http 401: ...` and similar reasons come from the provider; check the credentials.
-- `network: ... ECONNREFUSED` and similar reasons mean that the provider cannot be reached; the last word is the error code of the connection.
-- `cannot read this much code at once`, and an answer of the provider that says the same: the code is reported until it is split, or until the rule gets a smaller `target` or `context`.
+- `network: ... ECONNREFUSED` and similar reasons mean that the provider, or the proxy in `HTTPS_PROXY`, cannot be reached. The end of the reason is the error of the connection, such as `UND_ERR_ABORTED: Proxy response (403) !== 200 when HTTP Tunneling` from a proxy that refuses the provider.
+- `cannot read this much code at once`, and an answer of the provider that says the same: the code is reported until it is split, or until the rule gets a smaller `target` or `context`. When only the line question is too long, the finding stays at the start of the match.
 - `refused to answer` or `gave no valid answer`: the model answered the request but not this question.
 
 After some failures the plugin stops asking for a while. The questions of the files in between fail for the same reason, except that a file with enough time left waits for the end of a wait that the provider asked for:

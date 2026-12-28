@@ -2,6 +2,7 @@ import { baseName, toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Config,
+  ConfigProvider,
   Effect,
   Option,
   Record as Rec,
@@ -28,8 +29,23 @@ const ACCOUNT_ID = "CLOUDFLARE_ACCOUNT_ID";
 /** @hime5 oxlint-plugin-decision.cloudflare.base-url */
 const BASE_URL = "CLOUDFLARE_API_BASE_URL";
 
+/** @hime5 oxlint-plugin-decision.cloudflare.plain-id */
+const PLAIN_ID = /^[\w-]+$/u;
+
+/** @hime5 oxlint-plugin-decision.cloudflare.account */
+const account = Config.NonEmptyString(ACCOUNT_ID).pipe(Config.map(Str.trim));
+
 /** @hime5 oxlint-plugin-decision.cloudflare.settings */
 const settings = Config.all({
+  account: account.pipe(
+    Config.flatMap((id) => {
+      if (PLAIN_ID.test(id)) {
+        return Config.succeed(id);
+      }
+      const message = `${ACCOUNT_ID} must be the account id alone`;
+      return Config.fail(new ConfigProvider.SourceError({ message }));
+    }),
+  ),
   token: credentialFrom(API_TOKEN),
   gateway: optionalSetting({
     env: "CLOUDFLARE_AI_GATEWAY_ID",
@@ -95,14 +111,10 @@ export const cloudflare = {
       env: BASE_URL,
       fallback: "https://api.cloudflare.com/client/v4",
     }),
-    account: Config.NonEmptyString(ACCOUNT_ID),
-  }).pipe(Config.map(({ api, account }) => `${api}/accounts/${Str.trim(account)}`)),
-  windowTokens: (model) =>
-    Option.getOrElse(
-      Rec.get<string, number>(WINDOW_TOKENS, model),
-      () => WINDOW_TOKENS["@cf/cloudflare/clef-flash"],
-    ),
-  wires: snippetWires,
+    account,
+  }).pipe(Config.map((at) => `${at.api}/accounts/${at.account}`)),
+  wires: (model, asks) =>
+    snippetWires(Option.getOrThrow(Rec.get<string, number>(WINDOW_TOKENS, model)), asks),
   call: Effect.fn(function* callWorkersAi({ endpoint, cwd }, model) {
     const { token, gateway, collectLog } = yield* settings;
     const url = yield* requestUrl({ env: BASE_URL, url: `${endpoint}/ai/run/${model}` });

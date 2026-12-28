@@ -176,10 +176,18 @@ export const snippetNodeFor = (node: SyntaxNode): SyntaxNode =>
     Match.orElse(() => node),
   );
 
-const decoratorsOf = (node: SyntaxNode): readonly SyntaxNode[] =>
+export const decoratorsOf = (node: SyntaxNode): readonly SyntaxNode[] =>
   Match.value(node).pipe(
     Match.when(
-      { type: Match.is("ClassDeclaration", "ClassExpression") },
+      {
+        type: Match.is(
+          "AccessorProperty",
+          "ClassDeclaration",
+          "ClassExpression",
+          "MethodDefinition",
+          "PropertyDefinition",
+        ),
+      },
       ({ decorators }): readonly SyntaxNode[] => decorators,
     ),
     Match.when(

@@ -9,6 +9,7 @@ import {
 } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
+import { rawServer } from "@r_masseater/oxlint-trial/raw-server";
 import { answering, yes } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Order, String as Str, pipe } from "effect";
 
@@ -99,6 +100,20 @@ const needsEveryVariable = Effect.fn(function* test(variables: Readonly<Record<s
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.environment.refused-tunnel */
+const REFUSED_TUNNEL = "HTTP/1.1 403 Forbidden\r\ncontent-length: 0\r\n\r\n";
+
+const behindTheProxy = Effect.fn(function* test() {
+  const proxy = yield* rawServer(REFUSED_TUNNEL);
+  const { run } = yield* lintWith({
+    TYPESAFE_BASE_URL: "https://provider.invalid",
+    NODE_USE_ENV_PROXY: "1",
+    HTTPS_PROXY: proxy,
+    https_proxy: proxy,
+  });
+  assertInclude(run.stderr, "UND_ERR_ABORTED: Proxy response (403)");
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.telemetry */
 const TELEMETRY = [
   {
@@ -114,6 +129,9 @@ const TELEMETRY = [
     },
   },
 ] as const;
+
+/** @hime5 oxlint-plugin-decision.test.environment.secret */
+const SECRET = "hidden";
 
 /** @hime5 oxlint-plugin-decision.test.environment.no-traces */
 const NO_TRACES = "oxlint-plugin-decision: the traces are not sent: ";
@@ -134,7 +152,7 @@ const withRefusedTraces = Effect.fn(function* test() {
     env: {
       ...env,
       OTEL_TRACES_EXPORTER: "otlp",
-      OTEL_EXPORTER_OTLP_ENDPOINT: `${String(env["TYPESAFE_BASE_URL"])}/refusing`,
+      OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: `${String(env["TYPESAFE_BASE_URL"])}/refusing?key=${SECRET}`,
     },
   });
   const { length } = yield* diagnosticsIn(run);
@@ -142,9 +160,38 @@ const withRefusedTraces = Effect.fn(function* test() {
     run.stderr,
   );
   deepStrictEqual(
-    { findings: length, before, notices: notices.length },
-    { findings: PLACES.length, before: "", notices: 1 },
+    {
+      findings: length,
+      before,
+      notices: notices.length,
+      isShown: Str.includes(SECRET)(run.stderr),
+    },
+    { findings: PLACES.length, before: "", notices: 1, isShown: false },
     outputOf(run),
+  );
+});
+
+const withoutCollector = Effect.fn(function* test() {
+  const closed = yield* Effect.scoped(rawServer(""));
+  const { run } = yield* lintWith({
+    OTEL_TRACES_EXPORTER: "otlp",
+    OTEL_EXPORTER_OTLP_ENDPOINT: closed,
+  });
+  deepStrictEqual(placesIn(run), PLACES, outputOf(run));
+  assertInclude(run.stderr, "oxlint-plugin-decision: trouble with the traces: ");
+  assertInclude(run.stderr, closed);
+});
+
+const withSilentCollector = Effect.fn(function* test() {
+  const silent = yield* rawServer("");
+  const { run } = yield* lintWith({
+    OTEL_TRACES_EXPORTER: "otlp",
+    OTEL_EXPORTER_OTLP_ENDPOINT: silent,
+    OTEL_EXPORTER_OTLP_TIMEOUT: "1000",
+  });
+  deepStrictEqual(
+    { places: placesIn(run), stderr: run.stderr },
+    { places: PLACES, stderr: `${NO_TRACES}no answer within 1s\n` },
   );
 });
 
@@ -208,11 +255,19 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
     needsEveryVariable,
   );
 
+  it.effect("is not blamed when a proxy refuses the way to it", behindTheProxy);
+});
+
+layer(nodeServices, { excludeTestServices: true })("a traced run", (it) => {
   it.effect("sends traces without the code, the questions and the credentials", sendsTraces);
 
   it.effect("leaves stdout to the report when the traces are refused", withRefusedTraces);
 
-  it.effect.each(TELEMETRY)("is asked when OpenTelemetry is set to $name", withoutTraces);
+  it.effect("says why no traces arrive when nothing takes them", withoutCollector);
+
+  it.effect("does not wait longer than allowed for the traces to be taken", withSilentCollector);
+
+  it.effect.each(TELEMETRY)("still asks when OpenTelemetry is set to $name", withoutTraces);
 });
 
 /** @hime5 oxlint-plugin-decision.test.environment.credentials */
@@ -285,8 +340,12 @@ const namesTheBrokenKey = Effect.fn(function* test({ name, model }: (typeof BROK
   assertInclude(run.stderr, `${name} holds a character that is not printable ASCII`);
 });
 
-/** @hime5 oxlint-plugin-decision.test.environment.user-info */
-const USER_INFO = "hidden";
+const namesTheAccount = Effect.fn(function* test() {
+  const variables = { CLOUDFLARE_ACCOUNT_ID: "0123abc # work account" };
+  const { run, requests } = yield* lintWith(variables, { model: "cloudflare/@cf/cloudflare/clef" });
+  deepStrictEqual({ exit: run.exit, requests }, { exit: "passed", requests: 0 });
+  assertInclude(run.stderr, "CLOUDFLARE_ACCOUNT_ID must be the account id alone");
+});
 
 /** @hime5 oxlint-plugin-decision.test.environment.unusable-urls */
 const UNUSABLE_URLS = [
@@ -294,37 +353,37 @@ const UNUSABLE_URLS = [
     name: "TYPESAFE_BASE_URL",
     model: "typesafe/jev-latest",
     holds: "a password",
-    url: `http://me:${USER_INFO}@127.0.0.1`,
+    url: `http://me:${SECRET}@127.0.0.1`,
   },
   {
     name: "TYPESAFE_BASE_URL",
     model: "typesafe/jev-latest",
     holds: "a user name alone",
-    url: `http://${USER_INFO}@127.0.0.1`,
+    url: `http://${SECRET}@127.0.0.1`,
   },
   {
     name: "OPENROUTER_BASE_URL",
     model: "openrouter/acme/decider",
     holds: "a password and no scheme",
-    url: `me:${USER_INFO}@127.0.0.1`,
+    url: `me:${SECRET}@127.0.0.1`,
   },
   {
     name: "CLOUDFLARE_API_BASE_URL",
     model: "cloudflare/@cf/cloudflare/clef-flash",
     holds: "a password",
-    url: `http://me:${USER_INFO}@127.0.0.1`,
+    url: `http://me:${SECRET}@127.0.0.1`,
   },
   {
     name: "TYPESAFE_BASE_URL",
     model: "typesafe/jev-latest",
     holds: "a query",
-    url: `http://127.0.0.1/v1?key=${USER_INFO}`,
+    url: `http://127.0.0.1/v1?key=${SECRET}`,
   },
   {
     name: "OPENROUTER_BASE_URL",
     model: "openrouter/acme/decider",
     holds: "a fragment",
-    url: `http://127.0.0.1/v1#${USER_INFO}`,
+    url: `http://127.0.0.1/v1#${SECRET}`,
   },
 ] as const;
 
@@ -343,7 +402,7 @@ const hidesTheSecret = Effect.fn(function* test({
       isSaid: Str.includes(
         `${name} must be an HTTP URL without a user name, password, query or fragment`,
       )(printed),
-      isShown: Str.includes(USER_INFO)(printed),
+      isShown: Str.includes(SECRET)(printed),
     },
     { exits: ["passed", "failed"], isSaid: true, isShown: false },
     printed,
@@ -405,6 +464,8 @@ layer(nodeServices, { excludeTestServices: true })("without the credentials", (i
   it.effect.each(CREDENTIALS)("$missing a run in CI fails when ci is fail", failsForTheKey);
 
   it.effect.each(BROKEN_KEYS)("$name with a line break is named and not sent", namesTheBrokenKey);
+
+  it.effect("an account id with a comment is named and not sent", namesTheAccount);
 
   it.effect.each(UNUSABLE_URLS)("$name with $holds is named without its value", hidesTheSecret);
 

@@ -21,7 +21,11 @@ interface FileLint {
   readonly reply: ReturnType<typeof answering>;
   readonly text?: string;
   readonly setup?: object;
+  readonly rules?: Readonly<Record<string, string>>;
 }
+
+/** @hime5 oxlint-plugin-decision.test.locations.small-rule */
+const SMALL_RULE = Struct.omit(FILE_RULE, ["target", "letTheModelReadTheWholeFile"]);
 
 /** @hime5 oxlint-plugin-decision.test.locations.padding-lines */
 const PADDING_LINES = 600;
@@ -46,11 +50,17 @@ const answersBoth = (rule: unknown, locate: LocateLine): ReturnType<typeof answe
 const callLine: LocateLine = (asked) =>
   choose({ choice: lineWith(asked, LOG_CALL), probability: 0.99 });
 
-const lintFile = Effect.fn(function* lintFile({ reply, text = SOURCE, setup = {} }: FileLint) {
+const lintFile = Effect.fn(function* lintFile({
+  reply,
+  text = SOURCE,
+  setup = {},
+  ...use
+}: FileLint) {
   const { env, requests } = yield* fakeProvider(reply);
   const cwd = yield* makeProject({
     files: { "source.ts": text },
     setup: { ...FILE_RULE_SETUP, ...setup },
+    ...use,
   });
   const lintAgain = lint(cwd, { env: { ...env, CI: "1" }, format: "json" });
   const run = yield* lintAgain;
@@ -166,13 +176,49 @@ const insideTheMatch = Effect.fn(function* test({
   text,
   place,
 }: (typeof INNER_PLACES)[number]) {
-  const small = Struct.omit(FILE_RULE, ["target", "letTheModelReadTheWholeFile"]);
   const { findings } = yield* lintFile({
     text,
-    setup: { rules: [{ ...small, ...rule }] },
+    setup: { rules: [{ ...SMALL_RULE, ...rule }] },
     reply: answersBoth(yes(), callLine),
   });
   deepStrictEqual(pipe(findings, Arr.map(placeOf)), [place]);
+});
+
+/** @hime5 oxlint-plugin-decision.test.locations.only-lines */
+const ONLY_LINES = [
+  {
+    name: "the only line of a statement",
+    rule: SMALL_RULE,
+    text: `import "ok";\n  ${LOG_CALL}\n`,
+    place: { line: 2, column: 3 },
+  },
+  {
+    name: "the only line of a file that holds text",
+    rule: FILE_RULE,
+    text: `\n\n\t${LOG_CALL}\n`,
+    place: { line: 3, column: 2 },
+  },
+  {
+    name: "the start of a file without text",
+    rule: FILE_RULE,
+    text: "\n",
+    place: { line: 1, column: 1 },
+  },
+] as const;
+
+const needsNoQuestion = Effect.fn(function* test({
+  rule,
+  text,
+  place,
+}: (typeof ONLY_LINES)[number]) {
+  const { findings, requests } = yield* lintFile({
+    text,
+    setup: { rules: [rule] },
+    reply: answersBoth(yes(), () => ({ type: "refusal" })),
+  });
+  deepStrictEqual(pipe(findings, Arr.map(placeOf)), [place]);
+  const ids = yield* idsIn(requests);
+  deepStrictEqual(ids, ONLY_THE_RULE);
 });
 
 /** @hime5 oxlint-plugin-decision.test.locations.uncertain */
@@ -222,23 +268,20 @@ const refusesTheMisfit = Effect.fn(function* test({ answer }: (typeof MISFITS)[n
 /** @hime5 oxlint-plugin-decision.test.locations.unnumbered */
 const UNNUMBERED = `const list = [\n${Str.repeat(MANY_LINES)("one.two(),\n")}];\n`;
 
-/** @hime5 oxlint-plugin-decision.test.locations.cannot-locate */
-const CANNOT_LOCATE = "cannot read this much code at once while locating [no-personal-data]";
-
 const tooLongToNumber = Effect.fn(function* test() {
-  const { run, findings, requests } = yield* lintFile({ text: UNNUMBERED, reply: answering(yes) });
+  const { run, findings, requests } = yield* lintFile({
+    text: UNNUMBERED,
+    rules: { [`decision/${FILE_RULE.id}`]: "warn" },
+    reply: answering(yes),
+  });
   deepStrictEqual(
-    pipe(
-      findings,
-      Arr.map(({ message, span }) => ({
-        line: span.line,
-        located: !Str.includes(CANNOT_LOCATE)(message),
-      })),
-    ),
-    [
-      { line: 1, located: true },
-      { line: 1, located: false },
-    ],
+    { exit: run.exit, places: pipe(findings, Arr.map(placeOf)), stderr: run.stderr },
+    {
+      exit: "passed",
+      places: FILE_LEVEL,
+      stderr:
+        "oxlint-plugin-decision: the decision model did not answer where a violation is, so it is reported where the code starts: typesafe/jev-latest: cannot read this much code at once (first in source.ts)\n",
+    },
     outputOf(run),
   );
   const ids = yield* idsIn(requests);
@@ -266,10 +309,9 @@ const offersLines = Effect.fn(function* test() {
 });
 
 const pointsAtTheContext = Effect.fn(function* test() {
-  const small = Struct.omit(FILE_RULE, ["target", "letTheModelReadTheWholeFile"]);
   const { requests } = yield* lintFile({
-    text: `${LOG_CALL}\n`,
-    setup: { rules: [{ ...small, context: { scope: "lines" } }] },
+    text: `if (ok) {\n${LOG_CALL}\n}\n`,
+    setup: { rules: [{ ...SMALL_RULE, context: { scope: "lines" } }] },
     reply: answersBoth(yes(), callLine),
   });
   const received = yield* requests;
@@ -372,6 +414,8 @@ layer(nodeServices, { excludeTestServices: true })("a location question", (it) =
   it.effect.each(MISFITS)("reports at file level for $name", refusesTheMisfit);
 
   it.effect("that is too long costs only the line of the violation", tooLongToNumber);
+
+  it.effect.each(ONLY_LINES)("is not asked for $name", needsNoQuestion);
 
   it.effect("offers each line that holds text", offersLines);
 

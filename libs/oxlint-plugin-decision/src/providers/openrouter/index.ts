@@ -29,12 +29,11 @@ export const openrouter = {
   ),
   modelsText: '"openrouter/<vendor>/<model>"',
   endpoint: baseUrlFrom({ env: BASE_URL, fallback: "https://openrouter.ai/api/v1" }),
-  windowTokens: () => WINDOW_TOKENS,
-  wires: (window, asks) => {
-    if (JEV.test(window.model)) {
-      return fileWires(window, asks);
+  wires: (model, asks) => {
+    if (JEV.test(model)) {
+      return fileWires(WINDOW_TOKENS, asks);
     }
-    return snippetWires(window, asks);
+    return snippetWires(WINDOW_TOKENS, asks);
   },
   call: bareCall({ tokenEnv: API_KEY, baseUrlEnv: BASE_URL, path: "/decisions" }),
 } as const satisfies DecisionProvider;

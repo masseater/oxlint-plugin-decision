@@ -14,6 +14,9 @@ const FLAG_NAMES =
 /** @hime5 oxlint-plugin-decision-preset.flags.called-flag-names */
 const CALLED_FLAG_NAMES = /^(?:boolean|nullable|nullish|Optional|optionalWith)$/u;
 
+/** @hime5 oxlint-plugin-decision-preset.flags.state-holder-names */
+const STATE_HOLDER_NAMES = /^(?:ref|shallowRef|signal|createSignal|\$state)$/u;
+
 /** @hime5 oxlint-plugin-decision-preset.flags.comparisons */
 const COMPARISONS: ReadonlySet<string> = new Set([
   "==",
@@ -108,6 +111,9 @@ const isCalledFlag = (callee: SyntaxNode): boolean =>
     Match.orElse(() => false),
   );
 
+const holdsState = (callee: SyntaxNode): boolean =>
+  callee.type === "Identifier" && STATE_HOLDER_NAMES.test(callee.name);
+
 const isFlag = (node: SyntaxNode): boolean =>
   Match.value(node).pipe(
     Match.when(
@@ -116,7 +122,10 @@ const isFlag = (node: SyntaxNode): boolean =>
     ),
     Match.when({ type: "Literal" }, ({ value }) => Predicate.isBoolean(value)),
     Match.when({ type: "Identifier" }, ({ name }) => FLAG_NAMES.test(name)),
-    Match.when({ type: "CallExpression" }, ({ callee }) => isCalledFlag(callee)),
+    Match.when(
+      { type: "CallExpression" },
+      ({ callee }) => isCalledFlag(callee) || holdsState(callee),
+    ),
     Match.when({ type: "VariableDeclarator" }, ({ init }) => isFlagValue(init)),
     Match.when(
       { type: "AssignmentExpression", operator: "=" },
@@ -135,7 +144,7 @@ const isOptional = (node: SyntaxNode): boolean =>
   node.optional === true;
 
 const declaresAlone = (node: SyntaxNode): boolean =>
-  isOptional(node) || node.type === "CallExpression";
+  isOptional(node) || (node.type === "CallExpression" && isCalledFlag(node.callee));
 
 const flagIn = ({ node, owner }: Owned): Option.Option<SyntaxNode> =>
   Option.liftPredicate(node, () => isFlag(node) || isOptional(node)).pipe(
