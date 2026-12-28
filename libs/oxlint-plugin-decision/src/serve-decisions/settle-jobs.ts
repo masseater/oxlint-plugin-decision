@@ -2,14 +2,17 @@ import { reasonOf } from "@r_masseater/quinvaro";
 import { Array as Arr, Cause, Effect, Record as Rec, Result, pipe } from "effect";
 
 import { answerTo } from "#/ask/index.ts";
+import type { KeyedAsk, NoAnswer } from "#/ask/index.ts";
 import { savedOnes, unanswered } from "#/call-worker/index.ts";
-import type { callWorker } from "#/call-worker/index.ts";
+import type { JobsCall, SettledByKey, WorkerReply } from "#/call-worker/index.ts";
 import { nowMs } from "#/now-ms.ts";
-import { providerNamed } from "#/providers/index.ts";
+import { providerNamed, sharesLongContext } from "#/providers/index.ts";
 import { AnswerStore } from "#/saved-answers/index.ts";
+import type { SavedAnswers } from "#/saved-answers/index.ts";
+import { Troubles } from "#/troubles.ts";
 
 import { askProvider } from "./ask-provider.ts";
-import type { DecisionResponse, Errand, NoAnswer, Services } from "./ask-provider.ts";
+import type { DecisionResponse, RequestToSend, Services } from "./ask-provider.ts";
 
 /** @hime5 oxlint-plugin-decision.settle-jobs.look-again-every */
 const LOOK_AGAIN_EVERY = "50 millis";
@@ -17,33 +20,26 @@ const LOOK_AGAIN_EVERY = "50 millis";
 /** @hime5 oxlint-plugin-decision.settle-jobs.halves */
 const HALVES = 2;
 
-type JobsCall = Parameters<typeof callWorker>[0];
+/** @hime5 oxlint-plugin-decision.settle-jobs.one */
+const ONE = 1;
 
 type Job = JobsCall["jobs"][number];
 
-type KeyedAsk = Job["asks"][number];
-
-type WorkerReply = ReturnType<typeof callWorker>;
-
-type SettledByKey = WorkerReply["settled"];
-
 type Settled = SettledByKey[string];
-
-type SavedAnswers = Parameters<typeof savedOnes>[0];
 
 /** @hime5 oxlint-plugin-decision.settle-jobs.asked-by-id */
 type AskedById = Readonly<Record<string, KeyedAsk>>;
 
-/** @hime5 oxlint-plugin-decision.settle-jobs.task */
-interface Task extends Omit<Errand, "keep" | "request"> {
+/** @hime5 oxlint-plugin-decision.settle-jobs.model-asking */
+interface ModelAsking extends Omit<RequestToSend, "keep" | "request"> {
   readonly model: string;
   readonly holdMs: number;
 }
 
-/** @hime5 oxlint-plugin-decision.serve-decisions.settle-jobs.settling */
+/** @hime5 oxlint-plugin-decision.settle-jobs.settling */
 type Settling = Effect.Effect<SettledByKey, never, Services>;
 
-/** @hime5 oxlint-plugin-decision.serve-decisions.settle-jobs.settle */
+/** @hime5 oxlint-plugin-decision.settle-jobs.settle */
 type Settle = (asks: readonly KeyedAsk[]) => Settling;
 
 const merged = (parts: readonly SettledByKey[]): SettledByKey =>
@@ -77,7 +73,7 @@ const answersIn = (settled: SettledByKey): SavedAnswers =>
   );
 
 const keepIn =
-  ({ cwd }: Task, asked: AskedById): Errand["keep"] =>
+  ({ cwd }: ModelAsking, asked: AskedById): RequestToSend["keep"] =>
   (response) =>
     Effect.gen(function* keep() {
       const store = yield* AnswerStore;
@@ -88,49 +84,70 @@ const keepIn =
 const isTooLong = ({ kind, cause }: NoAnswer): boolean =>
   kind === "failed" && cause.kind === "too-long";
 
+const isRefusedAsTooLong = (settled: Settled): boolean =>
+  settled.kind !== "answered" && isTooLong(settled);
+
+const inHalves = (asks: readonly KeyedAsk[], askAgain: Settle): Settling =>
+  together(Arr.chunksOf(asks, Math.ceil(asks.length / HALVES)), askAgain);
+
+const giveBack = Effect.fnUntraced(function* giveBack(
+  { cwd }: ModelAsking,
+  asks: readonly KeyedAsk[],
+  noAnswer: NoAnswer,
+) {
+  const store = yield* AnswerStore;
+  const settled = unanswered(asks, noAnswer);
+  yield* store.save({ cwd, answers: {}, done: Rec.keys(settled) });
+  return settled;
+});
+
 const giveUp =
-  ({ cwd }: Task, asks: readonly KeyedAsk[], askAgain: Settle) =>
+  (asking: ModelAsking, asks: readonly KeyedAsk[], askAgain: Settle) =>
   (noAnswer: NoAnswer): Settling => {
-    const [, ...others] = asks;
-    if (isTooLong(noAnswer) && Arr.isReadonlyArrayNonEmpty(others)) {
-      return together(Arr.chunksOf(asks, Math.ceil(asks.length / HALVES)), askAgain);
+    const [one, others] = Arr.splitAt(asks, ONE);
+    if (!isTooLong(noAnswer) || Arr.isReadonlyArrayEmpty(others)) {
+      return giveBack(asking, asks, noAnswer);
     }
-    return Effect.gen(function* giveBack() {
-      const store = yield* AnswerStore;
-      const settled = unanswered(asks, noAnswer);
-      yield* store.save({ cwd, answers: {}, done: Rec.keys(settled) });
-      return settled;
+    if (!sharesLongContext(asks)) {
+      return inHalves(asks, askAgain);
+    }
+    return Effect.gen(function* tryOne() {
+      const tried = yield* askAgain(one);
+      if (pipe(Rec.values(tried), Arr.some(isRefusedAsTooLong))) {
+        return merged([tried, yield* giveBack(asking, others, noAnswer)]);
+      }
+      return merged([tried, yield* inHalves(others, askAgain)]);
     });
   };
 
-const askAll = (task: Task, asks: readonly KeyedAsk[]): Settling => {
-  const askAgain: Settle = (some) => askAll(task, some);
-  const wires = providerNamed(task.provider).wires(task.model, asks);
+const askAll = (asking: ModelAsking, asks: readonly KeyedAsk[]): Settling => {
+  const askAgain: Settle = (some) => askAll(asking, some);
+  const wires = providerNamed(asking.provider).wires(asking.model, asks);
   return together(wires, ({ request, asked }) => {
-    const errand = { ...task, request, keep: keepIn(task, asked) };
-    return Effect.matchEffect(askProvider(errand), {
+    const toSend = { ...asking, request, keep: keepIn(asking, asked) };
+    return Effect.matchEffect(askProvider(toSend), {
       onSuccess: (response) => Effect.succeed(settledBy(asked, response)),
-      onFailure: giveUp(task, Rec.values(asked), askAgain),
+      onFailure: giveUp(asking, Rec.values(asked), askAgain),
     });
   });
 };
 
-const lookAgain = (task: Task, asks: readonly KeyedAsk[], settle: Settle): Settling => {
+const lookAgain = (asking: ModelAsking, asks: readonly KeyedAsk[], settle: Settle): Settling => {
   if (Arr.isReadonlyArrayEmpty(asks)) {
     return Effect.succeed({});
   }
-  if (nowMs() >= task.deadline) {
+  if (nowMs() >= asking.deadline) {
     return Effect.succeed(unanswered(asks, { kind: "late", cause: { kind: "timeout" } }));
   }
   return Effect.andThen(Effect.sleep(LOOK_AGAIN_EVERY), settle(asks));
 };
 
-const settleAll = (task: Task, asks: readonly KeyedAsk[]): Settling =>
+const settleAll = (asking: ModelAsking, asks: readonly KeyedAsk[]): Settling =>
   Effect.gen(function* settle() {
     const store = yield* AnswerStore;
-    const { saved, mine, others } = yield* store.claim({ ...task, asks });
+    const { saved, mine, others } = yield* store.claim({ ...asking, asks });
     const parts = yield* Effect.all(
-      [askAll(task, mine), lookAgain(task, others, (some) => settleAll(task, some))],
+      [askAll(asking, mine), lookAgain(asking, others, (some) => settleAll(asking, some))],
       { concurrency: "unbounded" },
     );
     return merged([savedOnes(saved), ...parts]);
@@ -145,7 +162,7 @@ const crashed =
     });
 
 const settleJob =
-  (limits: Pick<Task, "cwd" | "deadline" | "holdMs">) =>
+  (limits: Pick<ModelAsking, "cwd" | "deadline" | "holdMs">) =>
   ({ asks, ...asked }: Job): Settling =>
     settleAll({ ...limits, ...asked }, asks).pipe(
       Effect.catchCause((cause) => cause.pipe(crashed(asks), Effect.succeed)),
@@ -160,11 +177,11 @@ export const settleJobs = ({
 }: JobsCall): Effect.Effect<WorkerReply, never, Services> =>
   Effect.gen(function* settle() {
     const startedAt = nowMs();
-    const store = yield* AnswerStore;
     const settled = yield* together(
       jobs,
       settleJob({ cwd, deadline: startedAt + leftMs, holdMs: timeoutMs / HALVES }),
     );
-    const troubles = yield* store.troubles;
+    const { take } = yield* Troubles;
+    const troubles = yield* take;
     return { settled, troubles, tookMs: nowMs() - startedAt };
   });

@@ -15,6 +15,7 @@ const SMALL = {
   callChars: 10,
   rules: 1,
   questionChars: 10,
+  restChars: 0,
   context: { scope: "node" },
 } as const;
 
@@ -39,6 +40,22 @@ const CASES = [
     sent: "1 1",
   },
   { ...JEV, name: "one call of 80,001 characters", callChars: 80_001, sent: "1" },
+  {
+    ...JEV,
+    name: "65 questions of a file that is sent whole and has more than 80,000 characters",
+    calls: 65,
+    restChars: 80_000,
+    context: { scope: "file" },
+    sent: "64 1",
+  },
+  {
+    ...JEV,
+    name: "80,000 characters of code next to a file of more than 80,000 characters",
+    calls: 3,
+    callChars: 40_000,
+    context: { scope: "file" },
+    sent: "2 1",
+  },
   {
     ...JEV,
     name: "a little less than 160,000 characters of code and questions",
@@ -66,10 +83,11 @@ const callOf = (index: number, chars: number): string => {
 
 const inBatches = Effect.fn(function* test(one: (typeof CASES)[number]) {
   const { env, requests } = yield* fakeProvider(answering(yes));
-  const source = pipe(
+  const calls = pipe(
     Arr.makeBy(one.calls, (index) => `${callOf(index, one.callChars)};\n`),
     Arr.join(""),
   );
+  const source = `${calls}//${Str.repeat(one.restChars)("-")}\n`;
   const rules = Arr.makeBy(one.rules, (index) => ({
     ...LOG_RULE,
     id: `rule-${String(index)}`,
@@ -113,8 +131,43 @@ const atTheSameTime = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.batches.large */
+const LARGE = [
+  { model: JEV.model, calls: 4000, callChars: 25 },
+  { model: CLEF.model, calls: 2000, callChars: 25 },
+] as const;
+
+const inLittleMemory = Effect.fn(function* test({
+  model,
+  calls,
+  callChars,
+}: (typeof LARGE)[number]) {
+  const { env } = yield* fakeProvider(answering(yes));
+  const lines = Arr.makeBy(calls, (index) => `${callOf(index, callChars)};\n`);
+  const setup = {
+    model,
+    maxSnippetChars: 200_000,
+    timeoutMs: 60_000,
+    rules: [{ ...LOG_RULE, context: { scope: "file" } }],
+  };
+  const run = yield* lintOnce({
+    files: { "a.js": pipe(lines, Arr.join("")) },
+    setup,
+    env: { ...env, NODE_OPTIONS: "--max-old-space-size=200" },
+  });
+  deepStrictEqual(
+    { findings: placesIn(run).length, stderr: run.stderr },
+    { findings: calls, stderr: "" },
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("the requests about one file", (it) => {
   it.effect("are sent at the same time", atTheSameTime);
+
+  it.effect.each(LARGE)(
+    "fit into 200 MB for $calls calls next to the whole file ($model)",
+    inLittleMemory,
+  );
 });
 
 layer(nodeServices, { excludeTestServices: true })("one request holds", (it) => {

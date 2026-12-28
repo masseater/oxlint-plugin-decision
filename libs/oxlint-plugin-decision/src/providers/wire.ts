@@ -2,6 +2,7 @@ import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Number as Num, Option, Record as Rec, pipe } from "effect";
 
 import { questionAt, questionIdAt } from "#/ask/index.ts";
+import type { Ask } from "#/ask/index.ts";
 
 /** @hime5 oxlint-plugin-decision.wire.max-questions */
 const MAX_QUESTIONS = 64;
@@ -12,10 +13,11 @@ const MAX_STATE_CHARS = 80_000;
 /** @hime5 oxlint-plugin-decision.wire.max-request-chars */
 const MAX_REQUEST_CHARS = 160_000;
 
+/** @hime5 oxlint-plugin-decision.wire.one */
+const ONE = 1;
+
 /** @hime5 oxlint-plugin-decision.wire.no-context */
 const NO_CONTEXT = "-";
-
-type Ask = Parameters<typeof questionAt>[0];
 
 /** @hime5 oxlint-plugin-decision.wire.wire-request */
 export interface WireRequest {
@@ -138,7 +140,8 @@ interface Load<Asked extends Ask> {
   readonly asks: readonly Asked[];
   readonly snippets: ReadonlySet<string>;
   readonly contexts: ReadonlySet<string>;
-  readonly stateChars: number;
+  readonly snippetChars: number;
+  readonly contextChars: number;
   readonly questionChars: number;
 }
 
@@ -155,6 +158,17 @@ const charsIn = (texts: readonly string[]): number =>
     Num.sumAll,
   );
 
+const isLongText = ({ length }: string): boolean => length > MAX_STATE_CHARS;
+
+const isOneLongText = (texts: ReadonlySet<string>): boolean =>
+  texts.size === ONE && pipe([...texts], Arr.every(isLongText));
+
+export const sharesLongContext = (asks: readonly Ask[]): boolean =>
+  isOneLongText(new Set(contextsIn(asks)));
+
+export const stateCharsOf = ({ snippets, contexts = {} }: WireRequest["state"]): number =>
+  charsIn(Rec.values(snippets)) + charsIn(Rec.values(contexts));
+
 const loadWith = <Asked extends Ask>(load: Load<Asked>, ask: Asked): Load<Asked> => {
   const snippets = freshIn(load.snippets, [ask.snippet]);
   const contexts = freshIn(load.contexts, contextsIn([ask]));
@@ -162,22 +176,35 @@ const loadWith = <Asked extends Ask>(load: Load<Asked>, ask: Asked): Load<Asked>
     asks: Arr.append(load.asks, ask),
     snippets: new Set([...load.snippets, ...snippets]),
     contexts: new Set([...load.contexts, ...contexts]),
-    stateChars: load.stateChars + charsIn(snippets) + charsIn(contexts),
+    snippetChars: load.snippetChars + charsIn(snippets),
+    contextChars: load.contextChars + charsIn(contexts),
     questionChars: load.questionChars + toJson(questionAt(ask)).length,
   };
 };
 
-const isOverfull = ({ asks, stateChars, questionChars }: Load<Ask>): boolean =>
-  asks.length > MAX_QUESTIONS ||
-  stateChars > MAX_STATE_CHARS ||
-  stateChars + questionChars > MAX_REQUEST_CHARS;
+const splittableStateChars = ({ contexts, snippetChars, contextChars }: Load<Ask>): number => {
+  if (isOneLongText(contexts)) {
+    return snippetChars;
+  }
+  return snippetChars + contextChars;
+};
+
+const isOverfull = (load: Load<Ask>): boolean => {
+  const stateChars = splittableStateChars(load);
+  return (
+    load.asks.length > MAX_QUESTIONS ||
+    stateChars > MAX_STATE_CHARS ||
+    stateChars + load.questionChars > MAX_REQUEST_CHARS
+  );
+};
 
 const packed = <Asked extends Ask>(asks: readonly Asked[]): readonly (readonly Asked[])[] => {
   const empty: Load<Asked> = {
     asks: [],
     snippets: new Set(),
     contexts: new Set(),
-    stateChars: 0,
+    snippetChars: 0,
+    contextChars: 0,
     questionChars: 0,
   };
   const full: (readonly Asked[])[] = [];

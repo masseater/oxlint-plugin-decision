@@ -21,7 +21,7 @@ type DecisionModel = {
 }[ProviderName];
 
 /** @hime5 oxlint-plugin-decision.decision-model.model-ref */
-interface ModelRef {
+export interface ModelRef {
   readonly id: string;
   readonly provider: DecisionProvider & { readonly name: ProviderName };
   readonly model: string;
@@ -43,9 +43,9 @@ export const modelRefOf = (id: string): Option.Option<ModelRef> =>
 
 export const isDecisionModel = (id: string): id is DecisionModel => Option.isSome(modelRefOf(id));
 
-export const decisionModelIds = (): string =>
+export const decisionModelsText = (): string =>
   pipe(
     Rec.values(decisionProviders),
-    Arr.map(({ modelIds }) => modelIds),
-    (ids) => new Intl.ListFormat("en", { type: "disjunction" }).format(ids),
+    Arr.map(({ modelsText }) => modelsText),
+    (texts) => new Intl.ListFormat("en", { type: "disjunction" }).format(texts),
   );

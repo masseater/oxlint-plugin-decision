@@ -241,6 +241,48 @@ const tooLong = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.calls-in-long-file */
+const CALLS_IN_LONG_FILE = 40;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long */
+const LONG = 90_000;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long-file */
+const LONG_FILE = pipe(
+  Arr.makeBy(CALLS_IN_LONG_FILE, (index) => `log(${String(index)});\n`),
+  Arr.join(""),
+  Str.concat(`//${Str.repeat(LONG)("-")}\n`),
+);
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.about-the-file */
+const ABOUT_THE_FILE = { rules: [{ ...LOG_RULE, context: { scope: "file" } }] };
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long-files */
+const LONG_FILES = [
+  { name: "is given up when no part of it fits", fits: 0, findings: 0, requests: 2 },
+  { name: "is asked about in parts that fit", fits: 20, findings: 40, requests: 4 },
+] as const;
+
+const longFile = Effect.fn(function* test({
+  fits,
+  findings,
+  requests: sent,
+}: (typeof LONG_FILES)[number]) {
+  const { env, requests } = yield* fakeProvider((received) => {
+    if (received.asked.length > fits) {
+      return refusesAsTooLong(received);
+    }
+    return findsLogs(received);
+  });
+  const run = yield* lintOnce({ files: { "a.js": LONG_FILE }, setup: ABOUT_THE_FILE, env });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { findings: placesIn(run).length, requests: length },
+    { findings, requests: sent },
+    outputOf(run),
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) => {
   it.effect("that never answers takes no time from the next one", silentModel);
 
@@ -249,6 +291,8 @@ layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) =
   it.effect("that hides an error in a good response is quoted", hiddenError);
 
   it.effect("that finds a request too long gets shorter ones", tooLong);
+
+  it.effect.each(LONG_FILES)("that finds a request with a long file too long: it $name", longFile);
 });
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.throwing-files */

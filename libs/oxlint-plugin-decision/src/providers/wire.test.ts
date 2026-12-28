@@ -1,14 +1,13 @@
+import { groupsOf } from "@r_masseater/quinvaro";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Number as Num, Option, Record as Rec, String as Str, pipe } from "effect";
 import { array, boolean, constantFrom, record } from "fast-check";
 
-import type { questionAt } from "#/ask/index.ts";
+import type { Ask, questionAt } from "#/ask/index.ts";
 
 import { fileWires, snippetWires } from "./wire.ts";
 import type { Wire, WireRequest } from "./wire.ts";
-
-type Ask = Parameters<typeof questionAt>[0];
 
 type Question = ReturnType<typeof questionAt>;
 
@@ -89,7 +88,7 @@ const askOf = ({ snippet, around, question, located }: PlannedAsk): Ask => ({
   ),
   about: Option.match(Option.liftPredicate(located, Boolean), {
     onNone: () => ({ kind: "verdict", question }) as const,
-    onSome: () => ({ kind: "line", question, place: "Which line?", ranges: [] }) as const,
+    onSome: () => ({ kind: "line", question, location: "Which line?", ranges: [] }) as const,
   }),
 });
 
@@ -109,10 +108,8 @@ const textAt = (
   ref: RegExp,
   instructions: string,
 ): string =>
-  Option.fromNullishOr(ref.exec(instructions)).pipe(
-    Option.flatMap(({ groups }) => Option.fromUndefinedOr(groups)),
-    Option.flatMap(Rec.get("ref")),
-    Option.flatMap((name) => Rec.get(texts, name)),
+  groupsOf(ref)(instructions).pipe(
+    Option.flatMap(({ ref: name = "" }) => Rec.get(texts, name)),
     Option.getOrElse(() => ""),
   );
 
@@ -185,8 +182,17 @@ const together = (requests: readonly Sent[]): Sent => ({
   ),
 });
 
-const stateCharsOf = ({ snippets, contexts }: Sent): number =>
-  Num.sumAll(pipe([...snippets, ...contexts], Arr.map(charsOf)));
+const isTooLongAlone = (name: string): boolean => charsOf(name) > LIMITS.stateChars;
+
+const countedContexts = ({ contexts }: Sent): readonly string[] => {
+  if (contexts.length === ONE && pipe(contexts, Arr.every(isTooLongAlone))) {
+    return [];
+  }
+  return contexts;
+};
+
+const stateCharsOf = (sent: Sent): number =>
+  Num.sumAll(pipe([...sent.snippets, ...countedContexts(sent)], Arr.map(charsOf)));
 
 const isWithinLimits = (sent: Sent, slack: number): boolean => {
   const stateChars = stateCharsOf(sent);
@@ -258,8 +264,8 @@ oracleProperty<Plan, readonly string[]>({
   owns: ["src/providers/wire.ts#snippetWires", "src/providers/wire.ts#fileWires"],
   law: {
     statement:
-      "Every question is sent once, next to the snippet and the context it asks about, and its answer is read back for that question. A request never repeats a snippet or a context. A request for one snippet carries no other snippet or context and holds at most 64 questions. A request for a file holds at most 64 questions, 80,000 characters of source and 160,000 characters in all unless it holds a single question. No request is sent that these limits do not need.",
-    authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
+      "Every question is sent once, next to the snippet and the context it asks about, and its answer is read back for that question. A request never repeats a snippet or a context. A request for one snippet carries no other snippet or context and holds at most 64 questions. A request for a file holds at most 64 questions, 80,000 characters of source and 160,000 characters in all unless it holds a single question, and does not count its only context if that alone is longer than 80,000 characters. No request is sent that these limits do not need.",
+    authority: "libs/oxlint-plugin-decision/README.md",
     limits: "Up to 150 questions about sources of up to 90,000 characters.",
   },
   histories: {
