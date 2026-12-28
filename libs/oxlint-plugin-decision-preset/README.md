@@ -17,6 +17,8 @@ Ready-made rules for [@r_masseater/oxlint-plugin-decision](https://www.npmjs.com
 
 ## Use
 
+Node.js 26.13.1 or later and Oxlint 1.94 or later are required.
+
 ```sh
 vp add -D oxlint @r_masseater/oxlint-plugin-decision @r_masseater/oxlint-plugin-decision-preset
 ```
