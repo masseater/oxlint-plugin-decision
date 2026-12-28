@@ -1,4 +1,5 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
+import { toIncomingMessage } from "@effect/platform-node/NodeHttpServerRequest";
 import { Array as Arr, Effect, Layer, Option, Record as Rec, Ref, Schema, pipe } from "effect";
 import type { Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -49,6 +50,7 @@ interface Reply {
   readonly status: number;
   readonly headers: Env;
   readonly json: unknown;
+  readonly dropped: boolean;
 }
 
 /** @hime5 oxlint-trial.provider.replier */
@@ -99,15 +101,36 @@ const envFor = (url: string): Env => ({
   CLOUDFLARE_API_BASE_URL: `${url}/client/v4`,
 });
 
+/** @hime5 oxlint-trial.provider.drop-connection */
+const dropConnection = Effect.gen(function* dropConnection() {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  toIncomingMessage(request).socket.destroy();
+  return yield* Effect.never;
+});
+
+const responseOf = ({
+  status,
+  headers,
+  json,
+  dropped,
+}: Reply): Effect.Effect<
+  HttpServerResponse.HttpServerResponse,
+  never,
+  HttpServerRequest.HttpServerRequest
+> => {
+  if (dropped) {
+    return dropConnection;
+  }
+  return Effect.succeed(HttpServerResponse.jsonUnsafe(json, { status, headers }));
+};
+
 export const fakeProvider = (reply: Replier): Effect.Effect<FakeProvider, never, Scope.Scope> =>
   Effect.gen(function* start() {
     const received = yield* Ref.make<readonly Received[]>([]);
     const handler = receive.pipe(
       Effect.tap((one) => Ref.update(received, (all) => [...all, one])),
       Effect.flatMap(reply),
-      Effect.map(({ status, headers, json }) =>
-        HttpServerResponse.jsonUnsafe(json, { status, headers }),
-      ),
+      Effect.flatMap(responseOf),
     );
     const served = HttpRouter.serve(HttpRouter.add("POST", "/*", handler), {
       disableLogger: true,

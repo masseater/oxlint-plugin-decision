@@ -1,7 +1,7 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
-import { lintOnce } from "@r_masseater/oxlint-trial/project";
+import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
+import { lint, lintOnce, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, choose, lineWith, yesIf } from "@r_masseater/oxlint-trial/replies";
 import { Effect, String as Str } from "effect";
@@ -73,6 +73,17 @@ const printsText = Effect.fn(function* test() {
   deepStrictEqual(Str.replaceAll(/\d+ms/gu, "0ms")(records), AS_TEXT);
 });
 
+const saysSaved = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider(answersMost);
+  const cwd = yield* makeProject({
+    files: { "a.js": SOURCE },
+    setup: { explain: "text", rules: [LOG_RULE] },
+  });
+  yield* lint(cwd, { env });
+  const { stderr } = yield* lint(cwd, { env });
+  assertInclude(stderr, "a.js:3:1 [logs] typesafe/jev-latest (served typesafe/decider) cached=yes");
+});
+
 const formOf = (printed: string): string => {
   if (Str.includes("oxlint-plugin-decision explain: a.js")(printed)) {
     return "text";
@@ -127,6 +138,8 @@ const turnedOff = Effect.fn(function* test(value: string) {
 
 layer(nodeServices, { excludeTestServices: true })("explain output", (it) => {
   it.effect("as text shows the place, the state, each question and the verdict", printsText);
+
+  it.effect("as text says when the answers were saved", saysSaved);
 
   it.effect.each(CHOICES)("is $form when $name", printsTheForm);
 

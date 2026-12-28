@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { assertInclude, assertTrue, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { diagnosticsIn, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lint, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -169,6 +169,17 @@ const preservesFinding = Effect.fn(function* test({
   deepStrictEqual(seen, { line: 1, reported, requests });
 });
 
+const sharesTheTime = Effect.fn(function* test() {
+  const { lintFile } = yield* projectWith({
+    text: SOURCE,
+    replies: Effect.succeed((received) => Effect.delay(findsTheCall(received), "1500 millis")),
+    setup: { ci: "skip", timeoutMs: 2500 },
+  });
+  const { run, seen } = yield* lintFile;
+  deepStrictEqual(seen, { line: 1, reported: 1, requests: 2 });
+  assertTrue(/^oxlint-plugin-decision: timeout \(\S+\)\n$/u.test(run.stderr), run.stderr);
+});
+
 /** @hime5 oxlint-plugin-decision.test.refinement.missing-once */
 const missingOnce = [
   { token: "location-missing-once", text: SOURCE, line: 4, requests: 3 },
@@ -210,6 +221,8 @@ layer(nodeServices, { excludeTestServices: true })("refining a large file's loca
     "keeps the finding when refinement fails (%o)",
     preservesFinding,
   );
+
+  it.effect("has only the time that the rule's own question left", sharesTheTime);
 
   it.effect.each(missingOnce)(
     "retries a malformed location answer on the next run (%o)",

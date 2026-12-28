@@ -89,6 +89,18 @@ const enablesLogCollection = Effect.fn(function* test() {
   deepStrictEqual(sent, [{ ...DEFAULT_REQUEST, collectLog: "true" }]);
 });
 
+const refusesAnUnclearSwitch = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(saysYes);
+  const run = yield* lintOnce({
+    files: FILES,
+    setup: SETUP,
+    env: { ...env, CLOUDFLARE_AI_GATEWAY_COLLECT_LOG: "maybe" },
+  });
+  const received = yield* requests;
+  deepStrictEqual({ exit: run.exit, received }, { exit: "passed", received: [] });
+  assertInclude(run.stderr, "CLOUDFLARE_AI_GATEWAY_COLLECT_LOG");
+});
+
 const namesTheCaller = Effect.fn(function* test() {
   const sent = yield* requestWith({
     GITHUB_ACTIONS: "true",
@@ -229,4 +241,8 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   );
 
   it.effect("asks only the added rule when the other answers are cached", asksOnlyTheAddedRule);
+});
+
+layer(nodeServices, { excludeTestServices: true })("the log switch of AI Gateway", (it) => {
+  it.effect("stops every request while it is neither true nor false", refusesAnUnclearSwitch);
 });

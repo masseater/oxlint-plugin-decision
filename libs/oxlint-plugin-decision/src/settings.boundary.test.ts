@@ -64,22 +64,54 @@ const leavesOthersAlone = Effect.fn(function* test() {
 /** @hime5 oxlint-plugin-decision.test.settings.refused */
 const REFUSED = [
   {
+    name: "no time at all",
     settings: { timeoutMs: 0 },
     reason: "Expected a value greater than or equal to 1",
     place: 'at ["timeoutMs"]',
   },
-  { settings: { timeoutMs: 1.5 }, reason: "Expected an integer", place: 'at ["timeoutMs"]' },
-  { settings: { timeoutMs: "1000" }, reason: "Expected number", place: 'at ["timeoutMs"]' },
   {
+    name: "a part of a millisecond",
+    settings: { timeoutMs: 1.5 },
+    reason: "Expected an integer",
+    place: 'at ["timeoutMs"]',
+  },
+  {
+    name: "a text for the time",
+    settings: { timeoutMs: "1000" },
+    reason: "Expected number",
+    place: 'at ["timeoutMs"]',
+  },
+  {
+    name: "no character of a snippet",
     settings: { maxSnippetChars: 0 },
     reason: "Expected a value greater than or equal to 1",
     place: 'at ["maxSnippetChars"]',
   },
-  { settings: { ci: "on" }, reason: 'Expected "off" | "skip" | "fail"', place: 'at ["ci"]' },
-  { settings: { explain: "yaml" }, reason: 'Expected "text" | "json"', place: 'at ["explain"]' },
-  { settings: { model: [] }, reason: "Missing key", place: 'at ["model"]' },
-  { settings: { apiKey: "key" }, reason: "Expected no excess property", place: 'at ["apiKey"]' },
-  { settings: "fail", reason: "Expected object", place: "" },
+  {
+    name: "an unknown ci",
+    settings: { ci: "on" },
+    reason: 'Expected "off" | "skip" | "fail"',
+    place: 'at ["ci"]',
+  },
+  {
+    name: "an unknown explain",
+    settings: { explain: "yaml" },
+    reason: 'Expected "text" | "json"',
+    place: 'at ["explain"]',
+  },
+  {
+    name: "a list of no models",
+    settings: { model: [] },
+    reason: "Missing key",
+    place: 'at ["model"]',
+  },
+  {
+    name: "a key",
+    settings: { apiKey: "key" },
+    reason: "Expected no excess property",
+    place: 'at ["apiKey"]',
+  },
+  { name: "no fields", settings: "fail", reason: "Expected object", place: "" },
 ] as const;
 
 const refuses = Effect.fn(function* test({ settings, reason, place }: (typeof REFUSED)[number]) {
@@ -97,19 +129,30 @@ const refuses = Effect.fn(function* test({ settings, reason, place }: (typeof RE
   assertInclude(outputOf(run), place);
 });
 
-/** @hime5 oxlint-plugin-decision.test.settings.smallest */
-const SMALLEST = [
-  { settings: { maxSnippetChars: 1 }, snippets: ["l/* ...truncated */"] },
-  { settings: { maxSnippetChars: 9 }, snippets: ["log(12345/* ...truncated */"] },
-  { settings: { maxSnippetChars: 10 }, snippets: ["log(12345)"] },
+/** @hime5 oxlint-plugin-decision.test.settings.cuts */
+const CUTS = [
+  { name: "to its first character", chars: 1, source: "log(1)", sent: "l/* ...truncated */" },
+  { name: "that is one longer", chars: 5, source: "log(1)", sent: "log(1/* ...truncated */" },
+  { name: "that is as long, not at all,", chars: 6, source: "log(1)", sent: "log(1)" },
+  {
+    name: "before an emoji that would be split",
+    chars: 6,
+    source: 'log("🐱")',
+    sent: 'log("/* ...truncated */',
+  },
+  {
+    name: "after an emoji that fits",
+    chars: 7,
+    source: 'log("🐱")',
+    sent: 'log("🐱/* ...truncated */',
+  },
 ] as const;
 
-const cutsTheSnippet = Effect.fn(function* test({ settings, snippets }: (typeof SMALLEST)[number]) {
+const cutsTheSnippet = Effect.fn(function* test({ chars, source, sent }: (typeof CUTS)[number]) {
   const { env, asked } = yield* fakeProvider(answering(yes));
   const run = yield* lintOnce({
-    files: FILES,
-    setup: IN_CODE,
-    settings: { team: settings },
+    files: { "a.js": source },
+    setup: { ...IN_CODE, maxSnippetChars: chars },
     env,
   });
   const questions = yield* asked;
@@ -121,7 +164,7 @@ const cutsTheSnippet = Effect.fn(function* test({ settings, snippets }: (typeof 
         Arr.map(({ snippet }) => snippet),
       ),
     },
-    { reported: 1, snippets },
+    { reported: 1, snippets: [sent] },
   );
 });
 
@@ -130,7 +173,7 @@ layer(nodeServices, { excludeTestServices: true })("the settings of a project", 
 
   it.effect("are read only under the name of the plugin", leavesOthersAlone);
 
-  it.effect.each(REFUSED)("stop the run when they are %o", refuses);
+  it.effect.each(REFUSED)("stop the run when they have $name", refuses);
 
-  it.effect.each(SMALLEST)("cut a snippet longer than $settings.maxSnippetChars", cutsTheSnippet);
+  it.effect.each(CUTS)("cut a snippet $name by maxSnippetChars", cutsTheSnippet);
 });

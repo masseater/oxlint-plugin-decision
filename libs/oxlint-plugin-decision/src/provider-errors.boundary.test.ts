@@ -27,7 +27,7 @@ const BODIES = [
   { status: 403, json: { detail: { message: "in detail" } }, reason: "http 403: in detail" },
   { status: 404, json: { error: { message: "in error" } }, reason: "http 404: in error" },
   { status: 400, json: { fault: "unknown" }, reason: "http 400: request failed" },
-  { status: 302, json: {}, reason: "http 302: request failed" },
+  { status: 300, json: {}, reason: "http 300: request failed" },
   { status: 200, json: { error: { code: 400, message: "inside" } }, reason: "http 400: inside" },
   { status: 200, json: { error: { message: "no code" } }, reason: "http 200: no code" },
 ] as const;
@@ -72,6 +72,14 @@ const refusesTheResponse = Effect.fn(function* test({
   );
 });
 
+const namesTheAskedModel = Effect.fn(function* test(served: object) {
+  const { env } = yield* fakeProvider(replying({ json: { ...served, answers: { s0: yes() } } }));
+  const run = yield* lintOnce({ files: { "a.js": "log(1);\n" }, setup: SETUP, env });
+  deepStrictEqual(findingLines(run), [
+    "a.js:1:1: [logs] typesafe/jev-latest answered yes (0.95 >= 0.90): Does this call log? [Error/decision(logs)]",
+  ]);
+});
+
 const unreachable = Effect.fn(function* test() {
   const run = yield* lintOnce({
     files: FILES,
@@ -102,6 +110,11 @@ layer(nodeServices, { excludeTestServices: true })("a provider that answers", (i
   it.effect.each(BODIES)("$status with $json is quoted and not asked again", quotes);
 
   it.effect.each(NOT_ANSWERS)("$name is said to be invalid", refusesTheResponse);
+
+  it.effect.each([{}, { model: "" }])(
+    "without the served model (%o) is named by the model asked",
+    namesTheAskedModel,
+  );
 
   it.effect("nothing at all is named as a network failure", unreachable);
 

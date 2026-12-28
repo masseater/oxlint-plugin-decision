@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -87,6 +87,15 @@ const PROVIDERS = [
     bodies: OF_EACH_SNIPPET,
   },
   {
+    model: "openrouter/not-typesafe/jev-latest",
+    sentAs: {
+      path: "/api/v1/decisions",
+      authorization: "Bearer openrouter-key",
+      model: "not-typesafe/jev-latest",
+    },
+    bodies: OF_EACH_SNIPPET,
+  },
+  {
     model: "cloudflare/@cf/cloudflare/clef-flash",
     sentAs: {
       path: "/client/v4/accounts/account-id/ai/run/@cf/cloudflare/clef-flash",
@@ -128,6 +137,69 @@ const sendsTheRequest = Effect.fn(function* test({
   deepStrictEqual(inOrder(sent), inOrder(bodies));
 });
 
+/** @hime5 oxlint-plugin-decision.test.requests.nowhere */
+const NOWHERE = {
+  HTTPS_PROXY: "http://127.0.0.1:1",
+  https_proxy: "http://127.0.0.1:1",
+  NO_PROXY: "",
+  no_proxy: "",
+  NODE_USE_ENV_PROXY: "1",
+  TYPESAFE_API_KEY: "key",
+  OPENROUTER_API_KEY: "key",
+  CLOUDFLARE_API_TOKEN: "key",
+  CLOUDFLARE_ACCOUNT_ID: "account",
+};
+
+/** @hime5 oxlint-plugin-decision.test.requests.addresses */
+const ADDRESSES = [
+  { model: "typesafe/jev-latest", url: "https://api.typesafe.ai/v1/systemone" },
+  { model: "openrouter/acme/decider", url: "https://openrouter.ai/api/v1/decisions" },
+  {
+    model: "cloudflare/@cf/cloudflare/clef",
+    url: "https://api.cloudflare.com/client/v4/accounts/account/ai/run/@cf/cloudflare/clef",
+  },
+] as const;
+
+const goesToTheProvider = Effect.fn(function* test({ model, url }: (typeof ADDRESSES)[number]) {
+  const setup = { model, rules: RULES };
+  const run = yield* lintOnce({ files: { "a.js": SOURCE }, setup, env: NOWHERE });
+  assertInclude(run.stderr, `network: Transport error (POST ${url})`);
+});
+
+/** @hime5 oxlint-plugin-decision.test.requests.base-urls */
+const BASE_URLS = [
+  { model: "typesafe/jev-latest", name: "TYPESAFE_BASE_URL", path: "/v1/systemone" },
+  { model: "openrouter/acme/decider", name: "OPENROUTER_BASE_URL", path: "/api/v1/decisions" },
+  {
+    model: "cloudflare/@cf/cloudflare/clef",
+    name: "CLOUDFLARE_API_BASE_URL",
+    path: "/client/v4/accounts/account-id/ai/run/@cf/cloudflare/clef",
+  },
+] as const;
+
+const forgivesSlashes = Effect.fn(function* test({
+  model,
+  name,
+  path,
+}: (typeof BASE_URLS)[number]) {
+  const { env, requests } = yield* fakeProvider(answering(no));
+  const base = `${env[name] ?? ""}//`;
+  const setup = { model, rules: [LOG_RULE] };
+  yield* lintOnce({ files: { "a.js": "log(1);\n" }, setup, env: { ...env, [name]: base } });
+  const received = yield* requests;
+  deepStrictEqual(
+    pipe(
+      received,
+      Arr.map((one) => one.path),
+    ),
+    [path],
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("a request to", (it) => {
   it.effect.each(PROVIDERS)("$model has the shape of its provider", sendsTheRequest);
+
+  it.effect.each(ADDRESSES)("$model goes to $url by default", goesToTheProvider);
+
+  it.effect.each(BASE_URLS)("$model may have slashes at the end of $name", forgivesSlashes);
 });

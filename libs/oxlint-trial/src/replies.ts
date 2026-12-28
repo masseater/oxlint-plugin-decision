@@ -69,12 +69,13 @@ interface PlainReply {
   readonly status?: number;
   readonly headers?: Readonly<Record<string, string>>;
   readonly json: unknown;
+  readonly dropped?: boolean;
 }
 
 export const replying =
-  ({ status = OK, headers = {}, json }: PlainReply): Replier =>
+  ({ status = OK, headers = {}, json, dropped = false }: PlainReply): Replier =>
   () =>
-    Effect.succeed({ status, headers, json });
+    Effect.succeed({ status, headers, json, dropped });
 
 export const answering =
   (answer: (asked: Asked) => unknown, served?: string): Replier =>

@@ -52,6 +52,24 @@ const perRuleModel = Effect.fn(function* test() {
   ]);
 });
 
+const keepsTheModel = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(answering(yes));
+  yield* lintOnce({
+    files: FILES,
+    setup: { rules: [{ ...callRule, model: "typesafe/jev-1.13.0" }] },
+    rules: { "decision/any-call": ["error", {}] },
+    env,
+  });
+  const received = yield* requests;
+  deepStrictEqual(
+    pipe(
+      received,
+      Arr.map(({ model }) => model),
+    ),
+    ["jev-1.13.0"],
+  );
+});
+
 const badRuleOptions = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(answering(yes));
   const run = yield* lintOnce({
@@ -67,6 +85,8 @@ const badRuleOptions = Effect.fn(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("rule options in the oxlint config", (it) => {
   it.effect("override one rule's model and keep the others on the plugin model", perRuleModel);
+
+  it.effect("keep the rule's own model when they name none", keepsTheModel);
 
   it.effect("reject an invalid rule option", badRuleOptions);
 });

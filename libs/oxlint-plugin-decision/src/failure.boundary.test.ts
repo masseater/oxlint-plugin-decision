@@ -130,6 +130,23 @@ const failsInCi = Effect.fn(function* test() {
   assertFalse(Str.includes(REASON)(run.stderr), run.stderr);
 });
 
+const countsByReason = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider((received) => {
+    if (Str.includes("clef")(received.path)) {
+      return replying({ status: 400, json: { errors: [{ message: "odd" }] } })(received);
+    }
+    return refusesTheKey(received);
+  });
+  const model = ["typesafe/jev-latest", "cloudflare/@cf/cloudflare/clef-flash"];
+  const setup = { ci: "fail", model, rules: [callRule] };
+  const files = { "log.js": "ok();\nok(1);\nok(2);\n" };
+  const run = yield* lintOnce({ files, setup, env: { ...env, CI: "true" } });
+  deepStrictEqual(findingLines(run), [
+    "log.js:1:1: oxlint-plugin-decision: http 401: bad key; 3 questions about this file have no answer [Error/decision(any-call)]",
+    "log.js:1:1: oxlint-plugin-decision: http 400: odd; 3 questions about this file have no answer [Error/decision(any-call)]",
+  ]);
+});
+
 const warnsInCiWhenOutOfBudget = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(outOfBudget);
   const setup = { ci: "fail", rules: [callRule] };
@@ -153,6 +170,8 @@ layer(nodeServices, { excludeTestServices: true })("a failed decision request", 
   it.effect("asks nothing more after two files in a row got no answer in time", stopsAsking);
 
   it.effect("fails the run in CI when ci is fail", failsInCi);
+
+  it.effect("fails the run in CI once for each reason", countsByReason);
 
   it.effect("only warns in CI when the provider budget is spent", warnsInCiWhenOutOfBudget);
 

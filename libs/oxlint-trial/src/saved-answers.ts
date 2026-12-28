@@ -30,6 +30,14 @@ export const replaceAnswers = (
     return length;
   }).pipe(Effect.scoped, Effect.orDie);
 
+export const labelAnotherLayout = (cwd: string): Effect.Effect<void> =>
+  connect(cwd).pipe(
+    Effect.flatMap((sql) => sql`PRAGMA user_version = 1`),
+    Effect.asVoid,
+    Effect.scoped,
+    Effect.orDie,
+  );
+
 export const whileLocked = <Value, Failure, Needs>(
   cwd: string,
   work: Effect.Effect<Value, Failure, Needs>,

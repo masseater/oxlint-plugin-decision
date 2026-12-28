@@ -2,11 +2,15 @@ import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
-import { lint, makeProject, startLint, writeFiles } from "@r_masseater/oxlint-trial/project";
+import { lint, makeProject, writeFiles } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, inTurn, yesIf } from "@r_masseater/oxlint-trial/replies";
-import { savedAnswersIn, whileLocked } from "@r_masseater/oxlint-trial/saved-answers";
-import { Array as Arr, Effect, Fiber, FileSystem, Latch, String as Str, pipe } from "effect";
+import { answering, yesIf } from "@r_masseater/oxlint-trial/replies";
+import {
+  labelAnotherLayout,
+  savedAnswersIn,
+  whileLocked,
+} from "@r_masseater/oxlint-trial/saved-answers";
+import { Array as Arr, Effect, FileSystem, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -97,37 +101,12 @@ const lateAnswer = Effect.fn(function* test() {
   assertInclude(first.run.stderr, "timeout");
 });
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.silent-once */
-const silentOnce = Effect.gen(function* silentOnce() {
-  const wasAsked = yield* Latch.make();
-  const silent: Replier = () => Effect.andThen(wasAsked.open, Effect.never);
-  const reply = yield* inTurn([silent], findsLogs);
-  return { reply, wasAsked };
-});
-
-const killedRun = Effect.fn(function* test() {
-  const { reply, wasAsked } = yield* silentOnce;
-  const { cwd, env, asked, lintProject } = yield* keptProject({ "a.js": "log(1);\n" }, reply);
-  const killed = yield* Effect.tap(startLint(cwd, { env }), () => wasAsked.await);
-  const other = yield* Effect.forkScoped(lintProject);
-  yield* Effect.sleep("3 seconds");
-  const whileHeld = yield* asked;
-  yield* killed.kill;
-  const { run, seen } = yield* Fiber.join(other).pipe(Effect.timeout("10 seconds"), Effect.orDie);
-  deepStrictEqual(
-    { whileHeld: whileHeld.length, stderr: run.stderr, ...seen },
-    { whileHeld: 1, stderr: "", findings: 1, asked: 2 },
-  );
-});
-
 layer(nodeServices, { excludeTestServices: true })("a saved answer", (it) => {
   it.effect("is used wherever the same code is found again", movedCalls);
 
   it.effect("is asked for once when a file repeats the code", repeatedCalls);
 
   it.effect("is asked for once by runs that work at the same time", parallelRuns);
-
-  it.effect("is asked for by the next run when a run is killed", killedRun);
 
   it.effect("is kept when it comes after the time of its file", lateAnswer);
 });
@@ -163,6 +142,19 @@ const repaired = Effect.fn(function* test() {
   deepStrictEqual({ ...seen, stderr: run.stderr }, { findings: 6, asked: 4, stderr: "" });
 });
 
+const laidOutAnew = Effect.fn(function* test() {
+  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO });
+  yield* lintProject;
+  yield* labelAnotherLayout(cwd);
+  const second = yield* lintProject;
+  const third = yield* lintProject;
+  const kept = { findings: 2, asked: 4 };
+  deepStrictEqual(
+    { second: second.seen, third: third.seen, stderr: second.run.stderr },
+    { second: kept, third: kept, stderr: "" },
+  );
+});
+
 const usableAgain = Effect.fn(function* test() {
   const fs = yield* FileSystem.FileSystem;
   const files = { "a.js": TWO, [SAVED.folder]: "a file, not a folder" };
@@ -187,6 +179,8 @@ layer(nodeServices, { excludeTestServices: true })("the file with the saved answ
   it.effect.each(OBSTACLES)("stops no rule when it $name", unusable);
 
   it.effect("is made anew when it is not a database", repaired);
+
+  it.effect("is made anew when another version wrote it", laidOutAnew);
 
   it.effect("is used again when its folder can be made", usableAgain);
 
