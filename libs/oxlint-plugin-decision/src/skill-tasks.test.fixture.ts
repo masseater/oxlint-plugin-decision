@@ -1,6 +1,3 @@
-/** @hime5 oxlint-plugin-decision.test.skill-tasks.fixture.package-name */
-export const PACKAGE_NAME = '"@r_masseater/oxlint-plugin-decision"';
-
 /** @hime5 oxlint-plugin-decision.test.skill-tasks.fixture.fail-source */
 export const FAIL_SOURCE = `export async function loadUser(db, id) {
   const user = await db.users.find(id);
@@ -94,17 +91,3 @@ export const EXPLAIN_TEXT_CONFIG = `export default {
   rules: { "team/no-pii-in-logs": "error" },
 };
 `;
-
-/** @hime5 oxlint-plugin-decision.test.skill-tasks.fixture.passed-env */
-export const PASSED_ENV: readonly string[] = [
-  "PATH",
-  "HOME",
-  "HTTPS_PROXY",
-  "https_proxy",
-  "NO_PROXY",
-  "no_proxy",
-  "NODE_EXTRA_CA_CERTS",
-  "NODE_USE_ENV_PROXY",
-  "SSL_CERT_FILE",
-  "NODE_V8_COVERAGE",
-];

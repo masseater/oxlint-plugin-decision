@@ -1,0 +1,323 @@
+import { layer as nodeServices } from "@effect/platform-node/NodeServices";
+import { layer } from "@effect/vitest";
+import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
+import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
+import { lint, lintOnce, makeProject } from "@r_masseater/oxlint-trial/project";
+import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
+import { yes, answering, replying, yesIf } from "@r_masseater/oxlint-trial/replies";
+import { Array as Arr, Effect, String as Str, pipe } from "effect";
+
+import { LOG_RULE } from "./log-rule.test.fixture.ts";
+
+type Replier = ReturnType<typeof answering>;
+
+type Asked = Parameters<Parameters<typeof answering>[0]>[0];
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.files */
+const FILES = { "a.js": "log(1);\nlog(2);\nbad(log(3));\nlog(4);\n" };
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.other-places */
+const OTHER_PLACES = ["a.js:1:1", "a.js:2:1", "a.js:3:5", "a.js:4:1"];
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.every-place */
+const EVERY_PLACE = ["a.js:1:1", "a.js:2:1", "a.js:3:1", "a.js:3:5", "a.js:4:1"];
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.jev */
+const JEV = "typesafe/jev-latest";
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.clef */
+const CLEF = "cloudflare/@cf/cloudflare/clef-flash";
+
+const findsLogs = answering(({ snippet }) => yesIf(Str.includes("log(")(snippet)));
+
+const isBad = ({ snippet }: Asked): boolean => Str.startsWith("bad(")(snippet);
+
+const badRequest =
+  (failure: Replier): Replier =>
+  (received) => {
+    if (pipe(received.asked, Arr.some(isBad))) {
+      return failure(received);
+    }
+    return findsLogs(received);
+  };
+
+const badAnswer = (answer: unknown): Replier =>
+  answering((asked) => {
+    if (isBad(asked)) {
+      return answer;
+    }
+    return yes();
+  });
+
+const badLeftOut: Replier = (received) =>
+  findsLogs({
+    ...received,
+    asked: pipe(
+      received.asked,
+      Arr.filter((asked) => !isBad(asked)),
+    ),
+  });
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.one-failure */
+interface OneFailure {
+  readonly name: string;
+  readonly model: string;
+  readonly reply: Replier;
+  readonly reason: string;
+}
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.one-failures */
+const ONE_FAILURES: readonly OneFailure[] = [
+  {
+    name: "refused by the provider",
+    model: CLEF,
+    reply: badRequest(replying({ status: 400, json: { errors: [{ message: "too odd" }] } })),
+    reason: "http 400: too odd",
+  },
+  {
+    name: "failing again and again",
+    model: CLEF,
+    reply: badRequest(replying({ status: 503, json: { errors: [{ message: "overloaded" }] } })),
+    reason: "http 503: overloaded",
+  },
+  {
+    name: "never answered",
+    model: CLEF,
+    reply: badRequest(() => Effect.never),
+    reason: "timeout",
+  },
+  {
+    name: "refused by the model",
+    model: JEV,
+    reply: badAnswer({ type: "refusal" }),
+    reason: "refused",
+  },
+  { name: "left out", model: JEV, reply: badLeftOut, reason: "no valid answer" },
+  {
+    name: "answered out of range",
+    model: JEV,
+    reply: badAnswer({ type: "noul", noul: 7 }),
+    reason: "no valid answer",
+  },
+  {
+    name: "answered in an unknown way",
+    model: JEV,
+    reply: badAnswer({ type: "essay", text: "maybe" }),
+    reason: "no valid answer",
+  },
+];
+
+const oneFailure = Effect.fn(function* test({ model, reply, reason }: OneFailure) {
+  const { env, asked, forget } = yield* fakeProvider(reply);
+  const cwd = yield* makeProject({
+    files: FILES,
+    setup: { model, timeoutMs: 2500, rules: [LOG_RULE] },
+  });
+  const run = yield* lint(cwd, { env });
+  deepStrictEqual(placesIn(run), OTHER_PLACES, outputOf(run));
+  assertInclude(run.stderr, reason);
+  yield* forget;
+  const again = yield* lint(cwd, { env });
+  const questions = yield* asked;
+  const others = pipe(
+    questions,
+    Arr.filter((one) => !isBad(one)),
+  );
+  deepStrictEqual({ places: placesIn(again), others }, { places: OTHER_PLACES, others: [] });
+});
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.severities */
+const SEVERITIES = [
+  { name: "an error", severity: "error" },
+  { name: "a warning", severity: "warn" },
+] as const;
+
+const failingRun = Effect.fn(function* test({ severity }: (typeof SEVERITIES)[number]) {
+  const { env } = yield* fakeProvider(badAnswer({ type: "refusal" }));
+  const run = yield* lintOnce({
+    files: FILES,
+    setup: { ci: "fail", rules: [LOG_RULE] },
+    rules: { "decision/logs": severity },
+    env: { ...env, CI: "true" },
+  });
+  deepStrictEqual(
+    { exit: run.exit, places: Arr.dedupe(placesIn(run)) },
+    { exit: "failed", places: EVERY_PLACE },
+    outputOf(run),
+  );
+  assertInclude(run.stdout, "refused");
+});
+
+layer(nodeServices, { excludeTestServices: true })("one question that is", (it) => {
+  it.effect.each(ONE_FAILURES)("$name costs no other answer", oneFailure);
+
+  it.effect.each(SEVERITIES)(
+    "without an answer fails CI next to the findings of a rule that is $name",
+    failingRun,
+  );
+});
+
+const silentModel = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider((received) => {
+    if (Str.includes("clef")(received.path)) {
+      return Effect.never;
+    }
+    return findsLogs(received);
+  });
+  const setup = { model: [CLEF, JEV], timeoutMs: 2500, rules: [LOG_RULE] };
+  const run = yield* lintOnce({ files: FILES, setup, env });
+  deepStrictEqual(placesIn(run), EVERY_PLACE, outputOf(run));
+  assertInclude(run.stderr, "timeout");
+});
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.pauses */
+const PAUSES = [
+  {
+    name: "the key is refused",
+    reply: replying({ status: 401, json: { errors: [{ message: "Authentication error" }] } }),
+    reason: "http 401: Authentication error",
+  },
+  {
+    name: "the daily allocation is used up",
+    reply: replying({
+      status: 429,
+      json: {
+        errors: [{ code: 3036, message: "You have used up your daily free allocation of neurons" }],
+      },
+    }),
+    reason: "http 429: You have used up your daily free allocation",
+  },
+  {
+    name: "the provider wants a longer wait than the file has",
+    reply: replying({
+      status: 429,
+      headers: { "retry-after": "3600" },
+      json: { errors: [{ message: "Too many requests" }] },
+    }),
+    reason: "http 429: Too many requests",
+  },
+] as const;
+
+const pausedProvider = Effect.fn(function* test({ reply, reason }: (typeof PAUSES)[number]) {
+  const { env, asked } = yield* fakeProvider(reply);
+  const run = yield* lintOnce({
+    files: { "a.js": "log(1);\n", "b.js": "log(2);\n", "c.js": "log(3);\n" },
+    setup: { model: CLEF, timeoutMs: 2500, rules: [LOG_RULE] },
+    env,
+  });
+  const { length } = yield* asked;
+  deepStrictEqual({ asked: length }, { asked: 1 });
+  assertInclude(run.stderr, reason);
+});
+
+const hiddenError = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider(
+    replying({ json: { error: { code: 502, message: "Provider returned error" } } }),
+  );
+  const setup = { model: "openrouter/typesafe/jev-latest", timeoutMs: 2500, rules: [LOG_RULE] };
+  const run = yield* lintOnce({ files: FILES, setup, env });
+  assertInclude(run.stderr, "http 502: Provider returned error");
+});
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.most-questions */
+const MOST_QUESTIONS = 2;
+
+const refusesAsTooLong = replying({
+  status: 400,
+  json: { detail: { type: "max_tokens_exceeded", message: "The request is too long" } },
+});
+
+const tooLong = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider((received) => {
+    if (received.asked.length > MOST_QUESTIONS) {
+      return refusesAsTooLong(received);
+    }
+    return findsLogs(received);
+  });
+  const run = yield* lintOnce({ files: FILES, setup: { rules: [LOG_RULE] }, env });
+  deepStrictEqual(
+    { places: placesIn(run), stderr: run.stderr },
+    { places: EVERY_PLACE, stderr: "" },
+  );
+});
+
+layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) => {
+  it.effect("that never answers takes no time from the next one", silentModel);
+
+  it.effect.each(PAUSES)("is asked once when $name", pausedProvider);
+
+  it.effect("that hides an error in a good response is quoted", hiddenError);
+
+  it.effect("that finds a request too long gets shorter ones", tooLong);
+});
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.throwing-files */
+const THROWING_FILES = {
+  "a.js": "\n\n\nlog(3);\n",
+  "b.js": "log(1);\nlog(2);\nexplode();\n",
+  "c.js": "\n\n\nlog(4);\n",
+};
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.throwing-select */
+const THROWING_SELECT = `import { createDecisionPlugin } from "@r_masseater/oxlint-plugin-decision";
+
+export default createDecisionPlugin({
+  model: "typesafe/jev-latest",
+  rules: [
+    {
+      id: "logs",
+      target: "call",
+      question: "Does this call log?",
+      select: (node, { name }) => {
+        if (name === "explode") {
+          throw new Error("cannot select");
+        }
+        return true;
+      },
+    },
+  ],
+});
+`;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.other-plugin */
+const OTHER_PLUGIN = `export default {
+  meta: { name: "other" },
+  rules: {
+    explode: {
+      create: () => ({
+        "CallExpression:exit": (node) => {
+          if (node.callee.name === "explode") {
+            throw new Error("cannot lint");
+          }
+        },
+      }),
+    },
+  },
+};
+`;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.throwers */
+const THROWERS = [
+  {
+    name: "the select of a rule",
+    project: { files: { ...THROWING_FILES, "plugin.mjs": THROWING_SELECT } },
+  },
+  {
+    name: "a rule of another plugin",
+    project: {
+      files: { ...THROWING_FILES, "other.mjs": OTHER_PLUGIN },
+      jsPlugins: ["./other.mjs"],
+      rules: { "decision/logs": "error", "other/explode": "error" },
+    },
+  },
+] as const;
+
+const nextFile = Effect.fn(function* test({ project }: (typeof THROWERS)[number]) {
+  const { env } = yield* fakeProvider(findsLogs);
+  const run = yield* lintOnce({ ...project, setup: { rules: [LOG_RULE] }, env });
+  deepStrictEqual(placesIn(run), ["a.js:4:1", "c.js:4:1"], outputOf(run));
+});
+
+layer(nodeServices, { excludeTestServices: true })("a file that is given up because of", (it) => {
+  it.effect.each(THROWERS)("$name leaves no finding in the next file", nextFile);
+});

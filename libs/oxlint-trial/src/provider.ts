@@ -1,0 +1,123 @@
+import { layerTest } from "@effect/platform-node/NodeHttpServer";
+import { Array as Arr, Effect, Layer, Option, Record as Rec, Ref, Schema, pipe } from "effect";
+import type { Scope } from "effect";
+import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
+
+/** @hime5 oxlint-trial.provider.env */
+type Env = Readonly<Record<string, string>>;
+
+/** @hime5 oxlint-trial.provider.snippet-ref */
+const SNIPPET_REF = /(?:snippet "|state\.snippets\.)(?<ref>\w+)/u;
+
+/** @hime5 oxlint-trial.provider.texts */
+const Texts = Schema.Record(Schema.String, Schema.String);
+
+/** @hime5 oxlint-trial.provider.question */
+const Question = Schema.Struct({
+  type: Schema.String,
+  instructions: Schema.String,
+  criteria: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+});
+
+/** @hime5 oxlint-trial.provider.body */
+const Body = Schema.Struct({
+  model: Schema.String,
+  state: Schema.Struct({ snippets: Texts, contexts: Schema.optionalKey(Texts) }),
+  questions: Schema.Record(Schema.String, Question),
+});
+
+/** @hime5 oxlint-trial.provider.asked */
+interface Asked {
+  readonly id: string;
+  readonly type: string;
+  readonly instructions: string;
+  readonly choices: readonly string[];
+  readonly snippet: string;
+}
+
+/** @hime5 oxlint-trial.provider.received */
+interface Received {
+  readonly path: string;
+  readonly headers: Env;
+  readonly model: string;
+  readonly state: typeof Body.Type.state;
+  readonly asked: readonly Asked[];
+}
+
+/** @hime5 oxlint-trial.provider.reply */
+interface Reply {
+  readonly status: number;
+  readonly headers: Env;
+  readonly json: unknown;
+}
+
+/** @hime5 oxlint-trial.provider.replier */
+type Replier = (received: Received) => Effect.Effect<Reply>;
+
+/** @hime5 oxlint-trial.provider.fake-provider */
+interface FakeProvider {
+  readonly env: Env;
+  readonly requests: Effect.Effect<readonly Received[]>;
+  readonly asked: Effect.Effect<readonly Asked[]>;
+  readonly forget: Effect.Effect<void>;
+}
+
+const snippetFor = ({ snippets }: typeof Body.Type.state, instructions: string): string =>
+  Option.fromNullishOr(SNIPPET_REF.exec(instructions)).pipe(
+    Option.flatMap(({ groups }) => Option.fromUndefinedOr(groups)),
+    Option.flatMap(Rec.get("ref")),
+    Option.flatMap((ref) => Rec.get(snippets, ref)),
+    Option.getOrElse(() => ""),
+  );
+
+/** @hime5 oxlint-trial.provider.receive */
+const receive = Effect.gen(function* receive() {
+  const { url, headers, json } = yield* HttpServerRequest.HttpServerRequest;
+  const { model, state, questions } = yield* json.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Body)),
+  );
+  const asked = pipe(
+    Rec.toEntries(questions),
+    Arr.map(([id, { type, instructions, criteria = {} }]) => ({
+      id,
+      type,
+      instructions,
+      choices: Rec.keys(criteria),
+      snippet: snippetFor(state, instructions),
+    })),
+  );
+  return { path: url, headers, model, state, asked };
+});
+
+const envFor = (url: string): Env => ({
+  TYPESAFE_API_KEY: "typesafe-key",
+  TYPESAFE_BASE_URL: url,
+  OPENROUTER_API_KEY: "openrouter-key",
+  OPENROUTER_BASE_URL: `${url}/api/v1`,
+  CLOUDFLARE_API_TOKEN: "cloudflare-token",
+  CLOUDFLARE_ACCOUNT_ID: "account-id",
+  CLOUDFLARE_API_BASE_URL: `${url}/client/v4`,
+});
+
+export const fakeProvider = (reply: Replier): Effect.Effect<FakeProvider, never, Scope.Scope> =>
+  Effect.gen(function* start() {
+    const received = yield* Ref.make<readonly Received[]>([]);
+    const handler = receive.pipe(
+      Effect.tap((one) => Ref.update(received, (all) => [...all, one])),
+      Effect.flatMap(reply),
+      Effect.map(({ status, headers, json }) =>
+        HttpServerResponse.jsonUnsafe(json, { status, headers }),
+      ),
+    );
+    const served = HttpRouter.serve(HttpRouter.add("POST", "/*", handler), {
+      disableLogger: true,
+      disableListenLog: true,
+    });
+    const context = yield* Layer.build(served.pipe(Layer.provideMerge(layerTest)));
+    const url = yield* HttpServer.addressFormattedWith((address) => Effect.succeed(address)).pipe(
+      Effect.provideContext(context),
+    );
+    const requests = Ref.get(received);
+    const asked = requests.pipe(Effect.map(Arr.flatMap((one) => one.asked)));
+    return { env: envFor(url), requests, asked, forget: Ref.set(received, []) };
+  }).pipe(Effect.orDie);
