@@ -33,6 +33,7 @@ const SPENT = [
   { status: 402, message: "Payment required" },
   { status: 403, message: "Workspace weekly budget of $5.00 exceeded." },
   { status: 403, message: "Key limit exceeded (monthly limit)." },
+  { status: 429, message: "you have used up your daily free allocation" },
 ] as const;
 
 const runsWithEnv = Effect.fn(function* test() {
@@ -121,10 +122,14 @@ const countsByReason = Effect.fn(function* test() {
 });
 
 const warnsInCiWhenSpent = Effect.fn(function* test({ status, message }: (typeof SPENT)[number]) {
-  const { env } = yield* fakeProvider(replying({ status, json: { detail: { message } } }));
+  const { env, requests } = yield* fakeProvider(
+    replying({ status, json: { detail: { message } } }),
+  );
   const setup = { ci: "fail", rules: [CALL_RULE] };
-  const run = yield* lintOnce({ files: FILES, setup, env: { ...env, CI: "true" } });
-  strictEqual(run.exit, "passed", outputOf(run));
+  const files = { ...FILES, "other.js": "send(user);\n" };
+  const run = yield* lintOnce({ files, setup, env: { ...env, CI: "true" } });
+  const { length } = yield* requests;
+  deepStrictEqual({ exit: run.exit, asked: length }, { exit: "passed", asked: 1 }, outputOf(run));
   deepStrictEqual(findingLines(run), []);
   assertInclude(run.stderr, message);
 });

@@ -38,6 +38,8 @@ export default defineConfig({
 });
 ```
 
+With `vp lint` of Vite+, put the same object under `lint` in `vite.config.ts`; `vp lint` does not read `oxlint.config.ts`.
+
 Give the plugin the credentials of a model as [its README](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision) says; without them, or when the `CI` environment variable is set, the rules ask no model and pass. To ask in CI too, add `settings: { "decision-preset": { ci: "fail" } }`.
 
 ## Add the rules to your own plugin

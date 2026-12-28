@@ -52,6 +52,8 @@ The package ships no rules. You write each rule as a question in a plugin file o
    });
    ```
 
+   With `vp lint` of Vite+, put the same object under `lint` in `vite.config.ts`; `vp lint` does not read `oxlint.config.ts`.
+
 Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` prints a diagnostic coded `team(no-pii-in-logs)` whose message reads `[no-pii-in-logs] <provider>/<model> answered yes (<score> >= 0.90): <question>`. If it prints nothing, read the warnings on stderr and go to Common Mistakes.
 
 ## Core Patterns

@@ -31,6 +31,14 @@ const MAY_HOLD_FLAGS: readonly string[] = [
   "const Old = S.Struct({ data: S.optionalWith(Data, {}), error: S.optionalWith(Text, {}) });",
   "const initialState = { data: null, error: null };",
   "let data = null, error = null;",
+  "const One = Struct({ data: NullOr(Data), error: UndefinedOr(Text) });",
+  "const Two = Struct({ data: NullishOr(Data), error: optional(Text) });",
+  "const Three = Struct({ data: OptionFromNullOr(Data), error: OptionFromOptionalKey(Text) });",
+  "const useBoth = () => { const last = useRef(); const [open] = useReducer(toggle); };",
+  "const differ = (one, two) => { const isOther = one !== two; const has = one in two; };",
+  "const same = (one, two) => { const isSame = one == two; const isNot = one != two; };",
+  "const order = (one, two) => { const isLess = one < two; const isMost = one <= two; };",
+  "const last = (one, two) => { const isMore = one >= two; const isA = one instanceof two; };",
 ];
 
 /** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.holds-none */

@@ -42,6 +42,7 @@ const failInCi = ({ kind, match, noAnswer }: Failure, same: readonly Failure[]):
     failForUnanswered({ reporter, loc, reason, questions: String(same.length) });
   } else {
     reporter.report({ loc, messageId: "unlocated", data: { id: rule.id, reason } });
+    globalThis.process.exitCode = 1;
   }
 };
 

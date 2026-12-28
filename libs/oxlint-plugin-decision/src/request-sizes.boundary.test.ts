@@ -1,11 +1,11 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
-import { placesIn } from "@r_masseater/oxlint-trial/findings";
+import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
+import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, inTurn, yes } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Latch, Order, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Latch, Number as Num, Order, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -25,6 +25,9 @@ const JEV = { ...SMALL, model: "typesafe/jev-latest" };
 /** @hime5 oxlint-plugin-decision.test.request-sizes.clef */
 const CLEF = { ...SMALL, model: "cloudflare/@cf/cloudflare/clef-flash" };
 
+/** @hime5 oxlint-plugin-decision.test.request-sizes.places */
+const PLACES = ["a.js:1:1", "a.js:2:1"];
+
 /** @hime5 oxlint-plugin-decision.test.request-sizes.cases */
 const CASES = [
   { ...JEV, name: "64 questions of a file", calls: 64, sent: "64" },
@@ -39,7 +42,6 @@ const CASES = [
     context: { scope: "lines", before: 0, after: 0 },
     sent: "1 1",
   },
-  { ...JEV, name: "no call of 128,001 bytes", callChars: 128_001, sent: "" },
   {
     ...JEV,
     name: "65 questions next to a file of 100,000 bytes",
@@ -66,8 +68,6 @@ const CASES = [
   },
   { ...CLEF, name: "64 questions about one call", rules: 64, sent: "64" },
   { ...CLEF, name: "65 questions about one call", rules: 65, sent: "64 1" },
-  { ...CLEF, name: "one call of 48,000 bytes", callChars: 48_000, sent: "1" },
-  { ...CLEF, name: "no call of 49,153 bytes", callChars: 49_153, sent: "" },
 ] as const;
 
 const callOf = (index: number, chars: number): string => {
@@ -105,6 +105,38 @@ const fillsRequests = Effect.fn(function* test(one: (typeof CASES)[number]) {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.request-sizes.most-bytes */
+const MOST_BYTES = [
+  { model: "cloudflare/@cf/cloudflare/clef", bytes: 131_072 },
+  { model: "cloudflare/@cf/cloudflare/clef-2", bytes: 131_072 },
+  { model: CLEF.model, bytes: 49_152 },
+  { model: "cloudflare/@cf/cloudflare/clef-omni", bytes: 128_000 },
+  { model: JEV.model, bytes: 128_000 },
+  { model: "openrouter/typesafe/jev-latest", bytes: 128_000 },
+] as const;
+
+/** @hime5 oxlint-plugin-decision.test.request-sizes.question-bytes */
+const QUESTION_BYTES = 1000;
+
+const sendsWhatFits = Effect.fn(function* test({ model, bytes }: (typeof MOST_BYTES)[number]) {
+  const { env, asked } = yield* fakeProvider(answering(yes));
+  const fits = bytes - QUESTION_BYTES;
+  const source = pipe(
+    [fits, Num.increment(bytes)],
+    Arr.map((chars, index) => callOf(index, chars)),
+    Arr.join(";\n"),
+  );
+  const setup = { model, timeoutMs: 60_000, rules: [LOG_RULE] };
+  const run = yield* lintOnce({ files: { "a.js": source }, setup, env });
+  const questions = yield* asked;
+  const sent = pipe(
+    questions,
+    Arr.map(({ snippet }) => snippet.length),
+  );
+  deepStrictEqual({ sent, places: placesIn(run) }, { sent: [fits], places: PLACES }, run.stderr);
+  assertInclude(outputOf(run), "split it into parts that the model can read");
+});
+
 /** @hime5 oxlint-plugin-decision.test.request-sizes.first-waits */
 const firstWaits = Effect.gen(function* firstWaits() {
   const secondCame = yield* Latch.make();
@@ -122,7 +154,7 @@ const atTheSameTime = Effect.fn(function* test() {
   const run = yield* lintOnce({ files: { "a.js": "log(1);\nlog(2);\n" }, setup, env });
   deepStrictEqual(
     { findings: placesIn(run), stderr: run.stderr },
-    { findings: ["a.js:1:1", "a.js:2:1"], stderr: "" },
+    { findings: PLACES, stderr: "" },
   );
 });
 
@@ -165,5 +197,7 @@ layer(nodeServices, { excludeTestServices: true })("the requests about one file"
 });
 
 layer(nodeServices, { excludeTestServices: true })("one request holds", (it) => {
+  it.effect.each(MOST_BYTES)("no more than $bytes bytes for $model", sendsWhatFits);
+
   it.effect.each(CASES)("$name or leaves the rest to the next one", fillsRequests);
 });

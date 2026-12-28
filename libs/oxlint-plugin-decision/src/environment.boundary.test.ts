@@ -120,6 +120,41 @@ const withoutTraces = Effect.fn(function* test({ env }: (typeof TELEMETRY)[numbe
   deepStrictEqual({ before, notices: notices.length }, { before: "", notices: 1 }, run.stderr);
 });
 
+/** @hime5 oxlint-plugin-decision.test.environment.traced */
+const TRACED = [
+  "/v1/systemone",
+  "SELECT",
+  "INSERT OR REPLACE INTO asking",
+  "INSERT OR REPLACE INTO answers",
+];
+
+/** @hime5 oxlint-plugin-decision.test.environment.untraced */
+const UNTRACED = ["log(1)", LOG_RULE.question, "typesafe-key"];
+
+const sendsTraces = Effect.fn(function* test() {
+  const { env, traces } = yield* fakeProvider(answering(yes));
+  const variables = {
+    OTEL_TRACES_EXPORTER: "otlp",
+    OTEL_EXPORTER_OTLP_ENDPOINT: env["TYPESAFE_BASE_URL"] ?? "",
+  };
+  const run = yield* lintOnce({
+    files: FILES,
+    setup: { rules: [LOG_RULE] },
+    env: { ...env, ...variables },
+  });
+  deepStrictEqual({ places: placesIn(run), stderr: run.stderr }, { places: PLACES, stderr: "" });
+  const sent = yield* traces;
+  const holding = (texts: readonly string[]): readonly string[] =>
+    pipe(
+      texts,
+      Arr.filter((text) => pipe(sent, Arr.some(Str.includes(text)))),
+    );
+  deepStrictEqual(
+    { traced: holding(TRACED), untraced: holding(UNTRACED) },
+    { traced: TRACED, untraced: [] },
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
   it.effect.each(["false", "0", "off", "no", "FALSE", ""])("is asked when CI is %s", (value) =>
     isAsked({ CI: value }),
@@ -144,6 +179,8 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
     "is not asked for a rule that lacks a variable (%o)",
     needsEveryVariable,
   );
+
+  it.effect("sends traces without the code, the questions and the credentials", sendsTraces);
 
   it.effect.each(TELEMETRY)("is asked when OpenTelemetry is set to $name", withoutTraces);
 });
