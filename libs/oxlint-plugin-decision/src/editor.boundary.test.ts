@@ -1,32 +1,93 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { openInEditor } from "@r_masseater/oxlint-trial/editor";
+import { startEditor } from "@r_masseater/oxlint-trial/editor";
 import { makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { yes, answering } from "@r_masseater/oxlint-trial/replies";
+import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
 import { savedAnswersIn } from "@r_masseater/oxlint-trial/saved-answers";
-import { Array as Arr, Effect, FileSystem, Schedule } from "effect";
+import { Array as Arr, Effect, FileSystem, Record as Rec, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
-const workspace = Effect.fn(function* test() {
+type Replier = ReturnType<typeof answering>;
+
+/** @hime5 oxlint-plugin-decision.test.editor.report */
+const REPORT = "[logs] typesafe/jev-latest answered yes (0.95 >= 0.90): Does this call log?";
+
+const saysYes = answering(yes);
+
+const editorWith = Effect.fn(function* editorWith(
+  reply: Replier,
+  { setup = {}, variables = {} }: { readonly setup?: object; readonly variables?: object } = {},
+) {
   const fs = yield* FileSystem.FileSystem;
-  const text = "log(1);\n";
-  const { env } = yield* fakeProvider(answering(yes));
-  const project = yield* makeProject({ files: { "a.js": text }, setup: { rules: [LOG_RULE] } });
-  const folder = yield* fs.makeTempDirectoryScoped();
-  yield* openInEditor({ project, file: "a.js", text }, { cwd: folder, env });
-  yield* fs
-    .exists(savedAnswersIn(project).file)
-    .pipe(
-      Effect.repeat({ until: (found) => found, schedule: Schedule.spaced("50 millis") }),
-      Effect.timeout("30 seconds"),
-    );
-  const left = yield* fs.readDirectory(folder);
-  deepStrictEqual(left, Arr.empty<string>());
+  const { env, asked } = yield* fakeProvider(reply);
+  const project = yield* makeProject({ files: {}, setup: { ...setup, rules: [LOG_RULE] } });
+  const cwd = yield* fs.makeTempDirectoryScoped();
+  const editor = yield* startEditor({ project, cwd, env: { ...env, ...variables } });
+  return { ...editor, project, cwd, asked: asked.pipe(Effect.map(({ length }) => length)) };
+});
+
+const inTheProject = Effect.fn(function* test() {
+  const fs = yield* FileSystem.FileSystem;
+  const { open, project, cwd } = yield* editorWith(saysYes);
+  const reports = yield* open("a.js", 'log("日本語 😀");\n');
+  const isSaved = yield* fs.exists(savedAnswersIn(project).file);
+  const left = yield* fs.readDirectory(cwd);
+  deepStrictEqual({ reports, isSaved, left }, { reports: [REPORT], isSaved: true, left: [] });
+});
+
+/** @hime5 oxlint-plugin-decision.test.editor.deleted */
+const DELETED = [
+  { name: "the file with the answers", at: savedAnswersIn(".").file },
+  { name: "node_modules", at: "node_modules" },
+] as const;
+
+const askedAnew = Effect.fn(function* test({ at }: (typeof DELETED)[number]) {
+  const fs = yield* FileSystem.FileSystem;
+  const { open, project, asked } = yield* editorWith(saysYes);
+  const opened = Effect.fnUntraced(function* opened(file: string) {
+    const reports = yield* open(file, "log(1);\n");
+    const isSaved = yield* fs.exists(savedAnswersIn(project).file);
+    return { reports, isSaved, asked: yield* asked };
+  });
+  const before = [yield* opened("a.js"), yield* opened("b.js")];
+  yield* fs.remove(`${project}/${at}`, { recursive: true });
+  const after = [yield* opened("c.js"), yield* opened("d.js")];
+  const once = { reports: [REPORT], isSaved: true, asked: 1 };
+  const twice = { ...once, asked: 2 };
+  deepStrictEqual({ before, after }, { before: [once, once], after: [twice, twice] });
+});
+
+/** @hime5 oxlint-plugin-decision.test.editor.too-many */
+const TOO_MANY = 400_000;
+
+const overflows: Replier = (received) => {
+  const answers = pipe(
+    Arr.makeBy(TOO_MANY, (index) => [`s${String(index)}`, yes()] as const),
+    Rec.fromEntries,
+  );
+  return Effect.delay(replying({ json: { answers } })(received), "1500 millis");
+};
+
+const afterTheWorkerDies = Effect.fn(function* test() {
+  const reply = yield* inTurn([saysYes, overflows], saysYes);
+  const { open } = yield* editorWith(reply, {
+    setup: { timeoutMs: 1000 },
+    variables: { NODE_OPTIONS: "--max-old-space-size=100" },
+  });
+  const first = yield* open("a.js", "log(1);\n");
+  const late = yield* open("b.js", "log(2);\n");
+  yield* Effect.sleep("8 seconds");
+  const next = yield* open("c.js", "log(3);\n");
+  deepStrictEqual({ first, late, next }, { first: [REPORT], late: [], next: [REPORT] });
 });
 
 layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
-  it.effect("answers are saved in the project of the open file", workspace);
+  it.effect("answers are saved in the project of the open file", inTheProject);
+
+  it.effect.each(DELETED)("answers are asked for and saved anew once $name is deleted", askedAnew);
+
+  it.effect("the next file is answered after the worker ran out of memory", afterTheWorkerDies);
 });

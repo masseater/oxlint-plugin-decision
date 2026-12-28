@@ -2,8 +2,10 @@ import { SqliteClient } from "@effect/sql-sqlite-node";
 import { once } from "@r_masseater/node-repo/local-state";
 import { reasonOf } from "@r_masseater/quinvaro";
 import {
+  Array as Arr,
   Context,
   Effect,
+  Equal,
   Exit,
   FileSystem,
   Layer,
@@ -14,6 +16,7 @@ import {
   Schema,
   Scope,
   Semaphore,
+  pipe,
 } from "effect";
 import type { Path } from "effect";
 import type { PlatformError } from "effect/PlatformError";
@@ -44,11 +47,13 @@ const CORRUPT = 11;
 /** @hime5 oxlint-plugin-decision.shelf.not-a-database */
 const NOT_A_DATABASE = 26;
 
-/** @hime5 oxlint-plugin-decision.shelf.side-files */
+/** @hime5 oxlint-plugin-decision.shelf.database-files */
 const DATABASE_FILES: readonly string[] = ["", "-wal", "-shm"];
 
-/** @hime5 oxlint-plugin-decision.shelf.old-tables */
-const TABLES: readonly string[] = ["effect_key_value_store", "answers", "asking"];
+/** @hime5 oxlint-plugin-decision.shelf.table-row */
+const TableRow = Schema.Struct({ name: Schema.String });
+
+const decodeTable = Schema.decodeUnknownOption(TableRow);
 
 /** @hime5 oxlint-plugin-decision.shelf.sqlite-cause */
 const SqliteCause = Schema.Struct({ errcode: Schema.Int });
@@ -72,7 +77,12 @@ export type StoreServices = FileSystem.FileSystem | Path.Path;
 /** @hime5 oxlint-plugin-decision.shelf.state */
 type ShelfState =
   | { readonly kind: "closed" }
-  | { readonly kind: "open"; readonly sql: SqlClient.SqlClient; readonly scope: Scope.Closeable }
+  | {
+      readonly kind: "open";
+      readonly file: Option.Option<string>;
+      readonly sql: SqlClient.SqlClient;
+      readonly scope: Scope.Closeable;
+    }
   | { readonly kind: "resting"; readonly until: number };
 
 /**
@@ -105,8 +115,14 @@ const layOut = Effect.fnUntraced(function* layOut(sql: SqlClient.SqlClient) {
   if (yield* hasLayout(sql)) {
     return;
   }
-  for (const table of TABLES) {
-    yield* sql`DROP TABLE IF EXISTS ${sql(table)}`;
+  const tables =
+    yield* sql`SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*'`;
+  for (const { name } of pipe(
+    tables,
+    Arr.map((row) => decodeTable(row)),
+    Arr.getSomes,
+  )) {
+    yield* sql`DROP TABLE ${sql(name)}`;
   }
   yield* sql`CREATE TABLE answers (key TEXT PRIMARY KEY, model TEXT NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID`;
   yield* sql`CREATE TABLE asking (key TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID`;
@@ -126,6 +142,12 @@ const connect = Effect.fnUntraced(function* connect(cwd: string, scope: Scope.Cl
   return sql;
 });
 
+const fileIn = Effect.fnUntraced(function* fileIn(cwd: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const info = yield* fs.stat(databaseIn(cwd)).pipe(Effect.option);
+  return info.pipe(Option.map(({ dev, ino }) => `${String(dev)}/${String(Option.getOrNull(ino))}`));
+});
+
 const openShelf = Effect.fnUntraced(function* openShelf({ cwd, state }: Shelf) {
   const fs = yield* FileSystem.FileSystem;
   yield* fs.makeDirectory(folderIn(cwd), { recursive: true });
@@ -133,7 +155,8 @@ const openShelf = Effect.fnUntraced(function* openShelf({ cwd, state }: Shelf) {
   const sql = yield* connect(cwd, scope).pipe(
     Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
   );
-  MutableRef.set(state, { kind: "open", sql, scope });
+  const file = yield* fileIn(cwd);
+  MutableRef.set(state, { kind: "open", file, sql, scope });
   return sql;
 });
 
@@ -181,16 +204,18 @@ interface Use<Value> {
   readonly patienceMs: number;
 }
 
-const connectionTo = (
-  shelf: Shelf,
-): Effect.Effect<SqlClient.SqlClient, StoreError, StoreServices> =>
-  Effect.suspend(() => {
-    const state = MutableRef.get(shelf.state);
-    if (state.kind === "open") {
-      return Effect.succeed(state.sql);
-    }
-    return openShelf(shelf);
-  });
+const connectionTo = Effect.fnUntraced(function* connectionTo(shelf: Shelf) {
+  const state = MutableRef.get(shelf.state);
+  if (state.kind !== "open") {
+    return yield* openShelf(shelf);
+  }
+  const file = yield* fileIn(shelf.cwd);
+  if (Option.isSome(file) && Equal.equals(file, state.file)) {
+    return state.sql;
+  }
+  yield* closeShelf(shelf);
+  return yield* openShelf(shelf);
+});
 
 const patiently = <Value>(
   shelf: Shelf,
