@@ -15,7 +15,6 @@ const NO_CONTEXT = "-";
 
 /** @hime5 oxlint-plugin-decision.wire.wire-request */
 export interface WireRequest {
-  readonly model: string;
   readonly state: {
     readonly snippets: Readonly<Record<string, string>>;
     readonly contexts?: Readonly<Record<string, string>>;
@@ -109,14 +108,12 @@ const namedAsks = <Asked extends Ask>(
 };
 
 const wireOf = <Asked extends Ask>(
-  model: string,
   asks: readonly Asked[],
 ): Pick<Wire<Asked>, "asked" | "request"> => {
   const sources = sourcesOf(asks);
   const named = namedAsks(asks, sources);
   return {
     request: {
-      model,
       state: stateOf(sources),
       questions: Rec.fromEntries(
         pipe(
@@ -212,13 +209,13 @@ type WiresOf = <Asked extends Ask>(
 
 const wiresIn =
   (groups: Groups): WiresOf =>
-  ({ model, tokens }, asks) => {
+  ({ tokens }, asks) => {
     const maxBytes = tokens * FEWEST_BYTES_PER_TOKEN;
     return pipe(
       groups(bySnippet(asks)),
       Arr.flatMap((some) => packed(some, maxBytes)),
       Arr.map((load) => ({
-        ...wireOf(model, load.asks),
+        ...wireOf(load.asks),
         bytes: load.bytes,
         fits: load.bytes <= maxBytes,
       })),

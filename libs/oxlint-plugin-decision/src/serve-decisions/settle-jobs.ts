@@ -6,7 +6,7 @@ import type { KeyedAsk, NoAnswer } from "#/ask/index.ts";
 import { savedOnes, unanswered } from "#/call-worker/index.ts";
 import type { JobsCall, SettledByKey, WorkerReply } from "#/call-worker/index.ts";
 import { nowMs } from "#/now-ms.ts";
-import { providerNamed } from "#/providers/index.ts";
+import { wiresFor } from "#/providers/index.ts";
 import { AnswerStore } from "#/saved-answers/index.ts";
 import type { SavedAnswers } from "#/saved-answers/index.ts";
 import { Troubles } from "#/troubles.ts";
@@ -32,7 +32,6 @@ type AskedById = Readonly<Record<string, KeyedAsk>>;
 
 /** @hime5 oxlint-plugin-decision.settle-jobs.model-asking */
 interface ModelAsking extends Omit<RequestToSend, "bytes" | "keep" | "request"> {
-  readonly model: string;
   readonly holdMs: number;
 }
 
@@ -128,12 +127,9 @@ const giveUp =
 
 const askAll = (asking: ModelAsking, asks: readonly KeyedAsk[]): Settling => {
   const askAgain: Settle = (some) => askAll(asking, some);
-  const { model, provider } = asking;
-  const { windowTokens, wires } = providerNamed(provider);
-  return together(wires({ model, tokens: windowTokens(model) }, asks), (wire) => {
-    const { request, asked, bytes, fits } = wire;
+  return together(wiresFor(asking, asks), ({ request, asked, bytes, fits }) => {
     if (!fits) {
-      const cause = { kind: "exceeds-window", model } as const;
+      const cause = { kind: "exceeds-window", model: asking.model } as const;
       return giveBack(asking, Rec.values(asked), { kind: "failed", cause });
     }
     const toSend = { ...asking, request, bytes, keep: keepIn(asking, asked) };

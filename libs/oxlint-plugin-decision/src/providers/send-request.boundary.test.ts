@@ -6,7 +6,8 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
 
 import { AppContexts } from "./app-context.ts";
-import { providerNamed, sendRequest } from "./index.ts";
+import { providerNamed } from "./decision-model.ts";
+import { sendRequest } from "./index.ts";
 import type { WireRequest } from "./wire.ts";
 
 /** @hime5 oxlint-plugin-decision.test.send-request.unauthorized */
@@ -18,9 +19,11 @@ const KEY = "sk-or-test";
 /** @hime5 oxlint-plugin-decision.test.send-request.answers */
 const ANSWERS = { first: { type: "noul", noul: 0.95 }, second: { type: "refusal" } };
 
+/** @hime5 oxlint-plugin-decision.test.send-request.model */
+const MODEL = "typesafe/jev-1.16";
+
 /** @hime5 oxlint-plugin-decision.test.send-request.wire */
 const WIRE: WireRequest = {
-  model: "typesafe/jev-1.16",
   state: { snippets: { main: "const value = 1;" } },
   questions: {
     first: { type: "noul", instructions: "Is it bad?" },
@@ -84,9 +87,10 @@ const askWith = Effect.fn(function* askWith(key: string) {
     OPENROUTER_API_KEY: key,
   });
   const endpoint = yield* providerNamed("openrouter").endpoint.parse(provider);
-  return yield* sendRequest({ provider: "openrouter", endpoint, cwd: "." }, WIRE).pipe(
-    Effect.provideService(ConfigProvider.ConfigProvider, provider),
-  );
+  return yield* sendRequest(
+    { provider: "openrouter", model: MODEL, endpoint, cwd: "." },
+    WIRE,
+  ).pipe(Effect.provideService(ConfigProvider.ConfigProvider, provider));
 });
 
 /** @hime5 oxlint-plugin-decision.test.send-request.sends-bearer */
@@ -96,7 +100,7 @@ const sendsBearer = Effect.gen(function* check() {
   deepStrictEqual(response, { model: "typesafe/jev-1.16-20260917", answers: ANSWERS });
   const logged = yield* Ref.get(calls);
   deepStrictEqual(logged, [
-    { url: "/api/v1/decisions", authorization: `Bearer ${KEY}`, model: WIRE.model },
+    { url: "/api/v1/decisions", authorization: `Bearer ${KEY}`, model: MODEL },
   ]);
 });
 

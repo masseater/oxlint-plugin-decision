@@ -39,11 +39,11 @@ const decodeBody = Schema.decodeOption(Schema.fromJsonString(Schema.Unknown));
 const responseIn = (
   body: unknown,
   reply: SystemOneCall["reply"],
-  asked: string,
+  askedModel: string,
 ): Effect.Effect<DecisionResponse, Schema.SchemaError> => {
   if (reply === "enveloped") {
     return Effect.map(decodeEnvelope(body), ({ result: { answers } }) => ({
-      model: asked,
+      model: askedModel,
       answers,
     }));
   }
@@ -51,7 +51,7 @@ const responseIn = (
     model: pipe(
       Option.fromUndefinedOr(model),
       Option.filter(Str.isNonEmpty),
-      Option.getOrElse(() => asked),
+      Option.getOrElse(() => askedModel),
     ),
     answers,
   }));
@@ -66,7 +66,7 @@ const statusIn = (body: unknown, status: number): number =>
 const readResponse = Effect.fn(function* readResponse(
   response: HttpClientResponse.HttpClientResponse,
   reply: SystemOneCall["reply"],
-  asked: string,
+  askedModel: string,
 ) {
   const text = yield* Effect.mapError(response.text, networkFailure);
   const body = Option.getOrNull(decodeBody(text));
@@ -74,7 +74,7 @@ const readResponse = Effect.fn(function* readResponse(
     const status = statusIn(body, response.status);
     return yield* Effect.fail(httpFailure({ response, status, text, body }));
   }
-  return yield* Effect.mapError(responseIn(body, reply, asked), ({ message }) =>
+  return yield* Effect.mapError(responseIn(body, reply, askedModel), ({ message }) =>
     failedBecause({ kind: "invalid-response", message }),
   );
 });
@@ -83,6 +83,7 @@ const readResponse = Effect.fn(function* readResponse(
 export const sendSystemOne = (
   { url, model, token, headers, reply }: SystemOneCall,
   request: WireRequest,
+  askedModel: string,
 ): Effect.Effect<DecisionResponse, SendFailure, HttpClient.HttpClient> =>
   HttpClientRequest.post(url).pipe(
     HttpClientRequest.bearerToken(token),
@@ -94,5 +95,5 @@ export const sendSystemOne = (
     }),
     HttpClient.execute,
     Effect.mapError(networkFailure),
-    Effect.flatMap((response) => readResponse(response, reply, request.model)),
+    Effect.flatMap((response) => readResponse(response, reply, askedModel)),
   );

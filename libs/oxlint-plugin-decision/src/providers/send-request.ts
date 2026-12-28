@@ -11,15 +11,16 @@ import type { WireRequest } from "./wire.ts";
 /** @hime5 oxlint-plugin-decision.send-request.destination */
 interface Destination extends Route {
   readonly provider: ProviderName;
+  readonly model: string;
 }
 
 /** @internal */
 export const sendRequest = Effect.fn(function* sendRequest(
-  { provider, ...route }: Destination,
+  { provider, model, ...route }: Destination,
   request: WireRequest,
 ) {
-  const call = yield* Effect.mapError(providerNamed(provider).call(route, request.model), (error) =>
+  const call = yield* Effect.mapError(providerNamed(provider).call(route, model), (error) =>
     failedBecause({ kind: "unconfigured", message: reasonOf(error) }),
   );
-  return yield* sendSystemOne(call, request);
+  return yield* sendSystemOne(call, request, model);
 });
