@@ -27,7 +27,7 @@ type Places = ReadonlyMap<Judged, Place>;
 /** @hime5 oxlint-plugin-decision.locate.search */
 interface Search {
   readonly violation: Violation;
-  readonly location: Option.Option.Value<Match["rule"]["location"]>;
+  readonly locationQuestion: Option.Option.Value<Match["rule"]["locationQuestion"]>;
   readonly within: LineRange;
   readonly asked: readonly SettledAsk[];
 }
@@ -42,14 +42,19 @@ interface SearchStep extends Search {
 type Found = readonly [Judged, Place];
 
 const searchFor = (violation: Violation): Option.Option<Search> =>
-  violation.match.rule.location.pipe(
-    Option.map((location) => ({ violation, location, within: EVERY_LINE, asked: [] })),
+  violation.match.rule.locationQuestion.pipe(
+    Option.map((locationQuestion) => ({
+      violation,
+      locationQuestion,
+      within: EVERY_LINE,
+      asked: [],
+    })),
   );
 
 const nextStep = (search: Search): SearchStep => {
   const { match } = search.violation;
   const ranges = rangesWithin(match.snippet, search.within);
-  return { ...search, ranges, ask: lineAsk(match, search.location, ranges) };
+  return { ...search, ranges, ask: lineAsk(match, search.locationQuestion, ranges) };
 };
 
 const askedOf = (
@@ -81,13 +86,13 @@ const placeAt = (
 ): Result.Result<Spot, LineRange> => Result.succeed({ loc, noAnswer });
 
 const spotOf = (
-  { violation: { match }, location, ranges }: SearchStep,
+  { violation: { match }, locationQuestion, ranges }: SearchStep,
   settled: Settled,
 ): Result.Result<Spot, LineRange> => {
   if (settled.kind !== "answered") {
     return placeAt(match.loc, Option.some(settled));
   }
-  return Option.match(selectedRange(settled.answer, ranges, location.cutoff), {
+  return Option.match(selectedRange(settled.answer, ranges, locationQuestion.cutoff), {
     onNone: () => placeAt(match.loc),
     onSome: (within) => {
       if (within.start === within.end) {
@@ -102,12 +107,12 @@ const readLine = ([step, settled]: readonly [SearchStep, Settled]): Result.Resul
   Found,
   Search
 > => {
-  const { violation, location, ask } = step;
+  const { violation, locationQuestion, ask } = step;
   const asked = Arr.append(step.asked, { ask, settled });
   return spotOf(step, settled).pipe(
     Result.mapBoth({
       onSuccess: (spot): Found => [violation, { ...spot, asked }],
-      onFailure: (within): Search => ({ violation, location, within, asked }),
+      onFailure: (within): Search => ({ violation, locationQuestion, within, asked }),
     }),
   );
 };

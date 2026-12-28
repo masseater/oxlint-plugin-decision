@@ -21,10 +21,10 @@ export const verdictAsk = (match: Match): Ask =>
 
 export const lineAsk = (
   match: Match,
-  { question: location }: Option.Option.Value<Match["rule"]["location"]>,
+  { question: locationQuestion }: Option.Option.Value<Match["rule"]["locationQuestion"]>,
   ranges: LineRanges,
 ): Ask =>
   askAbout(
     { ...match, snippet: linesText(numberedLines(match.snippet)) },
-    { kind: "line", question: match.rule.question, location, ranges },
+    { kind: "line", question: match.rule.question, locationQuestion, ranges },
   );

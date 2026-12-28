@@ -10,8 +10,8 @@ import type { CheckedRule } from "./rule.ts";
 import { settingsIn } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 
-/** @hime5 oxlint-plugin-decision.resolved-options.resolved-location */
-interface ResolvedLocation {
+/** @hime5 oxlint-plugin-decision.resolved-options.location-question */
+interface LocationQuestion {
   readonly question: string;
   readonly cutoff: number;
 }
@@ -22,7 +22,7 @@ interface ResolvedRule extends Pick<
   "context" | "id" | "message" | "question" | "select" | "target"
 > {
   readonly cutoff: number;
-  readonly location: Option.Option<ResolvedLocation>;
+  readonly locationQuestion: Option.Option<LocationQuestion>;
   readonly models: readonly ModelRef[];
 }
 
@@ -37,11 +37,11 @@ const modelRefsOf = (spec: ModelSpec): readonly ModelRef[] =>
   pipe(Arr.dedupe(Arr.ensure(spec)), Arr.map(modelRefOf), Arr.getSomes);
 
 const resolvedRule = (rule: CheckedRule, model: ModelSpec): ResolvedRule => ({
-  ...Struct.omit(rule, ["cutoffOffset", "env", "letTheModelReadTheWholeFile", "model"]),
+  ...Struct.omit(rule, ["cutoffOffset", "env", "letTheModelReadTheWholeFile", "location", "model"]),
   cutoff: cutoffOf(rule.cutoffOffset),
-  location: Option.map(
+  locationQuestion: Option.map(
     Option.fromUndefinedOr(rule.location),
-    ({ question, cutoffOffset }): ResolvedLocation => ({
+    ({ question, cutoffOffset }): LocationQuestion => ({
       question,
       cutoff: cutoffOf(cutoffOffset),
     }),
