@@ -73,45 +73,10 @@ const perModel = Effect.fn(function* test() {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.project.around */
-const AROUND =
-  "const before = 1;\nfunction handler() {\n  console.log(user.email, user.phone);\n}\n";
-
-/** @hime5 oxlint-plugin-decision.test.project.around-lines */
-const AROUND_LINES = "L2| function handler() {\nL3|   console.log(user.email, user.phone);\nL4| }";
-
-const contextSent = Effect.fn(function* contextSent(context: object, source: string) {
-  const { env, requests } = yield* fakeProvider(saysYes);
-  const setup = { rules: [{ ...CALL_RULE, letTheModelReadTheWholeFile: true, context }] };
-  yield* lintOnce({ files: { "log.js": source }, setup, env });
-  const received = yield* requests;
-  return pipe(
-    received,
-    Arr.map(({ state }) => state.contexts ?? {}),
-  );
-});
-
-const contexts = Effect.fn(function* test() {
-  const node = yield* contextSent({ scope: "node" }, AROUND);
-  const around = { scope: "lines", before: 1, after: 1 };
-  const file = yield* contextSent({ scope: "file" }, AROUND);
-  const otherNewlines = yield* contextSent(around, Str.replaceAll("\n", "\r")(AROUND));
-  deepStrictEqual(
-    { node, file, otherNewlines },
-    {
-      node: [{}],
-      file: [{ c0: AROUND }],
-      otherNewlines: [{ c0: AROUND_LINES }],
-    },
-  );
-});
-
 layer(nodeServices, { excludeTestServices: true })("linting a project", (it) => {
   it.effect("asks about the match that only one parse of the same text has", askedTwins);
 
   it.effect("sends every match in a file without a cap", uncapped);
 
   it.effect("reports each model's yes as its own diagnostic, one request per model", perModel);
-
-  it.effect("sends the source a rule's context scope asks for", contexts);
 });

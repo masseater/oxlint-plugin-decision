@@ -3,7 +3,7 @@ import { Array as Arr, Match, Number as Num, Option, Predicate, String as Str, p
 
 import type { ResolvedRule, Source, SyntaxNode } from "./match.ts";
 import { FUNCTION_TYPES, snippetNodeFor } from "./nodes.ts";
-import { linesText, numberedLines } from "./numbered-lines.ts";
+import { linesText, numbered } from "./numbered-lines.ts";
 
 type RuleContext = ResolvedRule["context"];
 
@@ -89,13 +89,10 @@ const linesAround = (
   node: SyntaxNode,
   { before = DEFAULT_LINES, after = DEFAULT_LINES }: LinesAround,
 ): string => {
-  const first = sourceCode.getLocFromIndex(startOf(node));
-  return pipe(
-    numberedLines(sourceCode.text),
-    Arr.take(node.loc.end.line + after),
-    Arr.drop(Num.decrement(first.line) - before),
-    linesText,
-  );
+  const { line } = sourceCode.getLocFromIndex(startOf(node));
+  const linesAbove = Math.max(NO_LINE, Num.decrement(line) - before);
+  const shown = sourceCode.lines.slice(linesAbove, node.loc.end.line + after);
+  return linesText(numbered(shown, linesAbove));
 };
 
 const declarationOf = (node: SyntaxNode): SyntaxNode =>

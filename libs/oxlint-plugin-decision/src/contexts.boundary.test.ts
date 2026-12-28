@@ -67,6 +67,12 @@ const CASES = [
     sent: "L1| open;\nL2| log(1);\nL3| close;",
   },
   {
+    name: "the lines that carriage returns end",
+    source: "first;\ropen;\rlog(1);\rclose;\rlast;",
+    context: { scope: "lines", before: 1, after: 1 },
+    sent: "L2| open;\nL3| log(1);\nL4| close;",
+  },
+  {
     name: "the nearest function",
     source: `export const make = ${ARROW};\n`,
     context: { scope: "enclosing", kind: "function" },
