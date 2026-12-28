@@ -45,12 +45,12 @@ oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-la
   state: 45 chars "console.log(\"loaded\", user.email, user.phone)"
   s0: yes=0.95
     Consider only snippet "s0" in state.snippets. Does this call write personal data, such as an email or phone number, to a log or console?
-  verdict: yes 0.95, cutoff 0.90, reported
+  verdict: yes 0.95, cutoff 0.9, reported
 ```
 
-- The first line gives the place, the rule id, the model asked and the model that served it, whether every answer of the record came from the cache, and the time the questions of the whole file took.
+- The first line gives the place where the diagnostic is or would be (in a `.vue`, `.svelte` or `.astro` file, counted from the start of the script block), the rule id, the model asked and the model that served it, whether every answer of the record came from the cache, and the time the questions of the whole file took.
 - `state` is the length and the start of the snippet sent. The model gets all of it.
-- Each question line gives the probabilities returned; `s0_location` is the line question of a rule with `location`, which is asked only when the match breaks the rule.
+- Each question line gives the probabilities returned; `s0_location` is the line question of a rule with `location`, which is asked only when the match breaks the rule. Each question is shown as if it were sent alone, as `s0` and `c0`; a request to Jev that holds several snippets numbers them `s0`, `s1` and so on.
 - `verdict` is the probability of yes compared with the cutoff, then `reported` or `not reported`; `error: <reason>` replaces it when the question got no answer.
 
 JSON records carry the same data as `file`, `line`, `column`, `rule`, `model`, `cutoff`, `durationMs`, `state`, `questions` (`id`, `question`, `probabilities`) and `reported`. A question that was answered adds `served`, `cached` and `yes`, the probability compared with the cutoff; one that was not adds `error`.
@@ -71,10 +71,16 @@ The question got no answer, and the match passes unless the reason is its length
 
 - `timeout`: the answer did not come within `timeoutMs` (default 10000, shared by all rules of one file). Raise `timeoutMs`.
 - `http 401: ...` and similar reasons come from the provider; check the credentials.
+- `network: ... ECONNREFUSED` and similar reasons mean that the provider cannot be reached; the last word is the error code of the connection.
 - `<model> cannot read this much code at once`, and an answer of the provider that says the same: the code is reported until it is split, or until the rule gets a smaller `target` or `context`.
 - `<model> refused to answer` or `<model> gave no valid answer`: the model answered the request but not this question.
 
-When the provider refuses the key, says the credit or budget is spent, or asks for a longer wait than the file has, the plugin sends it nothing for up to a minute, and the questions of the files in between fail for the same reason. When two files in a row get no answer within `timeoutMs`, the plugin sends that provider nothing for ten minutes, and the questions of the files in between fail for the same reason.
+After some failures the plugin stops asking for a while, and the questions of the files in between fail for the same reason:
+
+- The provider refuses the key, or says the credit or budget is spent: nothing is sent to that provider for up to a minute.
+- The provider asks for a longer wait than the file has: nothing is sent to that model for up to a minute.
+- Two files in a row get no answer within `timeoutMs`: nothing is sent to that model for ten minutes.
+- Two files in a row meet a connection that fails twice: nothing is sent to that provider for ten minutes.
 
 Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent. The warning comes once for each reason and names the first file, such as `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: timeout (first in src/a.ts)`. The explain output lists every match without an answer.
 

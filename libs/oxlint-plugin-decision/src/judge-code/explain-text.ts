@@ -3,8 +3,6 @@ import { Array as Arr, Boolean as Bool, Record as Rec, pipe } from "effect";
 
 import { TOOL_NAME } from "#/tool-name.ts";
 
-import { twoDecimals } from "./two-decimals.ts";
-
 /** @hime5 oxlint-plugin-decision.explain-text.explain-question */
 interface ExplainQuestion {
   readonly id: string;
@@ -48,7 +46,7 @@ const probabilitiesText = (probabilities: Readonly<Record<string, number>>): str
     onNonEmpty: (entries) =>
       pipe(
         entries,
-        Arr.map(([label, value]) => `${label}=${twoDecimals(value)}`),
+        Arr.map(([label, value]) => `${label}=${String(value)}`),
         Arr.join(" "),
       ),
   });
@@ -72,7 +70,7 @@ const verdictText = ({ about, outcome }: Explanation): string => {
     onTrue: () => "reported",
     onFalse: () => "not reported",
   });
-  return `yes ${twoDecimals(outcome.yes)}, cutoff ${twoDecimals(about.cutoff)}, ${reported}`;
+  return `yes ${String(outcome.yes)}, cutoff ${String(about.cutoff)}, ${reported}`;
 };
 
 const asText = (explanation: Explanation): string => {

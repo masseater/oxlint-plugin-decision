@@ -4,7 +4,15 @@ import { deepStrictEqual } from "@effect/vitest/utils";
 import { placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, choose, inTurn, no, replying, yes } from "@r_masseater/oxlint-trial/replies";
+import {
+  answering,
+  choose,
+  droppingConnection,
+  inTurn,
+  no,
+  replying,
+  yes,
+} from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -28,6 +36,62 @@ const lateInBetween = Effect.fn(function* test() {
   const run = yield* lintOnce({ files: FILES, setup, env });
   const { length } = yield* asked;
   deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 2, asked: 4 });
+});
+
+const unreachable = Effect.fn(function* test() {
+  const { env, asked } = yield* fakeProvider(droppingConnection);
+  const run = yield* lintOnce({ files: FILES, setup: { rules: [LOG_RULE] }, env });
+  const { length } = yield* asked;
+  deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 0, asked: 4 });
+});
+
+const unreachableOnce = Effect.fn(function* test() {
+  const { env, asked } = yield* fakeProvider((received) => {
+    if (
+      pipe(
+        received.asked,
+        Arr.some(({ snippet }) => snippet === "log(1)"),
+      )
+    ) {
+      return droppingConnection(received);
+    }
+    return saysYes(received);
+  });
+  const run = yield* lintOnce({ files: FILES, setup: { rules: [LOG_RULE] }, env });
+  const { length } = yield* asked;
+  deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 3, asked: 5 });
+});
+
+/** @hime5 oxlint-plugin-decision.test.resting.one-model-rests */
+const ONE_MODEL_RESTS = [
+  { name: "never answers", reply: silent, asked: 2 },
+  {
+    name: "names a wait that is too long",
+    reply: replying({ status: 429, json: {}, headers: { "retry-after": "3600" } }),
+    asked: 1,
+  },
+] as const;
+
+const oneModelRests = Effect.fn(function* test({ reply, asked }: (typeof ONE_MODEL_RESTS)[number]) {
+  const { env, requests } = yield* fakeProvider((received) => {
+    if (received.model === "clef") {
+      return reply(received);
+    }
+    return saysYes(received);
+  });
+  const model = ["cloudflare/@cf/cloudflare/clef", "cloudflare/@cf/cloudflare/clef-flash"];
+  const setup = { model, timeoutMs: 1500, rules: [LOG_RULE] };
+  const run = yield* lintOnce({ files: FILES, setup, env });
+  const received = yield* requests;
+  const toClef = pipe(
+    received,
+    Arr.filter((one) => one.model === "clef"),
+  );
+  deepStrictEqual(
+    { findings: placesIn(run).length, asked: toClef.length },
+    { findings: 4, asked },
+    run.stderr,
+  );
 });
 
 /** @hime5 oxlint-plugin-decision.test.resting.prompt-failures */
@@ -76,6 +140,15 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
   it.effect("that answers between two late files keeps being asked", lateInBetween);
 
   it.effect.each(PROMPT_FAILURES)("that $name in time is asked about every file", failsInTime);
+
+  it.effect("that cannot be reached for two files in a row is asked nothing more", unreachable);
+
+  it.effect("that cannot be reached for one file is asked about the next ones", unreachableOnce);
+
+  it.effect.each(ONE_MODEL_RESTS)(
+    "whose one model $name is asked about every file with the other one",
+    oneModelRests,
+  );
 
   it.effect("that names a long wait is asked again when it is over", afterTheWait);
 });

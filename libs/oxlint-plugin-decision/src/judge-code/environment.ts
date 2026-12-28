@@ -33,7 +33,7 @@ export const unsetEnvOf = (names: readonly string[]): readonly string[] =>
     Arr.filter((name) => Option.isNone(envOf(name))),
   );
 
-export const isSwitchedOff = (): boolean => Option.contains(envOf(SWITCH_ENV), OffWord.enums.off);
+export const isSwitchedOff = (): boolean => Option.exists(envOf(SWITCH_ENV), isOffWord);
 
 export const warnSwitchedOff = (): void => {
   warnOnce("switched-off", `${SWITCH_ENV} is ${OffWord.enums.off}, so no decision model is asked.`);

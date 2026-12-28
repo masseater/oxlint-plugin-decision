@@ -58,7 +58,7 @@ const ID_SUFFIXES = { verdict: "", line: "_location" } as const satisfies Readon
   Record<Ask["about"]["kind"], string>
 >;
 
-export const questionIdAt = ({ about }: Ask, ref: string): string =>
+export const questionIdAt = ({ about }: Ask, ref = ALONE.snippet): string =>
   `${ref}${ID_SUFFIXES[about.kind]}`;
 
 const optionOf = ({ start, end }: LineRange): readonly [choice: string, label: string] =>

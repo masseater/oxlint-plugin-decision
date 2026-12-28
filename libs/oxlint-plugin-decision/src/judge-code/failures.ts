@@ -1,5 +1,5 @@
 import type { Context, Location } from "@oxlint/plugins";
-import { Array as Arr, Record as Rec, pipe } from "effect";
+import { Array as Arr, Record as Rec, String as Str, pipe } from "effect";
 
 import { isOutOfBudget, isTooLong, noAnswerReason } from "#/ask/index.ts";
 import type { NoAnswer } from "#/ask/index.ts";
@@ -52,9 +52,18 @@ const WARNINGS = {
     "the decision model did not answer where a violation is, so it is reported where the code starts",
 } as const satisfies Readonly<Record<Failure["kind"], string>>;
 
-const warnAbout = (filename: string, { kind, noAnswer }: Failure): void => {
-  const warning = `${WARNINGS[kind]}: ${noAnswerReason(noAnswer)}`;
-  warnOnce(warning, `${warning} (first in ${filename})`);
+/** @hime5 oxlint-plugin-decision.failures.request-id */
+const REQUEST_ID = /[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}/giu;
+
+const kindOfFailure = ({ kind, noAnswer }: Failure): string =>
+  `${kind} ${Str.replaceAll(REQUEST_ID, "")(noAnswerReason(noAnswer))}`;
+
+const warnAbout = (filename: string, failure: Failure): void => {
+  const { kind, noAnswer } = failure;
+  warnOnce(
+    kindOfFailure(failure),
+    `${WARNINGS[kind]}: ${noAnswerReason(noAnswer)} (first in ${filename})`,
+  );
 };
 
 const isUnread = ({ kind, noAnswer }: Failure): boolean =>
@@ -78,7 +87,7 @@ export const reportFailures = (
       failures,
       Arr.filter((failure) => !isUnread(failure)),
     ),
-    ({ kind, noAnswer }) => `${kind} ${noAnswerReason(noAnswer)}`,
+    kindOfFailure,
   );
   for (const same of Rec.values(bySameReason)) {
     const first = Arr.headNonEmpty(same);

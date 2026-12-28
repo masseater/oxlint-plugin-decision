@@ -6,4 +6,4 @@ Make no calls other than to decision models. The plugin calls only the Jev famil
 
 When moving the plugin to another provider or platform, do not swap the model for another kind. If the platform has no decision model, ask the owner. Do not write the choice of models into skills or other repository documents. This rule lives in this file.
 
-The tests run the build in `dist/`, so run `vp run -r build` after changing `src/`. `vp run test:live` asks the real providers, with the keys in the environment.
+`vp run test:live` asks the real providers, with the keys in the environment.

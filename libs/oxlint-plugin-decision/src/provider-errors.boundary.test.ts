@@ -81,16 +81,16 @@ const namesTheAskedModel = Effect.fn(function* test(served: object) {
 });
 
 const unreachable = Effect.fn(function* test() {
-  const run = yield* lintOnce({
-    files: FILES,
-    setup: SETUP,
-    env: { TYPESAFE_API_KEY: "key", TYPESAFE_BASE_URL: "http://127.0.0.1:1" },
-  });
+  const { env } = yield* Effect.scoped(fakeProvider(answering(yes)));
+  const { TYPESAFE_BASE_URL: closed = "" } = env;
+  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
   deepStrictEqual(
     { exit: run.exit, warnings: warningsIn(run) },
     {
       exit: "passed",
-      warnings: warningsAbout("network: Transport error (POST http://127.0.0.1:1/v1/systemone)"),
+      warnings: warningsAbout(
+        `network: Transport error (POST ${closed}/v1/systemone): ECONNREFUSED`,
+      ),
     },
   );
 });

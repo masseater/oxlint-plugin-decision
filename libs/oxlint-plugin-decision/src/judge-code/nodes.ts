@@ -11,10 +11,26 @@ const FUNCTION_VALUE_TYPES = ["FunctionExpression", "ArrowFunctionExpression"] a
 /** @hime5 oxlint-plugin-decision.nodes.function-types */
 export const FUNCTION_TYPES = ["FunctionDeclaration", ...FUNCTION_VALUE_TYPES] as const;
 
+/** @hime5 oxlint-plugin-decision.nodes.typed-types */
+export const TYPED_TYPES = [
+  "TSAsExpression",
+  "TSNonNullExpression",
+  "TSSatisfiesExpression",
+  "TSTypeAssertion",
+] as const;
+
 const holdsCode = (statement: SyntaxNode): boolean =>
   Match.value(statement).pipe(
     Match.when({ type: "ExportNamedDeclaration" }, ({ declaration }) =>
-      Predicate.isNotNull(declaration),
+      Option.exists(Option.fromNullishOr(declaration), holdsCode),
+    ),
+    Match.when(
+      { type: "ExportDefaultDeclaration" },
+      ({ declaration }) => declaration.type !== "Identifier",
+    ),
+    Match.when(
+      { type: "TSExportAssignment" },
+      ({ expression }) => expression.type !== "Identifier",
     ),
     Match.when({ type: "ExpressionStatement" }, ({ directive }) => Predicate.isNullish(directive)),
     Match.when(
@@ -45,13 +61,31 @@ interface Holder {
   readonly name: SyntaxNode;
 }
 
+const assignedNameOf = (assigned: SyntaxNode): SyntaxNode => {
+  if (assigned.type === "MemberExpression") {
+    return assigned.property;
+  }
+  return assigned;
+};
+
 const holderOf = (node: SyntaxNode): Option.Option<Holder> =>
   Match.value(node.parent).pipe(
+    Match.when({ type: Match.is(...TYPED_TYPES) }, (typed): Option.Option<Holder> =>
+      holderOf(typed),
+    ),
     Match.when({ type: "VariableDeclarator" }, (holder) =>
       Option.liftPredicate({ node: holder, name: holder.id }, () => holder.init === node),
     ),
-    Match.when({ type: Match.is("Property", "MethodDefinition", "PropertyDefinition") }, (holder) =>
-      Option.liftPredicate({ node: holder, name: holder.key }, () => holder.value === node),
+    Match.when(
+      { type: Match.is("AccessorProperty", "MethodDefinition", "Property", "PropertyDefinition") },
+      (holder) =>
+        Option.liftPredicate({ node: holder, name: holder.key }, () => holder.value === node),
+    ),
+    Match.when({ type: "AssignmentExpression" }, (holder) =>
+      Option.liftPredicate(
+        { node: holder, name: assignedNameOf(holder.left) },
+        () => holder.right === node,
+      ),
     ),
     Match.orElse(() => Option.none<Holder>()),
   );
@@ -79,6 +113,7 @@ const nameNodeOf = (node: SyntaxNode): Option.Option<SyntaxNode> =>
         type: Match.is(
           "ClassDeclaration",
           "ClassExpression",
+          "TSDeclareFunction",
           "TSEnumDeclaration",
           "TSInterfaceDeclaration",
           "TSModuleDeclaration",
@@ -93,9 +128,20 @@ const nameNodeOf = (node: SyntaxNode): Option.Option<SyntaxNode> =>
 export const textOf = ({ sourceCode }: Context, { start, end }: SyntaxNode): string =>
   Str.slice(start, end)(sourceCode.text);
 
+const nameText = (reporter: Context, name: SyntaxNode): string => {
+  if (name.type === "Identifier") {
+    return name.name;
+  }
+  if ("typeAnnotation" in name && Predicate.isNotNullish(name.typeAnnotation)) {
+    const { start } = name.typeAnnotation;
+    return Str.trimEnd(Str.slice(name.start, start)(reporter.sourceCode.text));
+  }
+  return textOf(reporter, name);
+};
+
 const nameIn = (node: SyntaxNode, reporter: Context): string | undefined =>
   nameNodeOf(node).pipe(
-    Option.map((name) => textOf(reporter, name)),
+    Option.map((name) => nameText(reporter, name)),
     Option.getOrUndefined,
   );
 

@@ -25,6 +25,9 @@ const functionRule = defineDecisionRule({
 
 const findsLogs = answering(({ snippet }) => yesIf(Str.includes("user.email")(snippet)));
 
+/** @hime5 oxlint-plugin-decision.test.selection.statement-rule */
+const STATEMENT_RULE = { id: "any-statement", question: "Does this code log?" };
+
 const snippetsSent = Effect.fn(function* snippetsSent(name: string, text: string, rule: object) {
   const { env, requests } = yield* fakeProvider(findsLogs);
   const run = yield* lintOnce({ files: { [name]: text }, setup: { rules: [rule] }, env });
@@ -59,6 +62,57 @@ const byName = Effect.fn(function* test() {
     "computeSum() { return 4; }",
     "computeTax = () => 2",
     "function computeTotal() { return 1; }",
+  ]);
+});
+
+/** @hime5 oxlint-plugin-decision.test.selection.typed */
+const TYPED = `const Card: React.FC<Props> = () => null;
+const load = (async () => {}) satisfies Load;
+const save = <Save>(() => {})!;
+exports.find = function () {};
+kept = () => 2;
+class Door { accessor open = () => 1; }
+let first : One = one;
+let held!: Held;
+const { left, right }: Sides = sides;
+const [top]: Pair = pair;
+declare function parse(text: string): Tree;
+export function parse(text: number): Tree;
+`;
+
+const byTypedName = Effect.fn(function* test() {
+  const rule = defineDecisionRule({
+    ...functionRule,
+    select: (_node, { name = "" }): boolean =>
+      ["Card", "load", "save", "find", "kept", "open"].includes(name),
+  });
+  const { run, snippets } = yield* snippetsSent("typed.ts", TYPED, rule);
+  strictEqual(run.exit, "passed", outputOf(run));
+  deepStrictEqual(snippets, [
+    "Card: React.FC<Props> = () => null",
+    "accessor open = () => 1;",
+    "exports.find = function () {}",
+    "kept = () => 2",
+    "load = (async () => {}) satisfies Load",
+    "save = <Save>(() => {})!",
+  ]);
+});
+
+const byTypedStatement = Effect.fn(function* test() {
+  const rule = defineDecisionRule({
+    ...STATEMENT_RULE,
+    select: (_node, { name = "" }): boolean =>
+      ["Card", "first", "held", "{ left, right }", "[top]", "parse"].includes(name),
+  });
+  const { snippets } = yield* snippetsSent("typed.ts", TYPED, rule);
+  deepStrictEqual(snippets, [
+    "const Card: React.FC<Props> = () => null;",
+    "const [top]: Pair = pair;",
+    "const { left, right }: Sides = sides;",
+    "declare function parse(text: string): Tree;",
+    "export function parse(text: number): Tree;",
+    "let first : One = one;",
+    "let held!: Held;",
   ]);
 });
 
@@ -127,6 +181,9 @@ export type Seven = 7;
 enum Eight { One }
 namespace Nine { export const nine = 9; }
 export default function ten() {}
+export default one;
+import Twelve = Nine.Twelve;
+export import Thirteen = Nine.Thirteen;
 if (one) { four(); }
 @Eleventh()
 export class Eleven {}
@@ -161,9 +218,6 @@ const UNNAMED_STATEMENTS: ReadonlySet<string> = new Set([
   "one.two = 1;",
   "run();",
 ]);
-
-/** @hime5 oxlint-plugin-decision.test.selection.statement-rule */
-const STATEMENT_RULE = { id: "any-statement", question: "Does this code log?" };
 
 const byStatement = Effect.fn(function* test() {
   const { run, snippets } = yield* snippetsSent("statements.ts", STATEMENTS, STATEMENT_RULE);
@@ -200,6 +254,10 @@ const refusesNonFunction = Effect.fn(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("choosing what to ask about", (it) => {
   it.effect("asks only about functions the selector picks by name", byName);
+
+  it.effect("names a function without its type, however it is stored", byTypedName);
+
+  it.effect("names a statement without the type of what it declares", byTypedStatement);
 
   it.effect("asks only about calls the selector picks from the AST", byCallee);
 

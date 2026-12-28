@@ -60,15 +60,15 @@ Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` pr
 
 `target` decides which nodes become matches; without it, the rule asks about each top-level statement. Each match is sent in full. Each match is one question to the model, and questions about the same code with the same `context` share a request.
 
-| `target`              | Nodes asked about                                                                                                                         | Reported at                     |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `statement` (default) | each statement at the top level of the file, such as a declaration with everything in it; imports, re-exports and directives are left out | the first line of the statement |
-| `function`            | function declarations, function expressions, arrow functions                                                                              | the first line of the function  |
-| `call`                | call expressions (`f()`, `a.b()`); `new X()` is not a call target                                                                         | the whole call                  |
-| `jsx`                 | JSX elements                                                                                                                              | the opening tag                 |
-| `file`                | the whole file; needs `letTheModelReadTheWholeFile: true`                                                                                 | line 1                          |
+| `target`              | Nodes asked about                                                                                                                                                   | Reported at                     |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `statement` (default) | each statement at the top level of the file, such as a declaration with everything in it; imports, exports of a name declared elsewhere and directives are left out | the first line of the statement |
+| `function`            | function declarations, function expressions, arrow functions                                                                                                        | the first line of the function  |
+| `call`                | call expressions (`f()`, `a.b()`); `new X()` is not a call target                                                                                                   | the whole call                  |
+| `jsx`                 | JSX elements                                                                                                                                                        | the opening tag                 |
+| `file`                | the whole file; needs `letTheModelReadTheWholeFile: true`                                                                                                           | line 1                          |
 
-For a function stored in a variable, a property or a class member, the snippet includes the name that holds it, so a question about the function's name works for `const getUser = async () => {}` too.
+For a function stored in a variable, a property or a class member, the snippet includes the name that holds it, so a question about the function's name works for `const getUser = async () => {}` and `exports.getUser = async () => {}` too.
 
 Pick the smallest target that holds the problem. A larger one costs more tokens, is asked again after every change inside it, and hides the problem from the model among other code. A rule that needs the whole file, as `target: "file"` or as `context: { scope: "file" }`, must also set `letTheModelReadTheWholeFile: true`, or the run stops.
 
@@ -109,9 +109,11 @@ defineDecisionRule({
 By default the model sees only the match. `context` adds surrounding source, which the request marks as background for understanding the snippet:
 
 - `{ scope: "lines", before, after }`: numbered lines around the match, 5 before and 5 after by default.
-- `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, class or block; the top-level statement that holds the match when there is none.
+- `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, with the name that holds it, class or block. When there is none, it is the top-level statement that holds the match, and nothing when that statement is only the match.
 - `{ scope: "file" }`: the whole file; needs `letTheModelReadTheWholeFile: true`.
-- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. Nothing is above a whole file, so `target: "file"` does not take it. A comment that ends a line of other code belongs to that code and is not sent. Use it for rules that compare a comment with the code it describes.
+- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. For a call or a function it is also the comment above the declaration, assignment, `await` or `return` that starts with it. A comment that ends a line of other code belongs to that code, one with an empty line below it belongs to no code, and neither is sent. A comment in braces between JSX children is not read. Use it for rules that compare a comment with the code it describes.
+
+Nothing is around a whole file, so `target: "file"` takes no `context`.
 
 ### Point at a line inside the match with `location`
 
@@ -164,7 +166,7 @@ defineDecisionRule({
 });
 ```
 
-Set `OXLINT_PLUGIN_DECISION=off` to switch every rule of the plugin off at once: no decision model is asked, the plugin warns `OXLINT_PLUGIN_DECISION is off, so no decision model is asked`, and the run passes.
+Set `OXLINT_PLUGIN_DECISION` to `off`, `no`, `false` or `0` to switch every rule of the plugin off at once: no decision model is asked, the plugin warns `OXLINT_PLUGIN_DECISION is off, so no decision model is asked`, and the run passes.
 
 ## Common Mistakes
 
@@ -198,7 +200,7 @@ The options reject unknown fields (`Expected no excess property`), and a key in 
 
 ### MEDIUM: Values the plugin refuses
 
-The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, a rule shows the model the whole file without `letTheModelReadTheWholeFile: true`, a rule with `target: "file"` sets `context: { scope: "comment" }`, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`).
+The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, a rule shows the model the whole file without `letTheModelReadTheWholeFile: true`, a rule with `target: "file"` sets a `context`, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`).
 
 ### MEDIUM: Missing credentials look like a clean run
 

@@ -81,7 +81,7 @@ When the `CI` environment variable is set, the plugin asks no model and every ru
 - `ci: "fail"` asks in CI, and fails the run when the credentials are missing or a question gets no answer. An answer that says the credit or budget is spent only warns.
 - `ci: "skip"` asks in CI, and only warns about those questions, as every run outside CI does. The code they ask about passes.
 
-To run a rule only where an environment variable is set, give it `env: ["NAME"]`. To ask no model for any rule, set `OXLINT_PLUGIN_DECISION=off`.
+To run a rule only where an environment variable is set, give it `env: ["NAME"]`. To ask no model for any rule, set `OXLINT_PLUGIN_DECISION` to `off`, `no`, `false` or `0`.
 
 ## Use another model
 

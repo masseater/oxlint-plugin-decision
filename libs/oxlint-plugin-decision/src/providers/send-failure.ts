@@ -1,5 +1,5 @@
-import { includesAny } from "@r_masseater/quinvaro";
-import { Array as Arr, Duration, Match, Option, Result, Schema, pipe } from "effect";
+import { includesAny, reasonOf } from "@r_masseater/quinvaro";
+import { Array as Arr, Duration, Match, Option, Predicate, Result, Schema, pipe } from "effect";
 import { Headers } from "effect/http";
 import type { HttpClientResponse } from "effect/http";
 
@@ -17,15 +17,11 @@ const STATUS = {
   firstServerError: 500,
 } as const;
 
-/** @hime5 oxlint-plugin-decision.send-failure.budget-statuses */
-const BUDGET_STATUSES: ReadonlySet<number> = new Set([
-  STATUS.paymentRequired,
-  STATUS.forbidden,
-  STATUS.tooManyRequests,
-]);
-
 /** @hime5 oxlint-plugin-decision.send-failure.budget-words */
 const BUDGET_WORDS = /^.*(?:credit|budget|spend limit|allocation)/iu;
+
+/** @hime5 oxlint-plugin-decision.send-failure.key-limit-words */
+const KEY_LIMIT_WORDS = /^.*key limit exceeded/iu;
 
 /** @hime5 oxlint-plugin-decision.send-failure.message-separator */
 const MESSAGE_SEPARATOR = "; ";
@@ -52,6 +48,11 @@ export interface SendFailure {
   readonly cause: NoAnswerCause;
   readonly retryAfterMs: Option.Option<number>;
 }
+
+/** @hime5 oxlint-plugin-decision.send-failure.coded */
+const Coded = Schema.Struct({ code: Schema.String });
+
+const decodeCoded = Schema.decodeUnknownOption(Coded);
 
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
 
@@ -90,8 +91,24 @@ export const failedBecause = (cause: NoAnswerCause): SendFailure => ({
   retryAfterMs: Option.none(),
 });
 
-export const networkFailure = ({ message }: Readonly<{ message: string }>): SendFailure =>
-  failedBecause({ kind: "network", message });
+const rootOf = (error: unknown): unknown => {
+  if (Predicate.hasProperty(error, "cause") && Predicate.isNotNullish(error.cause)) {
+    return rootOf(error.cause);
+  }
+  return error;
+};
+
+const rootReasonOf = (root: unknown): string =>
+  Option.match(decodeCoded(root), {
+    onNone: () => reasonOf(root),
+    onSome: ({ code }) => code,
+  });
+
+export const networkFailure = (error: Readonly<Error>): SendFailure =>
+  failedBecause({
+    kind: "network",
+    message: `${error.message}: ${pipe(error, rootOf, rootReasonOf)}`,
+  });
 
 const retryAfterOf = ({
   headers,
@@ -114,11 +131,17 @@ interface FailedResponse {
   readonly body: unknown;
 }
 
+const isBudgetSpent = (status: number, message: string): boolean =>
+  status === STATUS.paymentRequired ||
+  (status === STATUS.forbidden && KEY_LIMIT_WORDS.test(message)) ||
+  ((status === STATUS.forbidden || status === STATUS.tooManyRequests) &&
+    BUDGET_WORDS.test(message));
+
 const kindOf = (status: number, message: string, text: string): HttpCause["kind"] => {
   if (status === STATUS.unauthorized) {
     return "unauthorized";
   }
-  if (BUDGET_STATUSES.has(status) && BUDGET_WORDS.test(message)) {
+  if (isBudgetSpent(status, message)) {
     return "out-of-budget";
   }
   if (isBusy(status)) {

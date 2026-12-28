@@ -51,6 +51,12 @@ const afterADrop = Effect.fn(function* test() {
   deepStrictEqual({ ...seen, stderr: run.stderr }, { findings: 1, requests: 2, stderr: "" });
 });
 
+const afterAnOverloadAndADrop = Effect.fn(function* test() {
+  const reply = yield* inTurn([overloaded, droppingConnection], answering(yes));
+  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
+  deepStrictEqual({ ...seen, stderr: run.stderr }, { findings: 1, requests: 3, stderr: "" });
+});
+
 const afterEveryDrop = Effect.fn(function* test() {
   const { run, seen } = yield* lintOneCall({ reply: droppingConnection, timeoutMs: 20_000 });
   deepStrictEqual(seen, { findings: 0, requests: 2 });
@@ -123,6 +129,11 @@ const givesUp = Effect.fn(function* test({ status, message, findings }: (typeof 
 
 layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
   it.effect("that drops a connection is asked again", afterADrop);
+
+  it.effect(
+    "that drops a connection after it was overloaded is asked again",
+    afterAnOverloadAndADrop,
+  );
 
   it.effect("that drops the connection again is given up", afterEveryDrop);
 

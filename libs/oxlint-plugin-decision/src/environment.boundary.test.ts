@@ -78,6 +78,11 @@ const switchedOff = Effect.fn(function* test({ env, setup }: (typeof WHENEVER)[n
   deepStrictEqual({ exit: run.exit, requests, stderr: run.stderr }, SWITCHED_OFF);
 });
 
+const switchedOffBy = Effect.fn(function* test(word: string) {
+  const { run, requests } = yield* lintWith({ OXLINT_PLUGIN_DECISION: word });
+  deepStrictEqual({ exit: run.exit, requests, stderr: run.stderr }, SWITCHED_OFF);
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.needs-a-variable */
 const NEEDS_VARIABLES = { rules: [{ ...LOG_RULE, env: ["FIRST_NEED", "SECOND_NEED"] }] };
 
@@ -126,7 +131,12 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
 
   it.effect.each(WHENEVER)("is not asked $name when the plugin is off", switchedOff);
 
-  it.effect.each(["", "on", "0", "OFF"])("is asked when OXLINT_PLUGIN_DECISION is %j", (value) =>
+  it.effect.each(["OFF", "0", "false", "no"])(
+    "is not asked when OXLINT_PLUGIN_DECISION is %s",
+    switchedOffBy,
+  );
+
+  it.effect.each(["", "on", "1"])("is asked when OXLINT_PLUGIN_DECISION is %j", (value) =>
     isAsked({ OXLINT_PLUGIN_DECISION: value }),
   );
 
@@ -199,6 +209,7 @@ const BROKEN_KEYS = [
   { name: "TYPESAFE_API_KEY", model: "typesafe/jev-latest" },
   { name: "OPENROUTER_API_KEY", model: "openrouter/acme/decider" },
   { name: "CLOUDFLARE_API_TOKEN", model: "cloudflare/@cf/cloudflare/clef-flash" },
+  { name: "CLOUDFLARE_AI_GATEWAY_ID", model: "cloudflare/@cf/cloudflare/clef-flash" },
 ] as const;
 
 const namesTheBrokenKey = Effect.fn(function* test({ name, model }: (typeof BROKEN_KEYS)[number]) {

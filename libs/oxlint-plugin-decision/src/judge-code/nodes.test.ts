@@ -74,6 +74,7 @@ const NAMING_HOLDERS: readonly Omit<Held, "value">[] = [
   { open: "const ", name: "held = ", close: ";" },
   { open: "run({ ", name: "held: ", close: " });" },
   { open: "class One { ", name: "held = ", close: " }" },
+  { open: "(", name: "one.held = ", close: ");" },
 ];
 
 /** @hime5 oxlint-plugin-decision.test.nodes.other-holders */
@@ -276,7 +277,7 @@ oracleProperty<Held, string>({
   owns: ["src/judge-code/nodes.ts#snippetNodeFor"],
   law: {
     statement:
-      "A function without a name of its own is sent together with the variable, property or method that holds it as its value, and any other node is sent alone.",
+      "A function without a name of its own is sent together with the variable, property, method or assignment that holds it as its value, and any other node is sent alone.",
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "The holders and the nodes listed in this file.",
   },

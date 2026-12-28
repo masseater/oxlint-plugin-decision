@@ -169,7 +169,7 @@ oracleProperty<readonly Step[], readonly string[]>({
   owns: ["src/serve-decisions/shut-out-rests.ts#makeShutOutRests"],
   law: {
     statement:
-      "A provider that refuses the key, says the budget is spent or names a wait that is too long is left alone for as long as it asks for and never longer than a minute, and what would have been asked meanwhile fails for the same reason. After that it is asked again.",
+      "A provider that refuses the key or says the budget is spent, and a model whose provider names a wait that is too long, is left alone for as long as it asks for and never longer than a minute, and what would have been asked meanwhile fails for the same reason. After that it is asked again.",
     authority: "libs/oxlint-plugin-decision/skills/tune-decision-rules/SKILL.md",
     limits: "Up to twelve requests to two providers.",
   },
