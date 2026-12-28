@@ -4,6 +4,7 @@ import { reasonOf } from "@r_masseater/quinvaro";
 import {
   Context,
   Effect,
+  Equal,
   Exit,
   FileSystem,
   Layer,
@@ -21,7 +22,7 @@ import { SqlClient, SqlError } from "effect/sql";
 
 import { nowMs } from "#/now-ms.ts";
 
-import { LAYOUT, databaseIn, folderIn, hasLayout } from "./database.ts";
+import { databaseIn, folderIn, hasLayout, layOut } from "./database.ts";
 
 /** @hime5 oxlint-plugin-decision.shelf.native-wait */
 const NATIVE_WAIT = "20 millis";
@@ -44,11 +45,8 @@ const CORRUPT = 11;
 /** @hime5 oxlint-plugin-decision.shelf.not-a-database */
 const NOT_A_DATABASE = 26;
 
-/** @hime5 oxlint-plugin-decision.shelf.side-files */
+/** @hime5 oxlint-plugin-decision.shelf.database-files */
 const DATABASE_FILES: readonly string[] = ["", "-wal", "-shm"];
-
-/** @hime5 oxlint-plugin-decision.shelf.old-tables */
-const TABLES: readonly string[] = ["effect_key_value_store", "answers", "asking"];
 
 /** @hime5 oxlint-plugin-decision.shelf.sqlite-cause */
 const SqliteCause = Schema.Struct({ errcode: Schema.Int });
@@ -72,7 +70,12 @@ export type StoreServices = FileSystem.FileSystem | Path.Path;
 /** @hime5 oxlint-plugin-decision.shelf.state */
 type ShelfState =
   | { readonly kind: "closed" }
-  | { readonly kind: "open"; readonly sql: SqlClient.SqlClient; readonly scope: Scope.Closeable }
+  | {
+      readonly kind: "open";
+      readonly file: Option.Option<string>;
+      readonly sql: SqlClient.SqlClient;
+      readonly scope: Scope.Closeable;
+    }
   | { readonly kind: "resting"; readonly until: number };
 
 /**
@@ -101,18 +104,6 @@ const isBroken = (error: StoreError): boolean =>
     return code === CORRUPT || code === NOT_A_DATABASE;
   });
 
-const layOut = Effect.fnUntraced(function* layOut(sql: SqlClient.SqlClient) {
-  if (yield* hasLayout(sql)) {
-    return;
-  }
-  for (const table of TABLES) {
-    yield* sql`DROP TABLE IF EXISTS ${sql(table)}`;
-  }
-  yield* sql`CREATE TABLE answers (key TEXT PRIMARY KEY, model TEXT NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID`;
-  yield* sql`CREATE TABLE asking (key TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID`;
-  yield* sql.unsafe(`PRAGMA user_version = ${String(LAYOUT)}`);
-});
-
 const connect = Effect.fnUntraced(function* connect(cwd: string, scope: Scope.Closeable) {
   const context = yield* Layer.buildWithScope(
     SqliteClient.layer({ filename: databaseIn(cwd), busyTimeout: NATIVE_WAIT }),
@@ -126,6 +117,12 @@ const connect = Effect.fnUntraced(function* connect(cwd: string, scope: Scope.Cl
   return sql;
 });
 
+const fileIn = Effect.fnUntraced(function* fileIn(cwd: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const info = yield* fs.stat(databaseIn(cwd)).pipe(Effect.option);
+  return info.pipe(Option.map(({ dev, ino }) => `${String(dev)}/${String(Option.getOrNull(ino))}`));
+});
+
 const openShelf = Effect.fnUntraced(function* openShelf({ cwd, state }: Shelf) {
   const fs = yield* FileSystem.FileSystem;
   yield* fs.makeDirectory(folderIn(cwd), { recursive: true });
@@ -133,7 +130,8 @@ const openShelf = Effect.fnUntraced(function* openShelf({ cwd, state }: Shelf) {
   const sql = yield* connect(cwd, scope).pipe(
     Effect.onError((cause) => Scope.close(scope, Exit.failCause(cause))),
   );
-  MutableRef.set(state, { kind: "open", sql, scope });
+  const file = yield* fileIn(cwd);
+  MutableRef.set(state, { kind: "open", file, sql, scope });
   return sql;
 });
 
@@ -174,23 +172,31 @@ const removeBroken = Effect.fnUntraced(function* removeBroken(cwd: string) {
   }
 });
 
-type Work<Value> = (sql: SqlClient.SqlClient) => Effect.Effect<Value, SqlError.SqlError>;
+const repair = (cwd: string): Effect.Effect<unknown, StoreError, StoreServices> =>
+  once({ in: folderIn(cwd), name: "repair" }, removeBroken(cwd)).pipe(
+    Effect.catchDefect(() => Effect.void),
+  );
+
+/** @internal */
+export type Work<Value> = (sql: SqlClient.SqlClient) => Effect.Effect<Value, SqlError.SqlError>;
 
 interface Use<Value> {
   readonly work: Work<Value>;
   readonly patienceMs: number;
 }
 
-const connectionTo = (
-  shelf: Shelf,
-): Effect.Effect<SqlClient.SqlClient, StoreError, StoreServices> =>
-  Effect.suspend(() => {
-    const state = MutableRef.get(shelf.state);
-    if (state.kind === "open") {
-      return Effect.succeed(state.sql);
-    }
-    return openShelf(shelf);
-  });
+const connectionTo = Effect.fnUntraced(function* connectionTo(shelf: Shelf) {
+  const state = MutableRef.get(shelf.state);
+  if (state.kind !== "open") {
+    return yield* openShelf(shelf);
+  }
+  const file = yield* fileIn(shelf.cwd);
+  if (Option.isSome(file) && Equal.equals(file, state.file)) {
+    return state.sql;
+  }
+  yield* closeShelf(shelf);
+  return yield* openShelf(shelf);
+});
 
 const patiently = <Value>(
   shelf: Shelf,
@@ -206,7 +212,7 @@ const afresh =
     Effect.gen(function* again() {
       yield* closeShelf(shelf);
       if (isBroken(error)) {
-        yield* once({ in: folderIn(shelf.cwd), name: "repair" }, removeBroken(shelf.cwd));
+        yield* repair(shelf.cwd);
       }
       return yield* patiently(shelf, use);
     });

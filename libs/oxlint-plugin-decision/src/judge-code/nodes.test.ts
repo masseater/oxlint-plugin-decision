@@ -5,8 +5,8 @@ import { Array as Arr, Option, Record as Rec, String as Str, Struct, pipe } from
 import { constantFrom, nat, record } from "fast-check";
 import { RuleTester } from "oxlint/plugins-dev";
 
-import type { ResolvedRule, SelectedNode } from "./match.ts";
-import { TARGET_NODE_TYPES, reportLocOf, snippetNodeFor, textOf } from "./nodes.ts";
+import type { ResolvedRule, SyntaxNode } from "./match.ts";
+import { TARGET_NODE_TYPES, matchedNodes, reportLocOf, snippetNodeFor, textOf } from "./nodes.ts";
 
 type Target = ResolvedRule["target"];
 
@@ -29,13 +29,24 @@ const MOST_LINES = 6;
 const MOST_COLUMNS = 40;
 
 /** @hime5 oxlint-plugin-decision.test.nodes.line-terminators */
-const LINE_TERMINATORS: readonly string[] = ["\n", "\r", "\r\n", "\u2028", "\u2029"];
+const LINE_TERMINATORS = {
+  "line feed": "\n",
+  "carriage return": "\r",
+  "carriage return and line feed": "\r\n",
+  "line separator": "\u2028",
+  "paragraph separator": "\u2029",
+} as const;
+
+type Terminator = keyof typeof LINE_TERMINATORS;
+
+const TERMINATORS = Struct.keys(LINE_TERMINATORS);
 
 /** @hime5 oxlint-plugin-decision.test.nodes.blocks */
 const BLOCKS = {
   function: ["function held() {", "}"],
   call: ["run(", "1,", ")"],
   jsx: ["<p>", "text", "</p>;"],
+  statement: ["const held = [", "1,", "];"],
   file: ["run();", "// end"],
 } as const satisfies Readonly<Record<Target, readonly string[]>>;
 
@@ -47,7 +58,7 @@ interface Placed {
   readonly target: Target;
   readonly before: number;
   readonly column: number;
-  readonly terminator: string;
+  readonly terminator: Terminator;
 }
 
 /** @hime5 oxlint-plugin-decision.test.nodes.held */
@@ -114,13 +125,13 @@ const runNow = (_name: string, run: () => unknown): void => {
 const readNodes = <Value>(
   code: string,
   types: readonly string[],
-  read: (context: Context, node: SelectedNode) => Value,
+  read: (context: Context, node: SyntaxNode) => Value,
 ): readonly Value[] => {
   const values: Value[] = [];
   RuleTester.describe = runNow;
   RuleTester.it = runNow;
   const create = (context: Context): VisitorWithHooks => {
-    const visit = (node: SelectedNode): void => {
+    const visit = (node: SyntaxNode): void => {
       values.push(read(context, node));
     };
     return pipe(
@@ -143,8 +154,9 @@ const spanOf = (line: number, column: number, width: number): Location => ({
 });
 
 const codeOf = ({ target, before, column, terminator }: Placed): string => {
-  const block = pipe(BLOCKS[target], Arr.join(terminator));
-  return `${Str.repeat(before)(`// before${terminator}`)}${Str.repeat(column)(" ")}${block}`;
+  const ending = LINE_TERMINATORS[terminator];
+  const block = pipe(BLOCKS[target], Arr.join(ending));
+  return `${Str.repeat(before)(`// before${ending}`)}${Str.repeat(column)(" ")}${block}`;
 };
 
 const underlinedOf = (plan: Placed): Location => {
@@ -153,11 +165,12 @@ const underlinedOf = (plan: Placed): Location => {
   const [first] = BLOCKS[target];
   switch (target) {
     case "function":
+    case "statement":
     case "jsx": {
       return spanOf(line, column, first.length);
     }
     case "file": {
-      const [top] = Str.split(codeOf(plan), plan.terminator);
+      const [top] = Str.split(codeOf(plan), LINE_TERMINATORS[plan.terminator]);
       return spanOf(ONE, START, top.length);
     }
     case "call": {
@@ -186,6 +199,10 @@ const sentWith = ({ open, name, value, close }: Held): string => {
   );
 };
 
+const belowState = (target: Target): string => `a ${target} below other lines`;
+
+const endState = (terminator: Terminator): string => `lines that end with a ${terminator}`;
+
 const valueAt = (observations: readonly Observation[], checkpoint: string): unknown =>
   pipe(
     observations,
@@ -199,7 +216,7 @@ oracleProperty<Placed, Location>({
   owns: ["src/judge-code/nodes.ts#reportLocOf"],
   law: {
     statement:
-      "A finding underlines the first line of a function, line 1 of a file, the opening tag of a JSX element and the whole of a call.",
+      "A finding underlines the first line of a function or a statement, line 1 of a file, the opening tag of a JSX element and the whole of a call.",
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "Lines that end with one of the line terminators of JavaScript.",
   },
@@ -208,17 +225,46 @@ oracleProperty<Placed, Location>({
       target: constantFrom(...TARGETS),
       before: nat({ max: MOST_LINES }),
       column: nat({ max: MOST_COLUMNS }),
-      terminator: constantFrom(...LINE_TERMINATORS),
+      terminator: constantFrom(...TERMINATORS),
     }),
+    states: [...pipe(TARGETS, Arr.map(belowState)), ...pipe(TERMINATORS, Arr.map(endState))],
+    constructed: [
+      ...pipe(
+        TARGETS,
+        Arr.map((target) => ({
+          name: belowState(target),
+          enters: [belowState(target)],
+          build: (placed: Placed): Placed => ({ ...placed, target, before: MOST_LINES }),
+        })),
+      ),
+      ...pipe(
+        TERMINATORS,
+        Arr.map((terminator) => ({
+          name: endState(terminator),
+          enters: [endState(terminator)],
+          build: (placed: Placed): Placed => ({ ...placed, terminator }),
+        })),
+      ),
+    ],
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
   },
+  reached: ({ target, before, terminator }) => [
+    ...pipe(
+      Option.liftPredicate(belowState(target), () => before > START),
+      Option.toArray,
+    ),
+    endState(terminator),
+  ],
   model: underlinedOf,
   driver: (plan, observe) => {
-    const [loc] = readNodes(codeOf(plan), TARGET_NODE_TYPES[plan.target], (context, node) =>
-      reportLocOf(context, node, plan.target),
+    const [locs] = readNodes(codeOf(plan), TARGET_NODE_TYPES[plan.target], (context, node) =>
+      pipe(
+        matchedNodes(plan.target, node),
+        Arr.map((matched) => reportLocOf(context, matched, plan.target)),
+      ),
     );
-    observe("loc", loc);
+    observe("loc", pipe(locs ?? [], Arr.head, Option.getOrUndefined));
   },
   check: (_plan, observations, loc) =>
     differs("loc", "underlined text", valueAt(observations, "loc"), loc) ?? pass,
@@ -233,11 +279,7 @@ oracleProperty<Held, string>({
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "The holders and the nodes listed in this file.",
   },
-  histories: {
-    arbitrary: constantFrom(...NAMED_FUNCTIONS, ...UNNAMED),
-    runs: RUNS,
-    fixedSeeds: FIXED_SEEDS,
-  },
+  histories: [...NAMED_FUNCTIONS, ...UNNAMED],
   model: (held) => {
     if (NAMED_FUNCTIONS.includes(held)) {
       return `${held.name}${held.value}`;

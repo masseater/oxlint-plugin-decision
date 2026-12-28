@@ -5,7 +5,7 @@ import { outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, no } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -40,6 +40,12 @@ const IN_FUNCTION = "function shop() { class Cart { total = log(1); } }";
 /** @hime5 oxlint-plugin-decision.test.contexts.outside */
 const OUTSIDE = "// Opens.\nopen;\nlog(1);\n";
 
+/** @hime5 oxlint-plugin-decision.test.contexts.many-terms */
+const MANY_TERMS = 2000;
+
+/** @hime5 oxlint-plugin-decision.test.contexts.long-sum */
+const LONG_SUM = `log(1)${Str.repeat(MANY_TERMS)(" + 1")};`;
+
 /** @hime5 oxlint-plugin-decision.test.contexts.cases */
 const CASES = [
   {
@@ -59,6 +65,12 @@ const CASES = [
     source: "open;\nlog(1);\nclose;",
     context: { scope: "lines", before: 9, after: 9 },
     sent: "L1| open;\nL2| log(1);\nL3| close;",
+  },
+  {
+    name: "the lines that carriage returns end",
+    source: "first;\ropen;\rlog(1);\rclose;\rlast;",
+    context: { scope: "lines", before: 1, after: 1 },
+    sent: "L2| open;\nL3| log(1);\nL4| close;",
   },
   {
     name: "the nearest function",
@@ -91,6 +103,12 @@ const CASES = [
     sent: "class { total = log(1); }",
   },
   {
+    name: "the nearest class with the decorator before its export",
+    source: "@Sale()\nexport class Shop { total = log(1); }\n",
+    context: { scope: "enclosing", kind: "class" },
+    sent: "@Sale()\nexport class Shop { total = log(1); }",
+  },
+  {
     name: "the nearest block",
     source: `const make = ${ARROW};\n`,
     context: { scope: "enclosing", kind: "block" },
@@ -109,22 +127,28 @@ const CASES = [
     sent: IN_FUNCTION,
   },
   {
-    name: "the whole file outside every function",
+    name: "the statement outside every function",
     source: OUTSIDE,
     context: { scope: "enclosing", kind: "function" },
-    sent: OUTSIDE,
+    sent: "log(1);",
   },
   {
-    name: "the whole file outside every class",
+    name: "the statement outside every class",
     source: OUTSIDE,
     context: { scope: "enclosing", kind: "class" },
-    sent: OUTSIDE,
+    sent: "log(1);",
   },
   {
-    name: "the whole file outside every block",
+    name: "the statement outside every block",
     source: OUTSIDE,
     context: { scope: "enclosing", kind: "block" },
-    sent: OUTSIDE,
+    sent: "log(1);",
+  },
+  {
+    name: "the statement around a call at the bottom of a long sum",
+    source: LONG_SUM,
+    context: { scope: "enclosing", kind: "function" },
+    sent: LONG_SUM,
   },
 ] as const;
 
@@ -152,6 +176,22 @@ const showsTheSource = Effect.fn(function* test({ source, context, sent }: (type
   );
 });
 
+const countsFromTheDecorator = Effect.fn(function* test() {
+  const source = "// Sells.\n@Sale()\nexport class Shop {}\n";
+  const context = { scope: "lines", before: 0, after: 0 };
+  const { states, printed } = yield* statesFor(source, { target: "statement", context });
+  deepStrictEqual(
+    states,
+    [
+      {
+        snippets: { s0: "@Sale()\nexport class Shop {}" },
+        contexts: { c0: "L2| @Sale()\nL3| export class Shop {}" },
+      },
+    ],
+    printed,
+  );
+});
+
 /** @hime5 oxlint-plugin-decision.test.contexts.run */
 const RUN = "function run() {}";
 
@@ -159,11 +199,60 @@ const RUN = "function run() {}";
 interface Commented {
   readonly name: string;
   readonly source: string;
+  readonly target?: string;
   readonly sent: readonly string[];
 }
 
+/** @hime5 oxlint-plugin-decision.test.contexts.many */
+const MANY = 5000;
+
+/** @hime5 oxlint-plugin-decision.test.contexts.many-comments */
+const MANY_COMMENTS = Str.repeat(MANY)("//\n");
+
 /** @hime5 oxlint-plugin-decision.test.contexts.above */
 const ABOVE: readonly Commented[] = [
+  {
+    name: "a comment above the decorator before an export",
+    source: "/** A shop. */\n@Sale()\nexport class Shop {}",
+    target: "statement",
+    sent: ["/** A shop. */\n@Sale()\nexport class Shop {}"],
+  },
+  {
+    name: "a comment above the decorator before a default export",
+    source: "/** A shop. */ @Sale() export default class Shop {}",
+    target: "statement",
+    sent: ["/** A shop. */ @Sale() export default class Shop {}"],
+  },
+  {
+    name: "a comment on the same line as other code",
+    source: `open(/* Runs. */ ${RUN});`,
+    sent: [`/* Runs. */ ${RUN}`],
+  },
+  {
+    name: "a comment that ends on the same line as the match",
+    source: `open(/* Runs\nfast. */ ${RUN});`,
+    sent: [`/* Runs\nfast. */ ${RUN}`],
+  },
+  {
+    name: "two comments on one line",
+    source: `open;\n/* Runs. */ // Fast.\n${RUN}`,
+    sent: [`/* Runs. */ // Fast.\n${RUN}`],
+  },
+  {
+    name: "no comment that ends the line of other code",
+    source: `open; /* Opens. */ // Now.\n// Runs.\n${RUN}`,
+    sent: [`// Runs.\n${RUN}`],
+  },
+  {
+    name: "nothing when only other code has a comment",
+    source: `open; // Opens.\n${RUN}`,
+    sent: [],
+  },
+  {
+    name: "nothing when only the class around a method has a comment",
+    source: "class Shop { // Holds things.\n  run() {}\n}",
+    sent: [],
+  },
   { name: "a comment on the same line", source: `/* Runs. */${RUN}`, sent: [`/* Runs. */${RUN}`] },
   {
     name: "a comment above a default export",
@@ -175,12 +264,17 @@ const ABOVE: readonly Commented[] = [
     source: `// Opens.\nopen;\n// Runs.\n${RUN}`,
     sent: [`// Runs.\n${RUN}`],
   },
+  {
+    name: "thousands of comments",
+    source: `${MANY_COMMENTS}${RUN}`,
+    sent: [`${MANY_COMMENTS}${RUN}`],
+  },
   { name: "no comment before other code", source: `// Opens.\nopen;\n${RUN}`, sent: [] },
   { name: "no first line that names the program", source: `#!/usr/bin/env node\n${RUN}`, sent: [] },
 ];
 
-const takesTheComment = Effect.fn(function* test({ source, sent }: Commented) {
-  const rule = { target: "function", context: { scope: "comment" } };
+const takesTheComment = Effect.fn(function* test({ source, target = "function", sent }: Commented) {
+  const rule = { target, context: { scope: "comment" } };
   const { states, printed } = yield* statesFor(`${source}\n`, rule);
   const snippets: readonly string[] = pipe(
     states,
@@ -191,6 +285,8 @@ const takesTheComment = Effect.fn(function* test({ source, sent }: Commented) {
 
 layer(nodeServices, { excludeTestServices: true })("the context of a match", (it) => {
   it.effect.each(CASES)("is $name", showsTheSource);
+
+  it.effect("starts at the decorator before an export", countsFromTheDecorator);
 
   it.effect.each(ABOVE)("of scope comment takes $name", takesTheComment);
 });

@@ -43,7 +43,7 @@ interface Project extends PluginUse {
 
 /** @hime5 oxlint-trial.project.how */
 interface How {
-  readonly env: Files;
+  readonly env: Readonly<Record<string, string>>;
   readonly format?: "unix" | "json" | "default";
 }
 
@@ -52,6 +52,18 @@ const NamedRules = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   rules: Schema.Array(Schema.Struct({ id: Schema.String })),
 });
+
+/** @hime5 oxlint-trial.project.publish-config */
+const PublishConfig = Schema.Struct({ exports: Schema.Record(Schema.String, Schema.String) });
+
+/** @hime5 oxlint-trial.project.manifest */
+const Manifest = Schema.Struct({
+  name: Schema.String,
+  type: Schema.String,
+  publishConfig: PublishConfig,
+});
+
+const decodeManifest = Schema.decodeEffect(Schema.fromJsonString(Manifest));
 
 const decodeNamedRules = Schema.decodeUnknownOption(NamedRules);
 
@@ -125,6 +137,34 @@ export const makeFolder = (files: Files): Effect.Effect<string, never, Scope.Sco
     yield* writeFiles(cwd, files);
     return cwd;
   }).pipe(onNode);
+
+const installPackage = Effect.fn(function* installPackage(cwd: string, workspace: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const source = path.join(import.meta.dirname, "../..", workspace);
+  const written = yield* fs.readFileString(path.join(source, "package.json"));
+  const { name, type, publishConfig } = yield* decodeManifest(written);
+  const installed = path.join(cwd, "node_modules", name);
+  yield* fs.makeDirectory(installed, { recursive: true });
+  yield* fs.writeFileString(
+    path.join(installed, "package.json"),
+    toJson({ name, type, exports: publishConfig.exports }),
+  );
+  return { built: path.join(source, "dist"), dist: path.join(installed, "dist") };
+});
+
+export const installPreset = (cwd: string): Effect.Effect<void> =>
+  Effect.gen(function* install() {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const plugin = yield* installPackage(cwd, "oxlint-plugin-decision");
+    yield* fs.symlink(plugin.built, plugin.dist);
+    const preset = yield* installPackage(cwd, "oxlint-plugin-decision-preset");
+    yield* fs.copy(preset.built, preset.dist);
+    const effect = path.join("node_modules", "effect");
+    yield* fs.symlink(path.join(import.meta.dirname, "..", effect), path.join(cwd, effect));
+    yield* fs.writeFileString(path.join(cwd, ".gitignore"), "node_modules\n");
+  }).pipe(onNode, Effect.scoped);
 
 export const makeProject = ({ files, ...use }: Project): ReturnType<typeof makeFolder> =>
   makeFolder({ ...pluginFiles(use), ...files });

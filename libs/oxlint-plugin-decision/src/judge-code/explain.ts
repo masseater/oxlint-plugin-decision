@@ -17,7 +17,7 @@ import { noAnswerReason, probabilitiesOf, questionAt, questionIdAt } from "#/ask
 import { envOf, isOffWord } from "./environment.ts";
 import { PRINTED } from "./explain-text.ts";
 import type { Explanation } from "./explain-text.ts";
-import type { AskedAbout, Judged } from "./judge-matches.ts";
+import type { Judged, SettledAsk } from "./judge-matches.ts";
 import type { Place } from "./locate.ts";
 import type { ResolvedOptions } from "./match.ts";
 
@@ -65,7 +65,7 @@ const fromEnv = (value: string): Option.Option<Print> => {
 const printFor = (setting: ExplainSetting): Option.Option<Print> =>
   Option.match(envOf(EXPLAIN_ENV), { onNone: () => fromSetting(setting), onSome: fromEnv });
 
-const probabilitiesIn = ({ settled }: AskedAbout): Readonly<Record<string, number>> => {
+const probabilitiesIn = ({ settled }: SettledAsk): Readonly<Record<string, number>> => {
   if (settled.kind === "answered") {
     return probabilitiesOf(settled.answer);
   }
@@ -74,7 +74,7 @@ const probabilitiesIn = ({ settled }: AskedAbout): Readonly<Record<string, numbe
 
 const explained =
   (index: number) =>
-  (asked: AskedAbout): AskedMatch["questions"][number] => {
+  (asked: SettledAsk): AskedMatch["questions"][number] => {
     const { ask } = asked;
     const snippet = `s${String(index)}`;
     const { instructions } = questionAt(ask, { snippet, context: `c${String(index)}` });
@@ -90,10 +90,13 @@ const summaryOf = (text: string): AskedMatch["state"] => ({
   head: pipe(text, Str.replaceAll(/\s+/gu, " "), Str.trim, Str.takeLeft(STATE_HEAD_CHARS)),
 });
 
-const isCached = ({ settled }: AskedAbout): boolean =>
+const isCached = ({ settled }: SettledAsk): boolean =>
   settled.kind === "answered" && settled.cached;
 
-const endingOf = ({ outcome }: Judged, asked: readonly AskedAbout[]): Explanation["ending"] => {
+const explainedOutcomeOf = (
+  { outcome }: Judged,
+  asked: readonly SettledAsk[],
+): Explanation["outcome"] => {
   if (outcome.kind === "unanswered") {
     return { kind: "unanswered", error: noAnswerReason(outcome.noAnswer) };
   }
@@ -117,9 +120,9 @@ const explanationOf = (
   judged: Judged,
   place: Place,
 ): Explanation => {
-  const { match, model, index, verdict } = judged;
+  const { match, model, index, verdictAsk } = judged;
   const { start } = place.loc;
-  const asked = Arr.prepend(place.asked, verdict);
+  const asked = Arr.prepend(place.asked, verdictAsk);
   return {
     about: {
       file: fileIn(cwd, filename),
@@ -132,7 +135,7 @@ const explanationOf = (
       state: summaryOf(match.snippet),
       questions: pipe(asked, Arr.map(explained(index))),
     },
-    ending: endingOf(judged, asked),
+    outcome: explainedOutcomeOf(judged, asked),
   };
 };
 

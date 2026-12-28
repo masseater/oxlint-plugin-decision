@@ -24,14 +24,14 @@ const SETUP = { timeoutMs: 60_000, rules: [LOG_RULE] };
 const saysYes = answering(yes);
 
 const oneCall = Effect.fn(function* oneCall(reply: Replier, setup: object = SETUP) {
-  const { env, asked } = yield* fakeProvider(reply);
+  const { env, asked, requests } = yield* fakeProvider(reply);
   const cwd = yield* makeProject({ files: { "a.js": "log(1);\n" }, setup });
   const lintProject = Effect.gen(function* lintProject() {
     const run = yield* lint(cwd, { env });
     const { length } = yield* asked;
     return { run, seen: { findings: placesIn(run).length, asked: length } };
   });
-  return { cwd, env, asked, lintProject };
+  return { cwd, env, asked, requests, lintProject };
 });
 
 const silentOnce = Effect.fn(function* silentOnce(next: Replier) {
@@ -71,23 +71,23 @@ const hurriedRun = Effect.fn(function* test() {
   const { run, seen } = yield* lintProject;
   yield* waiting.kill;
   deepStrictEqual(seen, { findings: 2, asked: 3 });
-  assertInclude(run.stderr, "3 files have questions without an answer: timeout");
+  assertInclude(run.stderr, "did not answer about some code, so it passes: timeout");
 });
 
 const sharedAnswer = Effect.fn(function* test() {
   const wasAsked = yield* Latch.make();
-  const { cwd, env, asked } = yield* oneCall((received) =>
+  const { cwd, env, requests } = yield* oneCall((received) =>
     Effect.andThen(wasAsked.open, Effect.delay(saysYes(received), "2 seconds")),
   );
   const first = yield* Effect.tap(startLint(cwd, { env }), () => wasAsked.await);
   const run = yield* lint(cwd, { env: { ...env, OXLINT_DECISION_EXPLAIN: "json" } });
   yield* first.ended;
-  const { length } = yield* asked;
+  const { length } = yield* requests;
   const cached = pipe(
     explanationsIn(run),
     Arr.map((one) => one.cached),
   );
-  deepStrictEqual({ asked: length, cached }, { asked: 1, cached: [true] });
+  deepStrictEqual({ requests: length, cached }, { requests: 1, cached: [true] });
 });
 
 const killedRun = Effect.fn(function* test() {

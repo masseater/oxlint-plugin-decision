@@ -6,9 +6,6 @@ interface Printed {
   readonly stderr: string;
 }
 
-/** @hime5 oxlint-trial.findings.plugin-names */
-const PLUGIN_NAMES = ["decision", "team"];
-
 /** @hime5 oxlint-trial.findings.span */
 const Span = Schema.Struct({
   offset: Schema.Finite,
@@ -22,7 +19,6 @@ const Label = Schema.Struct({ span: Span });
 
 /** @hime5 oxlint-trial.findings.diagnostic */
 const Diagnostic = Schema.Struct({
-  code: Schema.String,
   message: Schema.String,
   labels: Schema.NonEmptyArray(Label),
 });
@@ -38,18 +34,12 @@ interface Finding {
   readonly span: typeof Span.Type;
 }
 
-const isOurs = (code: string): boolean =>
-  pipe(
-    PLUGIN_NAMES,
-    Arr.some((name) => Str.includes(`${name}(`)(code)),
-  );
-
 export const outputOf = ({ stdout, stderr }: Printed): string => `${stdout}${stderr}`;
 
 export const findingLines = ({ stdout }: Printed): readonly string[] =>
   pipe(
     Str.split(stdout, "\n"),
-    Arr.filter((line) => /\[(?:Error|Warning)\/[^\]]+\]$/u.test(line) && isOurs(line)),
+    Arr.filter((line) => /\[(?:Error|Warning)\/[^\]]+\]$/u.test(line)),
   );
 
 export const placesIn = (run: Printed): readonly string[] =>
@@ -64,7 +54,6 @@ export const diagnosticsIn = ({ stdout }: Printed): Effect.Effect<readonly Findi
     Effect.map(({ diagnostics }) =>
       pipe(
         diagnostics,
-        Arr.filter(({ code }) => isOurs(code)),
         Arr.map(({ message, labels }) => ({ message, span: Arr.headNonEmpty(labels).span })),
       ),
     ),

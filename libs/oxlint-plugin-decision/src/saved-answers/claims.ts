@@ -2,10 +2,12 @@ import { toJson } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Record as Rec, Schema, String as Str, pipe } from "effect";
 import type { SqlClient, SqlError } from "effect/sql";
 
+import type { KeyedAsk } from "#/ask/index.ts";
 import { nowMs } from "#/now-ms.ts";
 
 import { savedFor } from "./database.ts";
-import type { KeyedAsks, SavedAnswers } from "./database.ts";
+import type { SavedAnswers } from "./database.ts";
+import type { Pending } from "./pending-answers.ts";
 
 /** @hime5 oxlint-plugin-decision.claims.signal-probe */
 const SIGNAL_PROBE = 0;
@@ -21,7 +23,7 @@ const isNotPermitted = Schema.is(NotPermitted);
 export const ownerOf = (mark: string): string =>
   `${String(globalThis.process.pid)}${OWNER_SEPARATOR}${mark}`;
 
-export const keysOf = (asks: KeyedAsks): readonly string[] =>
+export const keysOf = (asks: readonly KeyedAsk[]): readonly string[] =>
   pipe(
     asks,
     Arr.map(({ key }) => key),
@@ -47,10 +49,10 @@ const decodeClaim = Schema.decodeUnknownOption(ClaimRow);
 
 const keep = (
   sql: SqlClient.SqlClient,
-  answers: SavedAnswers,
+  answers: Pending["answers"],
 ): Effect.Effect<unknown, SqlError.SqlError> => {
   const rows = pipe(
-    Rec.toEntries(answers),
+    answers,
     Arr.map(([key, { model, answer }]) => [key, model, toJson(answer)]),
   );
   return sql`INSERT OR REPLACE INTO answers (key, model, answer) SELECT json_extract(value, '$[0]'), json_extract(value, '$[1]'), json_extract(value, '$[2]') FROM json_each(${toJson(rows)})`;
@@ -63,28 +65,29 @@ const giveBack = (
 ): Effect.Effect<unknown, SqlError.SqlError> =>
   sql`DELETE FROM asking WHERE owner = ${owner} AND key IN (SELECT value FROM json_each(${toJson(keys)}))`;
 
-/** @hime5 oxlint-plugin-decision.claims.settling */
-interface Settling {
+/** @hime5 oxlint-plugin-decision.claims.saving */
+interface Saving {
   readonly owner: string;
-  readonly answers: SavedAnswers;
-  readonly done: readonly string[];
+  readonly pending: Pending;
 }
 
-const settleIn = Effect.fnUntraced(function* settleIn(
+const saveAnswersIn = Effect.fnUntraced(function* saveAnswersIn(
   sql: SqlClient.SqlClient,
-  { owner, answers, done }: Settling,
+  { owner, pending: { answers, done } }: Saving,
 ) {
-  if (!Rec.isEmptyReadonlyRecord(answers)) {
+  if (Arr.isReadonlyArrayNonEmpty(answers)) {
     yield* keep(sql, answers);
   }
-  yield* giveBack(sql, owner, done);
+  if (Arr.isReadonlyArrayNonEmpty(done)) {
+    yield* giveBack(sql, owner, done);
+  }
 });
 
 /** @internal */
-export const settle =
-  (settling: Settling) =>
+export const saveAnswers =
+  (saving: Saving) =>
   (sql: SqlClient.SqlClient): Effect.Effect<void, SqlError.SqlError> =>
-    sql.withTransaction(settleIn(sql, settling));
+    sql.withTransaction(saveAnswersIn(sql, saving));
 
 const heldByOthers = Effect.fnUntraced(function* heldByOthers(
   sql: SqlClient.SqlClient,
@@ -119,27 +122,23 @@ const heldByOthers = Effect.fnUntraced(function* heldByOthers(
 });
 
 /** @hime5 oxlint-plugin-decision.claims.claiming */
-interface Claiming {
-  readonly owner: string;
-  readonly unsaved: SavedAnswers;
-  readonly asks: KeyedAsks;
+interface Claiming extends Saving {
+  readonly asks: readonly KeyedAsk[];
   readonly holdMs: number;
 }
 
 /** @hime5 oxlint-plugin-decision.claims.claimed */
 export interface Claimed {
   readonly saved: SavedAnswers;
-  readonly mine: KeyedAsks;
-  readonly others: KeyedAsks;
+  readonly mine: readonly KeyedAsk[];
+  readonly others: readonly KeyedAsk[];
 }
 
 const claimIn = Effect.fnUntraced(function* claimIn(
   sql: SqlClient.SqlClient,
-  { owner, unsaved, asks, holdMs }: Claiming,
+  { owner, pending, asks, holdMs }: Claiming,
 ) {
-  if (!Rec.isEmptyReadonlyRecord(unsaved)) {
-    yield* settleIn(sql, { owner, answers: unsaved, done: Rec.keys(unsaved) });
-  }
+  yield* saveAnswersIn(sql, { owner, pending });
   const saved = yield* savedFor(sql, asks);
   const missing = pipe(
     asks,

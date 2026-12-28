@@ -11,10 +11,12 @@ This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugi
 
 ## Core Concepts
 
-- **Rule**: a question about a function, a call, a JSX element or a whole file, where yes means a problem. Every match is sent to the model with the question.
+- **Rule**: a question about a top-level statement, a function, a call or a JSX element, where yes means a problem. Every match is sent to the model with the question, always in full. A rule can show the model a whole file only when it sets `letTheModelReadTheWholeFile: true`.
 - **Cutoff**: the probability of yes at which a match is reported. It is 0.9 unless the rule moves it with a signed `cutoffOffset`.
 
 ## Install
+
+Node.js 26.13.1 or later and Oxlint 1.94 or later are required.
 
 ```sh
 vp add -D oxlint @r_masseater/oxlint-plugin-decision
@@ -60,6 +62,7 @@ import { defineConfig } from "oxlint";
 
 export default defineConfig({
   jsPlugins: ["./decision-plugin.mjs"],
+  ignorePatterns: ["decision-plugin.mjs", "oxlint.config.ts"],
   rules: {
     "team/no-pii-in-logs": "error",
     "team/name-matches-behavior": "warn",
@@ -67,14 +70,16 @@ export default defineConfig({
 });
 ```
 
-Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request. Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, and the same question about the same code is not asked again, wherever in the project that code is.
+Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request, up to 64 questions in a request. Jev gets the questions about different code of a file together too. A request holds no more than the model can read at once, counted as 2 bytes a token: 49,152 bytes for `clef-flash` and between 128,000 and 131,072 bytes for the other models. Code that does not fit even with a single question is reported, whatever `ci` says, until it is split.
+
+Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, and the same question about the same code is not asked again, wherever in the project that code is.
 
 ## Run the rules in CI
 
 When the `CI` environment variable is set, the plugin asks no model and every rule passes, unless `createDecisionPlugin` or `settings.<plugin name>` in `oxlint.config.ts` sets `ci`:
 
 - `ci: "fail"` asks in CI, and fails the run when the credentials are missing or a question gets no answer. An answer that says the credit or budget is spent only warns.
-- `ci: "skip"` asks in CI, and only warns about those questions.
+- `ci: "skip"` asks in CI, and only warns about those questions, as every run outside CI does. The code they ask about passes.
 
 To run a rule only where an environment variable is set, give it `env: ["NAME"]`. To ask no model for any rule, set `OXLINT_PLUGIN_DECISION=off`.
 
@@ -98,9 +103,17 @@ These variables are optional.
 | `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                          |
 | `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another endpoint that serves the same API                                                                                            |
 
+Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
+
+When `OTEL_TRACES_EXPORTER` is `otlp` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set, each run sends OpenTelemetry traces to that endpoint. They hold the request URLs, which include the Cloudflare account id, and the SQL statements for the saved answers, but not your code or credentials.
+
 ## Agent skills
 
 The package ships agent skills for writing and tuning rules in `skills/`. Add `permissions: { "@r_masseater/oxlint-plugin-decision": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links them into the skill directories of your agents.
+
+## Published to
+
+npm: [@r_masseater/oxlint-plugin-decision](https://www.npmjs.com/package/@r_masseater/oxlint-plugin-decision)
 
 ## License
 

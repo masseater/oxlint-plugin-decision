@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { assertFalse, assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { diagnosticsIn, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lint, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -25,6 +25,9 @@ interface FileLint {
 
 /** @hime5 oxlint-plugin-decision.test.locations.padding-lines */
 const PADDING_LINES = 600;
+
+/** @hime5 oxlint-plugin-decision.test.locations.many-lines */
+const MANY_LINES = 8000;
 
 /** @hime5 oxlint-plugin-decision.test.locations.only-the-rule */
 const ONLY_THE_RULE = [["s0"]];
@@ -69,6 +72,14 @@ const bytesBefore = (text: string): number => {
   return new TextEncoder().encode(before).length;
 };
 
+const numbersOnlyTheSecond = Effect.fnUntraced(function* numbersOnlyTheSecond(
+  requests: Effect.Success<ReturnType<typeof lintFile>>["requests"],
+) {
+  const [first, second] = yield* requests;
+  assertFalse(Str.includes("L4|")(toJson(first)));
+  assertInclude(toJson(second), String.raw`L4| \tconsole.log`);
+});
+
 const spanAcross = Effect.fn(function* spanAcross(newline: string) {
   const text = Str.replaceAll("\n", newline)(SOURCE);
   const { run, findings, requests } = yield* lintFile({
@@ -83,8 +94,7 @@ const spanAcross = Effect.fn(function* spanAcross(newline: string) {
   deepStrictEqual(spans, [[bytesBefore(text), LOG_CALL.length]]);
   const ids = yield* idsIn(requests);
   deepStrictEqual(ids, RULE_THEN_LINE);
-  const [first] = yield* requests;
-  assertInclude(toJson(first), String.raw`L4| \tconsole.log`);
+  yield* numbersOnlyTheSecond(requests);
   return findings;
 });
 
@@ -123,52 +133,46 @@ const withoutLocation = Effect.fn(function* test() {
   );
 });
 
-const lengthBefore = (text: string): number => {
-  const [before] = Str.split(SOURCE, text);
-  return before.length;
-};
+/** @hime5 oxlint-plugin-decision.test.locations.inner-places */
+const INNER_PLACES = [
+  {
+    name: "a function in a file",
+    rule: { target: "function" },
+    text: `ok();\n  function save() { ok();\n ${LOG_CALL} }\n`,
+    place: { line: 3, column: 2 },
+  },
+  {
+    name: "the first line of a function",
+    rule: { target: "function" },
+    text: `ok();\n  function save() { ${LOG_CALL}\n }\n`,
+    place: { line: 2, column: 3 },
+  },
+  {
+    name: "a statement of a file",
+    rule: {},
+    text: `import "ok";\n\nif (ok) {\n\t${LOG_CALL}\n}\n`,
+    place: { line: 4, column: 2 },
+  },
+  {
+    name: "a function and the comment above it",
+    rule: { target: "function", context: { scope: "comment" } },
+    text: `ok();\n// Saves.\nfunction save() {\n  ${LOG_CALL}\n}\n`,
+    place: { line: 4, column: 3 },
+  },
+] as const;
 
-/** @hime5 oxlint-plugin-decision.test.locations.cut-snippets */
-const CUT_SNIPPETS = [
-  lengthBefore("g(user.email"),
-  lengthBefore("\tconsole"),
-  Str.trimEnd(SOURCE).length,
-];
-
-/** @hime5 oxlint-plugin-decision.test.locations.truncation */
-interface Truncation {
-  readonly ci: string;
-  readonly maxSnippetChars: number;
-}
-
-/** @hime5 oxlint-plugin-decision.test.locations.truncations */
-const truncations: readonly Truncation[] = pipe(
-  ["fail", "skip"],
-  Arr.flatMap((ci) =>
-    pipe(
-      CUT_SNIPPETS,
-      Arr.map((maxSnippetChars) => ({ ci, maxSnippetChars })),
-    ),
-  ),
-);
-
-const neverLocatesTruncated = Effect.fn(function* test(setup: Truncation) {
-  const { run, findings, requests } = yield* lintFile({
-    setup,
-    reply: answersBoth(yes(), callLine),
-  });
-  strictEqual(run.exit, "failed", outputOf(run));
-  deepStrictEqual(pipe(findings, Arr.map(placeOf)), FILE_LEVEL);
-  const ids = yield* idsIn(requests);
-  deepStrictEqual(ids, ONLY_THE_RULE);
-});
-
-const locatesUncut = Effect.fn(function* test() {
+const insideTheMatch = Effect.fn(function* test({
+  rule,
+  text,
+  place,
+}: (typeof INNER_PLACES)[number]) {
+  const small = Struct.omit(FILE_RULE, ["target", "letTheModelReadTheWholeFile"]);
   const { findings } = yield* lintFile({
-    setup: { maxSnippetChars: SOURCE.length },
+    text,
+    setup: { rules: [{ ...small, ...rule }] },
     reply: answersBoth(yes(), callLine),
   });
-  deepStrictEqual(pipe(findings, Arr.map(placeOf)), [CALL_PLACE]);
+  deepStrictEqual(pipe(findings, Arr.map(placeOf)), [place]);
 });
 
 /** @hime5 oxlint-plugin-decision.test.locations.uncertain */
@@ -213,6 +217,32 @@ const refusesTheMisfit = Effect.fn(function* test({ answer }: (typeof MISFITS)[n
       { line: 1, misfit: true },
     ],
   );
+});
+
+/** @hime5 oxlint-plugin-decision.test.locations.unnumbered */
+const UNNUMBERED = `const list = [\n${Str.repeat(MANY_LINES)("one.two(),\n")}];\n`;
+
+/** @hime5 oxlint-plugin-decision.test.locations.cannot-locate */
+const CANNOT_LOCATE = "cannot read this much code at once while locating [no-personal-data]";
+
+const tooLongToNumber = Effect.fn(function* test() {
+  const { run, findings, requests } = yield* lintFile({ text: UNNUMBERED, reply: answering(yes) });
+  deepStrictEqual(
+    pipe(
+      findings,
+      Arr.map(({ message, span }) => ({
+        line: span.line,
+        located: !Str.includes(CANNOT_LOCATE)(message),
+      })),
+    ),
+    [
+      { line: 1, located: true },
+      { line: 1, located: false },
+    ],
+    outputOf(run),
+  );
+  const ids = yield* idsIn(requests);
+  deepStrictEqual(ids, ONLY_THE_RULE);
 });
 
 /** @hime5 oxlint-plugin-decision.test.locations.unknown */
@@ -297,7 +327,7 @@ const noViolation = Effect.fn(function* test() {
   deepStrictEqual(ids, ONLY_THE_RULE);
 });
 
-layer(nodeServices, { excludeTestServices: true })("locating a file rule's violation", (it) => {
+layer(nodeServices, { excludeTestServices: true })("locating a violation", (it) => {
   it.effect.each(["\n", "\r\n", "\r"])("reports the source line across %j", lineAndColumn);
 
   it.effect.each(["\u2028", "\u2029"])("reports the source span across %j", (newline) =>
@@ -306,9 +336,7 @@ layer(nodeServices, { excludeTestServices: true })("locating a file rule's viola
 
   it.effect("keeps the file-level report without a location question", withoutLocation);
 
-  it.effect.each(truncations)("never locates a truncated snippet (%o)", neverLocatesTruncated);
-
-  it.effect("locates a snippet that is as long as the limit", locatesUncut);
+  it.effect.each(INNER_PLACES)("reports the line inside $name", insideTheMatch);
 
   it.effect.each(UNCERTAIN)(
     "caches an uncertain answer and reports at file level (%s)",
@@ -320,6 +348,8 @@ layer(nodeServices, { excludeTestServices: true })("locating a file rule's viola
 
 layer(nodeServices, { excludeTestServices: true })("a location question", (it) => {
   it.effect.each(MISFITS)("reports at file level for $name", refusesTheMisfit);
+
+  it.effect("that is too long costs only the line of the violation", tooLongToNumber);
 
   it.effect("offers each line that holds text", offersLines);
 

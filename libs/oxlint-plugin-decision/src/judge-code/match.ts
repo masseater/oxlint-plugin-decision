@@ -6,15 +6,16 @@ export type ResolvedOptions = ReturnType<ReturnType<typeof optionsFrom>>;
 
 export type ResolvedRule = ReturnType<ResolvedOptions["ruleFor"]>;
 
-export type DecisionRule = Parameters<ResolvedOptions["ruleFor"]>[0];
+export type CheckedRule = Parameters<ResolvedOptions["ruleFor"]>[0];
 
 export type ModelRef = ResolvedRule["models"][number];
 
-export type SelectedNode = Parameters<NonNullable<ResolvedRule["select"]>>[0];
+export type SyntaxNode = Parameters<NonNullable<ResolvedRule["select"]>>[0];
 
 /** @hime5 oxlint-plugin-decision.match.source */
 export interface Source {
   readonly snippet: string;
+  readonly start: Location["start"];
   readonly context?: string;
 }
 
@@ -23,5 +24,4 @@ export interface Match extends Source {
   readonly rule: ResolvedRule;
   readonly reporter: Context;
   readonly loc: Location;
-  readonly location: ResolvedRule["location"];
 }

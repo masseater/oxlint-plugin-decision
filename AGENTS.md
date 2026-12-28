@@ -13,7 +13,7 @@ The base stack is TypeScript 7, Effect and Vite+.
 ## Commands
 
 - `vp run ci` runs every check and every test. The `verify` workflow runs it on each push to main; tests do not run before a push.
-- After a change, run `vp test run --since-last-run` at the repository root to run only the tests the change affects. To run one test, run `vp test run <file>` in that package's directory.
+- After a change, run `vp run -r test`, which builds the packages first. To run one test, run `vp run -r build` and then `vp test run <file>` in that package's directory, because the boundary tests run the build in `dist/`.
 
 ## Rules
 

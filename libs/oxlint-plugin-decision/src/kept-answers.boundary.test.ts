@@ -85,6 +85,20 @@ const parallelRuns = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.kept-answers.thousands */
+const THOUSANDS = 8000;
+
+const thousandsAtOnce = Effect.fn(function* test() {
+  const statements = Arr.makeBy(THOUSANDS, (row) => `log(${String(row)});`);
+  const { lintProject } = yield* keptProject(
+    { "a.js": pipe(statements, Arr.join("\n")) },
+    findsLogs,
+    { ...SETUP, model: "cloudflare/@cf/cloudflare/clef-flash", timeoutMs: 20_000 },
+  );
+  const { run, seen } = yield* lintProject;
+  deepStrictEqual(seen, { findings: THOUSANDS, asked: THOUSANDS }, run.stderr);
+});
+
 const lateAnswer = Effect.fn(function* test() {
   const { lintProject } = yield* keptProject(
     { "a.js": "log(1);\n", "b.js": "log(2);\n" },
@@ -108,34 +122,27 @@ layer(nodeServices, { excludeTestServices: true })("a saved answer", (it) => {
 
   it.effect("is asked for once by runs that work at the same time", parallelRuns);
 
+  it.effect("costs no other answer its time when thousands come at once", thousandsAtOnce);
+
   it.effect("is kept when it comes after the time of its file", lateAnswer);
 });
 
 /** @hime5 oxlint-plugin-decision.test.kept-answers.not-saved */
 const NOT_SAVED = "answers are not saved";
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.not-a-database */
-const NOT_A_DATABASE = "not a database";
-
 /** @hime5 oxlint-plugin-decision.test.kept-answers.saved */
 const SAVED = savedAnswersIn(".");
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.obstacles */
-const OBSTACLES = [
-  { name: "is not a database", file: SAVED.file, warning: "" },
-  { name: "has no folder to be in", file: SAVED.folder, warning: NOT_SAVED },
-] as const;
-
-const unusable = Effect.fn(function* test({ file, warning }: (typeof OBSTACLES)[number]) {
-  const files = { "a.js": TWO, "b.js": FOUR, [file]: NOT_A_DATABASE };
+const withoutFolder = Effect.fn(function* test() {
+  const files = { "a.js": TWO, "b.js": FOUR, [SAVED.folder]: "a file, not a folder" };
   const { lintProject } = yield* keptProject(files);
   const { run, seen } = yield* lintProject;
   deepStrictEqual(seen, { findings: 6, asked: 4 }, outputOf(run));
-  assertInclude(run.stderr, warning);
+  assertInclude(run.stderr, NOT_SAVED);
 });
 
 const repaired = Effect.fn(function* test() {
-  const files = { "a.js": TWO, "b.js": FOUR, [SAVED.file]: NOT_A_DATABASE };
+  const files = { "a.js": TWO, "b.js": FOUR, [SAVED.file]: "not a database" };
   const { lintProject } = yield* keptProject(files);
   const first = yield* lintProject;
   const second = yield* lintProject;
@@ -144,6 +151,19 @@ const repaired = Effect.fn(function* test() {
     { first: first.seen, second: second.seen, stderr: `${first.run.stderr}${second.run.stderr}` },
     { first: seen, second: seen, stderr: "" },
   );
+});
+
+const beyondRepair = Effect.fn(function* test() {
+  const files = {
+    "a.js": TWO,
+    "b.js": FOUR,
+    [SAVED.file]: "not a database",
+    [`${SAVED.folder}/repair.lock/file`]: "a folder, not a lock",
+  };
+  const { lintProject } = yield* keptProject(files);
+  const { run, seen } = yield* lintProject;
+  deepStrictEqual(seen, { findings: 6, asked: 4 }, outputOf(run));
+  assertInclude(run.stderr, NOT_SAVED);
 });
 
 /** @hime5 oxlint-plugin-decision.test.kept-answers.junk */
@@ -224,16 +244,43 @@ const savedAtTheEnd = Effect.fn(function* test() {
   assertInclude(second.run.stderr, NOT_SAVED);
 });
 
+/** @hime5 oxlint-plugin-decision.test.kept-answers.lock-once-asked */
+const lockOnceAsked = Effect.gen(function* lockOnceAsked() {
+  const wasAsked = yield* Latch.make();
+  const held = yield* Latch.make();
+  const reply: Replier = (received) =>
+    Effect.andThen(wasAsked.open, Effect.andThen(held.await, findsLogs(received)));
+  const hold = Effect.fn(function* hold(cwd: string) {
+    const lock = whileLocked(cwd, Effect.andThen(held.open, Effect.never));
+    yield* wasAsked.await.pipe(Effect.andThen(lock), Effect.forkScoped);
+  });
+  return { reply, hold };
+});
+
+const lockedWhenAnswered = Effect.fn(function* test() {
+  const { reply, hold } = yield* lockOnceAsked;
+  const setup = { ...SETUP, timeoutMs: 900 };
+  const { cwd, lintProject } = yield* keptProject({ "a.js": "log(1);\n" }, reply, setup);
+  yield* hold(cwd);
+  const { run, seen } = yield* lintProject;
+  deepStrictEqual(seen, { findings: 1, asked: 1 }, outputOf(run));
+  assertInclude(run.stderr, NOT_SAVED);
+});
+
 layer(nodeServices, { excludeTestServices: true })("the file with the saved answers", (it) => {
-  it.effect.each(OBSTACLES)("stops no rule when it $name", unusable);
+  it.effect("stops no rule when it has no folder to be in", withoutFolder);
 
   it.effect("is made anew when it is not a database", repaired);
+
+  it.effect("stops no rule when it is not a database and cannot be repaired", beyondRepair);
 
   it.effect.each(UNREADABLE)("is made anew when $name", laidOutAnew);
 
   it.effect("is used again when its folder can be made", usableAgain);
 
   it.effect("stops no rule when another program holds it", lockedDatabase);
+
+  it.effect("holds up no answer when another program holds it", lockedWhenAnswered);
 
   it.effect("gets the answers at the end when it is free by then", savedAtTheEnd);
 });

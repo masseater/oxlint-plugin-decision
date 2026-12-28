@@ -42,15 +42,15 @@ Text records look like this:
 
 ```text
 oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-latest (served typesafe/jev-1.16.0) cached=no 812ms
-  state: 46 chars "console.log(\"loaded\", user.email, user.phone)"
+  state: 45 chars "console.log(\"loaded\", user.email, user.phone)"
   s0: yes=0.95
     Consider only snippet "s0" in state.snippets. Does this call write personal data, such as an email or phone number, to a log or console?
   verdict: yes 0.95, cutoff 0.90, reported
 ```
 
 - The first line gives the place, the rule id, the model asked and the model that served it, whether every answer of the record came from the cache, and the time the questions of the whole file took.
-- `state` is the length and the start of the snippet sent. A snippet longer than `maxSnippetChars` (default 4000) ends in `/* ...truncated */`.
-- Each question line gives the probabilities returned; `s0_location` is the line question of a file rule with `location`, which is asked only when the file breaks the rule.
+- `state` is the length and the start of the snippet sent. The model gets all of it.
+- Each question line gives the probabilities returned; `s0_location` is the line question of a rule with `location`, which is asked only when the match breaks the rule.
 - `verdict` is the probability of yes compared with the cutoff, then `reported` or `not reported`; `error: <reason>` replaces it when the question got no answer.
 
 JSON records carry the same data as `file`, `line`, `column`, `rule`, `model`, `cutoff`, `durationMs`, `state`, `questions` (`id`, `question`, `probabilities`) and `reported`. A question that was answered adds `served`, `cached` and `yes`, the probability compared with the cutoff; one that was not adds `error`.
@@ -60,21 +60,23 @@ JSON records carry the same data as `file`, `line`, `column`, `rule`, `model`, `
 Find the cause in this order:
 
 1. The rule is not turned on as `"<plugin name>/<rule id>"` in `oxlint.config.ts`.
-2. stderr says `<VARIABLE> is not set, skipping <provider> models`: the credentials are missing.
+2. stderr says `OXLINT_PLUGIN_DECISION is off`: unset that variable. Or it says `<VARIABLE> is not set, skipping <provider> models`: the credentials are missing.
 3. stderr says `CI is set, so no decision model is asked`: `CI` is set and `ci` is `"off"` (the default). Set `ci: "fail"` or `"skip"`.
-4. No node matched: `select` returned `false`, `context: { scope: "comment" }` skips matches without a comment above them, or the code is not of the target's node types (`new X()` is not a `call`).
+4. A variable that the rule names in `env` is unset or empty. stderr says nothing about it.
+5. No node matched: `select` returned `false`, `context: { scope: "comment" }` skips matches without a comment above them, or the code is not of the target's node types (`new X()` is not a `call`).
 
 ### A record with `error`
 
-The question got no answer and nothing was reported for that match; the other matches of the file keep their answers.
+The question got no answer, and the match passes unless the reason is its length; the other matches of the file keep their answers.
 
 - `timeout`: the answer did not come within `timeoutMs` (default 10000, shared by all rules of one file). Raise `timeoutMs`.
 - `http 401: ...` and similar reasons come from the provider; check the credentials.
+- `<model> cannot read this much code at once`, and an answer of the provider that says the same: the code is reported until it is split, or until the rule gets a smaller `target` or `context`.
 - `<model> refused to answer` or `<model> gave no valid answer`: the model answered the request but not this question.
 
 When the provider refuses the key, says the credit or budget is spent, or asks for a longer wait than the file has, the plugin sends it nothing for up to a minute, and the questions of the files in between fail for the same reason. When two files in a row get no answer within `timeoutMs`, the plugin sends that provider nothing for ten minutes, and the questions of the files in between fail for the same reason.
 
-Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent. The warning names the first file only; the last lines of the run count the files for each reason, such as `oxlint-plugin-decision: 13 files have questions without an answer: timeout`.
+Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent. The warning comes once for each reason and names the first file, such as `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: timeout (first in src/a.ts)`. The explain output lists every match without an answer.
 
 ### A false positive: reported with a high probability
 
@@ -91,11 +93,11 @@ Change one thing at a time and rerun on the same files:
 
 - Add `context` so the model sees what the snippet refers to.
 - Split a broad question into narrower rules, one for each case.
-- If `state` shows a truncated snippet, raise `maxSnippetChars`.
+- Pick a smaller `target` when the problem is a small part of a long snippet.
 
-### A file rule reports on line 1
+### A rule reports at the start of the match
 
-A file rule reports at line 1 when it has no `location`, when the snippet was truncated, or when the `s0_location` answer for the line stayed below the location cutoff. Make the location question name what the line contains, or raise `maxSnippetChars` for long files.
+A rule reports at the start of the match when it has no `location`, or when the `s0_location` answer for the line stayed below the location cutoff. Make the location question name what the line contains.
 
 ### Cached answers
 

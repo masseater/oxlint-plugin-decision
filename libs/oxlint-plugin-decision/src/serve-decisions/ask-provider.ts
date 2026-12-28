@@ -1,12 +1,13 @@
 import { Array as Arr, Duration, Effect, MutableRef, Option, Random, pipe } from "effect";
 
-import type { noAnswerReason } from "#/ask/index.ts";
+import type { NoAnswer } from "#/ask/index.ts";
 import { nowMs } from "#/now-ms.ts";
 import { sendRequest } from "#/providers/index.ts";
+import type { Troubles } from "#/troubles.ts";
 
 import { InFlight } from "./in-flight.ts";
 import type { SendServices } from "./in-flight.ts";
-import { makePauses } from "./pauses.ts";
+import { makeShutOutRests } from "./shut-out-rests.ts";
 
 /** @hime5 oxlint-plugin-decision.ask-provider.network-retry-ms */
 const NETWORK_RETRY_MS = 100;
@@ -20,16 +21,14 @@ const BACKOFF = {
   mostShare: 1,
 };
 
-/** @hime5 oxlint-plugin-decision.ask-provider.pauses */
-const pauses = makePauses();
-
-export type NoAnswer = Parameters<typeof noAnswerReason>[0];
+/** @hime5 oxlint-plugin-decision.ask-provider.shut-out-rests */
+const rests = makeShutOutRests();
 
 /**
  * @hime5 oxlint-plugin-decision.ask-provider.services
  * @internal
  */
-export type Services = InFlight | SendServices;
+export type Services = InFlight | SendServices | Troubles;
 
 export type DecisionResponse = Effect.Success<ReturnType<typeof sendRequest>>;
 
@@ -38,12 +37,13 @@ type SendFailure = Effect.Error<ReturnType<typeof sendRequest>>;
 type Destination = Parameters<typeof sendRequest>[0];
 
 /**
- * @hime5 oxlint-plugin-decision.ask-provider.errand
+ * @hime5 oxlint-plugin-decision.ask-provider.request-to-send
  * @internal
  */
-export interface Errand extends Destination {
+export interface RequestToSend extends Destination {
   readonly deadline: number;
   readonly request: Parameters<typeof sendRequest>[1];
+  readonly bytes: number;
   readonly keep: (response: DecisionResponse) => Effect.Effect<void, never, SendServices>;
 }
 
@@ -85,23 +85,26 @@ const isShutOut = ({ cause: { kind }, retryAfterMs }: SendFailure): boolean =>
   kind === "out-of-budget" ||
   (kind === "busy" && Option.isSome(retryAfterMs));
 
-const pauseAfter = (endpoint: string, failure: SendFailure): void => {
+const restAfter = (endpoint: string, failure: SendFailure): void => {
   if (isShutOut(failure)) {
-    pauses.add(endpoint, nowMs(), failure);
+    rests.add(endpoint, nowMs(), failure);
   }
 };
 
 const send = ({
   keep,
   request,
+  bytes,
   ...destination
-}: Errand): Effect.Effect<DecisionResponse, SendFailure, Services> =>
+}: RequestToSend): Effect.Effect<DecisionResponse, SendFailure, Services> =>
   InFlight.pipe(
-    Effect.flatMap(({ start }) => start(sendRequest(destination, request).pipe(Effect.tap(keep)))),
+    Effect.flatMap(({ start }) =>
+      sendRequest(destination, request).pipe(Effect.tap(keep), start(bytes)),
+    ),
   );
 
 const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
-  { endpoint, deadline }: Errand,
+  { endpoint, deadline }: RequestToSend,
   failures: Failures,
   failure: SendFailure,
 ) {
@@ -109,30 +112,30 @@ const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
   const wait = yield* waitAfter(failure, MutableRef.get(failures));
   MutableRef.update(failures, Arr.append(failure));
   if (Option.isNone(wait)) {
-    pauseAfter(endpoint, failure);
+    restAfter(endpoint, failure);
     return yield* Effect.fail<NoAnswer>({ kind: "failed", cause });
   }
   if (nowMs() + wait.value >= deadline) {
-    pauseAfter(endpoint, failure);
+    restAfter(endpoint, failure);
     return yield* Effect.fail<NoAnswer>({ kind: "late", cause });
   }
   return wait.value;
 });
 
 const sendUntilAnswered = (
-  errand: Errand,
+  toSend: RequestToSend,
   failures: Failures,
 ): Effect.Effect<DecisionResponse, NoAnswer, Services> => {
   const again = (failure: SendFailure): Effect.Effect<DecisionResponse, NoAnswer, Services> =>
-    nextWaitOf(errand, failures, failure).pipe(
+    nextWaitOf(toSend, failures, failure).pipe(
       Effect.flatMap(Effect.sleep),
-      Effect.andThen(sendUntilAnswered(errand, failures)),
+      Effect.andThen(sendUntilAnswered(toSend, failures)),
     );
   return Effect.suspend(() =>
-    Option.match(pauses.at(errand.endpoint, nowMs()), {
+    Option.match(rests.at(toSend.endpoint, nowMs()), {
       onNone: () =>
-        send(errand).pipe(Effect.matchEffect({ onFailure: again, onSuccess: Effect.succeed })),
-      onSome: (cause) => Effect.fail<NoAnswer>({ kind: "resting", cause }),
+        send(toSend).pipe(Effect.matchEffect({ onFailure: again, onSuccess: Effect.succeed })),
+      onSome: (cause) => Effect.fail<NoAnswer>({ kind: "failed", cause }),
     }),
   );
 };
@@ -150,16 +153,18 @@ const lateAfter = (failures: Failures): NoAnswer => ({
 });
 
 /** @internal */
-export const askProvider = (errand: Errand): Effect.Effect<DecisionResponse, NoAnswer, Services> =>
+export const askProvider = (
+  toSend: RequestToSend,
+): Effect.Effect<DecisionResponse, NoAnswer, Services> =>
   Effect.suspend(() => {
     const failures: Failures = MutableRef.make<readonly SendFailure[]>([]);
     const now = nowMs();
-    if (now >= errand.deadline) {
+    if (now >= toSend.deadline) {
       return failures.pipe(lateAfter, Effect.fail);
     }
-    return sendUntilAnswered(errand, failures).pipe(
+    return sendUntilAnswered(toSend, failures).pipe(
       Effect.timeoutOrElse({
-        duration: errand.deadline - now,
+        duration: toSend.deadline - now,
         orElse: () => failures.pipe(lateAfter, Effect.fail),
       }),
     );

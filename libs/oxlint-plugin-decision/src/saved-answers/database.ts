@@ -3,34 +3,32 @@ import { Array as Arr, Effect, Option, Record as Rec, Result, Schema, pipe } fro
 import type { SqlClient, SqlError } from "effect/sql";
 
 import { answerTo } from "#/ask/index.ts";
-import type { keyedAsks, probabilitiesOf } from "#/ask/index.ts";
+import type { Answer, KeyedAsk } from "#/ask/index.ts";
 import { TOOL_NAME } from "#/tool-name.ts";
 
-/** @hime5 oxlint-plugin-decision.saved-answers.folder */
+/** @hime5 oxlint-plugin-decision.database.folder */
 const FOLDER = `node_modules/.cache/${TOOL_NAME}`;
 
-/** @hime5 oxlint-plugin-decision.saved-answers.file */
+/** @hime5 oxlint-plugin-decision.database.file */
 const FILE = "answers.db";
 
-/** @hime5 oxlint-plugin-decision.saved-answers.layout */
-export const LAYOUT = 9;
+/** @hime5 oxlint-plugin-decision.database.layout */
+const LAYOUT = 9;
 
 export const folderIn = (cwd: string): string => `${cwd}/${FOLDER}`;
 
 export const databaseIn = (cwd: string): string => `${folderIn(cwd)}/${FILE}`;
 
-export type KeyedAsks = Effect.Success<ReturnType<typeof keyedAsks>>;
-
-/** @hime5 oxlint-plugin-decision.saved-answers.saved-answer */
+/** @hime5 oxlint-plugin-decision.database.saved-answer */
 interface SavedAnswer {
   readonly model: string;
-  readonly answer: Parameters<typeof probabilitiesOf>[0];
+  readonly answer: Answer;
 }
 
-/** @hime5 oxlint-plugin-decision.saved-answers.saved-answers */
+/** @hime5 oxlint-plugin-decision.database.saved-answers */
 export type SavedAnswers = Readonly<Record<string, SavedAnswer>>;
 
-/** @hime5 oxlint-plugin-decision.saved-answers.layout-row */
+/** @hime5 oxlint-plugin-decision.database.layout-row */
 const LayoutRow = Schema.Struct({ user_version: Schema.Int });
 
 const decodeLayout = Schema.decodeUnknownOption(LayoutRow);
@@ -41,7 +39,31 @@ export const hasLayout = (sql: SqlClient.SqlClient): Effect.Effect<boolean, SqlE
     Option.exists(decodeLayout(row), ({ user_version: layout }) => layout === LAYOUT),
   );
 
-/** @hime5 oxlint-plugin-decision.saved-answers.answer-row */
+/** @hime5 oxlint-plugin-decision.database.table-row */
+const TableRow = Schema.Struct({ name: Schema.String });
+
+const decodeTable = Schema.decodeUnknownOption(TableRow);
+
+/** @internal */
+export const layOut = Effect.fnUntraced(function* layOut(sql: SqlClient.SqlClient) {
+  if (yield* hasLayout(sql)) {
+    return;
+  }
+  const tables =
+    yield* sql`SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*'`;
+  for (const { name } of pipe(
+    tables,
+    Arr.map((row) => decodeTable(row)),
+    Arr.getSomes,
+  )) {
+    yield* sql`DROP TABLE ${sql(name)}`;
+  }
+  yield* sql`CREATE TABLE answers (key TEXT PRIMARY KEY, model TEXT NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID`;
+  yield* sql`CREATE TABLE asking (key TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID`;
+  yield* sql.unsafe(`PRAGMA user_version = ${String(LAYOUT)}`);
+});
+
+/** @hime5 oxlint-plugin-decision.database.answer-row */
 const AnswerRow = Schema.Struct({
   key: Schema.String,
   model: Schema.NonEmptyString,
@@ -51,7 +73,7 @@ const AnswerRow = Schema.Struct({
 const decodeRow = Schema.decodeUnknownOption(AnswerRow);
 
 const savedIn =
-  (asks: ReadonlyMap<string, KeyedAsks[number]>) =>
+  (asks: ReadonlyMap<string, KeyedAsk>) =>
   (row: unknown): Option.Option<readonly [string, SavedAnswer]> =>
     decodeRow(row).pipe(
       Option.flatMap(({ key, model, answer: value }) =>
@@ -65,7 +87,7 @@ const savedIn =
 /** @internal */
 export const savedFor = (
   sql: SqlClient.SqlClient,
-  asks: KeyedAsks,
+  asks: readonly KeyedAsk[],
 ): Effect.Effect<SavedAnswers, SqlError.SqlError> => {
   const byKey = new Map(
     pipe(

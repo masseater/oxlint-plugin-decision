@@ -1,6 +1,6 @@
 import type { Config, Effect, Redacted, Schema } from "effect";
 
-import type { AppContexts } from "./app-context.ts";
+import type { Callers } from "./caller.ts";
 import type { fileWires } from "./wire.ts";
 
 /** @hime5 oxlint-plugin-decision.provider.route */
@@ -9,8 +9,8 @@ export interface Route {
   readonly cwd: string;
 }
 
-/** @hime5 oxlint-plugin-decision.provider.system-one-call */
-export interface SystemOneCall {
+/** @hime5 oxlint-plugin-decision.provider.decision-call */
+export interface DecisionCall {
   readonly url: string;
   readonly model: string;
   readonly token: Redacted.Redacted;
@@ -23,11 +23,12 @@ export interface DecisionProvider {
   readonly name: string;
   readonly requiredEnv: readonly string[];
   readonly models: Schema.Codec<string>;
-  readonly modelIds: string;
+  readonly modelsText: string;
   readonly endpoint: Config.Config<string>;
+  readonly windowTokens: (model: string) => number;
   readonly wires: typeof fileWires;
   readonly call: (
     route: Route,
     model: string,
-  ) => Effect.Effect<SystemOneCall, Config.ConfigError, AppContexts>;
+  ) => Effect.Effect<DecisionCall, Config.ConfigError, Callers>;
 }

@@ -5,8 +5,8 @@ interface Told {
   readonly message: string;
 }
 
-/** @hime5 oxlint-plugin-decision.no-answer.refused-request */
-interface RefusedRequest extends Told {
+/** @hime5 oxlint-plugin-decision.no-answer.http-failure */
+interface HttpFailure extends Told {
   readonly status: number;
 }
 
@@ -15,20 +15,25 @@ interface UnusableAnswer {
   readonly model: string;
 }
 
+/** @hime5 oxlint-plugin-decision.no-answer.unsent-request */
+interface UnsentRequest {
+  readonly model: string;
+}
+
 /** @hime5 oxlint-plugin-decision.no-answer.causes */
 interface Causes {
-  readonly busy: RefusedRequest;
+  readonly busy: HttpFailure;
   readonly crash: Told;
+  readonly "exceeds-window": UnsentRequest;
   readonly "invalid-answer": UnusableAnswer;
   readonly "invalid-response": Told;
   readonly network: Told;
-  readonly "no-reply": unknown;
-  readonly "out-of-budget": RefusedRequest;
+  readonly "out-of-budget": HttpFailure;
   readonly refusal: UnusableAnswer;
-  readonly rejected: RefusedRequest;
+  readonly rejected: HttpFailure;
   readonly timeout: unknown;
-  readonly "too-long": RefusedRequest;
-  readonly unauthorized: RefusedRequest;
+  readonly "too-long": HttpFailure;
+  readonly unauthorized: HttpFailure;
   readonly unconfigured: Told;
   readonly "worker-failure": Told;
 }
@@ -39,12 +44,12 @@ export type NoAnswerCause = {
 }[keyof Causes];
 
 /** @hime5 oxlint-plugin-decision.no-answer.no-answer */
-interface NoAnswer {
-  readonly kind: "failed" | "late" | "resting";
+export interface NoAnswer {
+  readonly kind: "failed" | "late";
   readonly cause: NoAnswerCause;
 }
 
-const httpReason = ({ status, message }: RefusedRequest): string =>
+const httpReason = ({ status, message }: HttpFailure): string =>
   `http ${String(status)}: ${message}`;
 
 const messageOf = ({ message }: Told): string => message;
@@ -53,7 +58,6 @@ export const noAnswerReason = ({ cause }: NoAnswer): string =>
   Match.value(cause).pipe(
     Match.discriminatorsExhaustive("kind")({
       timeout: () => "timeout",
-      "no-reply": () => "the worker gave no answer",
       crash: messageOf,
       unconfigured: messageOf,
       network: ({ message }) => `network: ${message}`,
@@ -64,9 +68,13 @@ export const noAnswerReason = ({ cause }: NoAnswer): string =>
       rejected: httpReason,
       "too-long": httpReason,
       unauthorized: httpReason,
+      "exceeds-window": ({ model }) => `${model} cannot read this much code at once`,
       refusal: ({ model }) => `${model} refused to answer`,
       "invalid-answer": ({ model }) => `${model} gave no valid answer`,
     }),
   );
+
+export const isTooLong = ({ cause }: NoAnswer): boolean =>
+  cause.kind === "exceeds-window" || cause.kind === "too-long";
 
 export const isOutOfBudget = ({ cause }: NoAnswer): boolean => cause.kind === "out-of-budget";

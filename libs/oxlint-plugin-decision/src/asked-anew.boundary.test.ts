@@ -11,7 +11,7 @@ import { LOG_RULE } from "./log-rule.test.fixture.ts";
 type Files = ReturnType<typeof pluginFiles>;
 
 /** @hime5 oxlint-plugin-decision.test.asked-anew.rule */
-const RULE = { ...LOG_RULE, context: { scope: "file" } };
+const RULE = { ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } };
 
 /** @hime5 oxlint-plugin-decision.test.asked-anew.source */
 const SOURCE = "log(1);\n";

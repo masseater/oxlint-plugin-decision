@@ -1,4 +1,4 @@
-import { Schema } from "effect";
+import { Array as Arr, Schema, pipe } from "effect";
 
 import { bareCall } from "#/providers/bare-call.ts";
 import { baseUrlFrom } from "#/providers/base-url.ts";
@@ -11,18 +11,29 @@ const API_KEY = "TYPESAFE_API_KEY";
 /** @hime5 oxlint-plugin-decision.typesafe.pinned-jev */
 const PINNED_JEV = /^jev-\d+\.\d+\.\d+$/u;
 
+/** @hime5 oxlint-plugin-decision.typesafe.jev-aliases */
+const JevAlias = Schema.Literals(["jev-latest", "jev-preview"]);
+
+/** @hime5 oxlint-plugin-decision.typesafe.window-tokens */
+const WINDOW_TOKENS = 64_000;
+
 /** @hime5 oxlint-plugin-decision.typesafe.provider */
 export const typesafe = {
   name: "typesafe",
   requiredEnv: [API_KEY],
   models: Schema.Union([
-    Schema.Literals(["jev-latest", "jev-preview"]),
+    JevAlias,
     Schema.TemplateLiteral(["jev-", Schema.Finite, ".", Schema.Finite, ".", Schema.Finite]).check(
       Schema.isPattern(PINNED_JEV),
     ),
   ]),
-  modelIds: '"typesafe/jev-latest", "typesafe/jev-preview", "typesafe/jev-<major>.<minor>.<patch>"',
+  modelsText: pipe(
+    [...JevAlias.literals, "jev-<major>.<minor>.<patch>"],
+    Arr.map((model) => `"typesafe/${model}"`),
+    Arr.join(", "),
+  ),
   endpoint: baseUrlFrom({ env: "TYPESAFE_BASE_URL", fallback: "https://api.typesafe.ai" }),
+  windowTokens: () => WINDOW_TOKENS,
   wires: fileWires,
   call: bareCall({ tokenEnv: API_KEY, path: "/v1/systemone" }),
 } as const satisfies DecisionProvider;

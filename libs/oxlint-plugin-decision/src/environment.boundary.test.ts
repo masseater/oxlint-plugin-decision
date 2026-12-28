@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -66,8 +66,15 @@ const SWITCHED_OFF = {
   stderr: "oxlint-plugin-decision: OXLINT_PLUGIN_DECISION is off, so no decision model is asked.\n",
 };
 
-const switchedOff = Effect.fn(function* test(ci: string) {
-  const { run, requests } = yield* lintWith({ CI: "true", OXLINT_PLUGIN_DECISION: "off" }, { ci });
+/** @hime5 oxlint-plugin-decision.test.environment.whenever */
+const WHENEVER = [
+  { name: "outside CI", env: {}, setup: {} },
+  { name: "in CI when ci is fail", env: { CI: "true" }, setup: { ci: "fail" } },
+  { name: "in CI when ci is skip", env: { CI: "true" }, setup: { ci: "skip" } },
+] as const;
+
+const switchedOff = Effect.fn(function* test({ env, setup }: (typeof WHENEVER)[number]) {
+  const { run, requests } = yield* lintWith({ ...env, OXLINT_PLUGIN_DECISION: "off" }, setup);
   deepStrictEqual({ exit: run.exit, requests, stderr: run.stderr }, SWITCHED_OFF);
 });
 
@@ -82,6 +89,32 @@ const needsEveryVariable = Effect.fn(function* test(variables: Readonly<Record<s
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.environment.telemetry */
+const TELEMETRY = [
+  {
+    name: "an endpoint without a scheme",
+    env: { OTEL_EXPORTER_OTLP_ENDPOINT: "127.0.0.1:4317" },
+  },
+  {
+    name: "a sampler that is not known",
+    env: {
+      OTEL_TRACES_EXPORTER: "otlp",
+      OTEL_EXPORTER_OTLP_ENDPOINT: "http://127.0.0.1:1",
+      OTEL_TRACES_SAMPLER: "jaeger_remote",
+    },
+  },
+] as const;
+
+/** @hime5 oxlint-plugin-decision.test.environment.no-traces */
+const NO_TRACES = "oxlint-plugin-decision: the traces are not sent: ";
+
+const withoutTraces = Effect.fn(function* test({ env }: (typeof TELEMETRY)[number]) {
+  const { run } = yield* lintWith(env, {}, { ...FILES, "b.js": "log(3);\n" });
+  deepStrictEqual(placesIn(run), [...PLACES, "b.js:1:1"], outputOf(run));
+  const [before, ...notices] = Str.split(NO_TRACES)(run.stderr);
+  deepStrictEqual({ before, notices: notices.length }, { before: "", notices: 1 }, run.stderr);
+});
+
 layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
   it.effect.each(["false", "0", "off", "no", "FALSE", ""])("is asked when CI is %s", (value) =>
     isAsked({ CI: value }),
@@ -91,16 +124,18 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
 
   it.effect.each(["fail", "skip"])("is asked in CI when ci is %s", whenCiIsOn);
 
-  it.effect.each(["fail", "skip"])("is not asked when the plugin is off and ci is %s", switchedOff);
+  it.effect.each(WHENEVER)("is not asked $name when the plugin is off", switchedOff);
 
   it.effect.each(["", "on", "0", "OFF"])("is asked when OXLINT_PLUGIN_DECISION is %j", (value) =>
     isAsked({ OXLINT_PLUGIN_DECISION: value }),
   );
 
-  it.effect.each([{ FIRST_NEED: "1" }, { FIRST_NEED: "1", SECOND_NEED: "" }])(
+  it.effect.each([{}, { FIRST_NEED: "1" }, { FIRST_NEED: "1", SECOND_NEED: "" }])(
     "is not asked for a rule that lacks a variable (%o)",
     needsEveryVariable,
   );
+
+  it.effect.each(TELEMETRY)("is asked when OpenTelemetry is set to $name", withoutTraces);
 });
 
 /** @hime5 oxlint-plugin-decision.test.environment.credentials */
@@ -159,6 +194,19 @@ const failsForTheKey = Effect.fn(function* test({ name, model, unset, missing }:
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.environment.broken-keys */
+const BROKEN_KEYS = [
+  { name: "TYPESAFE_API_KEY", model: "typesafe/jev-latest" },
+  { name: "OPENROUTER_API_KEY", model: "openrouter/acme/decider" },
+  { name: "CLOUDFLARE_API_TOKEN", model: "cloudflare/@cf/cloudflare/clef-flash" },
+] as const;
+
+const namesTheBrokenKey = Effect.fn(function* test({ name, model }: (typeof BROKEN_KEYS)[number]) {
+  const { run, requests } = yield* lintWith({ [name]: "first\nsecond" }, { model });
+  deepStrictEqual({ exit: run.exit, requests }, { exit: "passed", requests: 0 });
+  assertInclude(run.stderr, `${name} holds a character that is not printable ASCII`);
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.two-files */
 const TWO_FILES = { ...FILES, "b.js": "log(3);\n" };
 
@@ -200,6 +248,8 @@ layer(nodeServices, { excludeTestServices: true })("without the credentials", (i
   it.effect.each(CREDENTIALS)("$missing a run in CI warns when ci is skip", warnsAboutTheKey);
 
   it.effect.each(CREDENTIALS)("$missing a run in CI fails when ci is fail", failsForTheKey);
+
+  it.effect.each(BROKEN_KEYS)("$name with a line break is named and not sent", namesTheBrokenKey);
 
   it.effect("a run says once for each provider what is missing", saysItOnce);
 });

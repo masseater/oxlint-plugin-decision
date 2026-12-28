@@ -1,14 +1,13 @@
+import { groupsOf, toJson } from "@r_masseater/quinvaro";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Number as Num, Option, Record as Rec, String as Str, pipe } from "effect";
-import { array, boolean, constantFrom, record } from "fast-check";
+import { array, boolean, constant, constantFrom, oneof, record } from "fast-check";
 
-import type { questionAt } from "#/ask/index.ts";
+import type { Ask, questionAt } from "#/ask/index.ts";
 
 import { fileWires, snippetWires } from "./wire.ts";
 import type { Wire, WireRequest } from "./wire.ts";
-
-type Ask = Parameters<typeof questionAt>[0];
 
 type Question = ReturnType<typeof questionAt>;
 
@@ -24,23 +23,23 @@ const START = 0;
 /** @hime5 oxlint-plugin-decision.test.wire.fixed-seeds */
 const FIXED_SEEDS: readonly number[] = [ONE];
 
-/** @hime5 oxlint-plugin-decision.test.wire.model */
-const MODEL = "jev-latest";
+/** @hime5 oxlint-plugin-decision.test.wire.window */
+const WINDOW = { model: "jev-latest", tokens: 40_000 };
 
 /** @hime5 oxlint-plugin-decision.test.wire.most-asks */
 const MOST_ASKS = 150;
 
 /** @hime5 oxlint-plugin-decision.test.wire.limits */
-const LIMITS = { questions: 64, stateChars: 80_000, requestChars: 160_000 } as const;
+const LIMITS = { questions: 64, bytes: 80_000 } as const;
 
-/** @hime5 oxlint-plugin-decision.test.wire.wrapping-chars */
-const WRAPPING_CHARS = 10_000;
+/** @hime5 oxlint-plugin-decision.test.wire.wrapping-bytes */
+const WRAPPING_BYTES = 10_000;
 
 /** @hime5 oxlint-plugin-decision.test.wire.sizes */
 const SIZES = { letter: 1, block: 700, file: 30_000, long: 90_000 };
 
 /** @hime5 oxlint-plugin-decision.test.wire.letters */
-const LETTERS: readonly string[] = ["a", "b", "c", "d"];
+const LETTERS: readonly string[] = ["a", "b", "c", "あ"];
 
 /** @hime5 oxlint-plugin-decision.test.wire.long-question */
 const LONG_QUESTION = 4000;
@@ -58,10 +57,16 @@ const SNIPPET_REF = /(?:snippet "|numbered source in state\.snippets\.)(?<ref>\w
 /** @hime5 oxlint-plugin-decision.test.wire.context-ref */
 const CONTEXT_REF = /state\.contexts\.(?<ref>\w+)/u;
 
+/** @hime5 oxlint-plugin-decision.test.wire.planned-text */
+interface PlannedText {
+  readonly letter: string;
+  readonly size: number;
+}
+
 /** @hime5 oxlint-plugin-decision.test.wire.planned-ask */
 interface PlannedAsk {
-  readonly snippet: string;
-  readonly around?: string;
+  readonly snippet: PlannedText;
+  readonly around?: PlannedText;
   readonly question: string;
   readonly located: boolean;
 }
@@ -78,18 +83,22 @@ interface Sent {
   readonly contexts: readonly string[];
   readonly reads: readonly string[];
   readonly answers: readonly string[];
-  readonly questionChars: number;
+  readonly questionBytes: number;
+  readonly fits: boolean;
 }
 
+const textOf = ({ letter, size }: PlannedText): string => Str.repeat(size)(letter);
+
 const askOf = ({ snippet, around, question, located }: PlannedAsk): Ask => ({
-  snippet,
+  snippet: textOf(snippet),
   ...pipe(
     Option.fromUndefinedOr(around),
-    Option.match({ onNone: () => ({}), onSome: (context) => ({ context }) }),
+    Option.match({ onNone: () => ({}), onSome: (text) => ({ context: textOf(text) }) }),
   ),
   about: Option.match(Option.liftPredicate(located, Boolean), {
     onNone: () => ({ kind: "verdict", question }) as const,
-    onSome: () => ({ kind: "line", question, place: "Which line?", ranges: [] }) as const,
+    onSome: () =>
+      ({ kind: "line", question, locationQuestion: "Which line?", ranges: [] }) as const,
   }),
 });
 
@@ -109,10 +118,8 @@ const textAt = (
   ref: RegExp,
   instructions: string,
 ): string =>
-  Option.fromNullishOr(ref.exec(instructions)).pipe(
-    Option.flatMap(({ groups }) => Option.fromUndefinedOr(groups)),
-    Option.flatMap(Rec.get("ref")),
-    Option.flatMap((name) => Rec.get(texts, name)),
+  groupsOf(ref)(instructions).pipe(
+    Option.flatMap(({ ref: name = "" }) => Rec.get(texts, name)),
     Option.getOrElse(() => ""),
   );
 
@@ -135,7 +142,9 @@ const readBy =
     return `verdict ${question} ${snippet} ${context}`;
   };
 
-const sentIn = ({ request, asked }: Wire): Sent => {
+const bytesOf = (text: string): number => new TextEncoder().encode(text).length;
+
+const sentIn = ({ request, asked, fits }: Wire): Sent => {
   const { snippets, contexts = {} } = request.state;
   const ids = Rec.keys(request.questions);
   return {
@@ -146,15 +155,13 @@ const sentIn = ({ request, asked }: Wire): Sent => {
       ids,
       Arr.map((id) => Option.match(Rec.get(asked, id), { onNone: () => id, onSome: labelOf })),
     ),
-    questionChars: pipe(
-      Rec.values(request.questions),
-      Arr.map(({ instructions }) => instructions.length),
-      Num.sumAll,
-    ),
+    questionBytes: bytesOf(toJson(request.questions)),
+    fits,
   };
 };
 
-const charsOf = (name: string): number => Number(Str.slice(ONE)(name));
+const textBytesOf = (name: string): number =>
+  bytesOf(Str.slice(START, ONE)(name)) * Number(Str.slice(ONE)(name));
 
 const together = (requests: readonly Sent[]): Sent => ({
   snippets: Arr.dedupe(
@@ -177,45 +184,53 @@ const together = (requests: readonly Sent[]): Sent => ({
     requests,
     Arr.flatMap(({ answers }) => answers),
   ),
-  questionChars: Num.sumAll(
+  questionBytes: Num.sumAll(
     pipe(
       requests,
-      Arr.map(({ questionChars }) => questionChars),
+      Arr.map(({ questionBytes }) => questionBytes),
     ),
+  ),
+  fits: pipe(
+    requests,
+    Arr.every(({ fits }) => fits),
   ),
 });
 
-const stateCharsOf = ({ snippets, contexts }: Sent): number =>
-  Num.sumAll(pipe([...snippets, ...contexts], Arr.map(charsOf)));
-
 const isWithinLimits = (sent: Sent, slack: number): boolean => {
-  const stateChars = stateCharsOf(sent);
+  const stateBytes = pipe([...sent.snippets, ...sent.contexts], Arr.map(textBytesOf), Num.sumAll);
   return (
-    sent.reads.length <= LIMITS.questions &&
-    stateChars <= LIMITS.stateChars &&
-    stateChars + sent.questionChars <= LIMITS.requestChars - slack
+    sent.reads.length <= LIMITS.questions && stateBytes + sent.questionBytes <= LIMITS.bytes + slack
   );
 };
 
 const repeatsText = ({ snippets, contexts }: Sent): boolean =>
   Arr.dedupe(snippets).length < snippets.length || Arr.dedupe(contexts).length < contexts.length;
 
-const isOverfull = (sent: Sent): boolean => sent.reads.length > ONE && !isWithinLimits(sent, START);
+const isEmpty = ({ reads }: Sent): boolean => Arr.isReadonlyArrayEmpty(reads);
+
+const isOverfull = (sent: Sent): boolean =>
+  sent.reads.length > ONE && !isWithinLimits(sent, WRAPPING_BYTES);
+
+const isMisjudged = (sent: Sent): boolean => {
+  if (sent.fits) {
+    return !isWithinLimits(sent, WRAPPING_BYTES);
+  }
+  return isWithinLimits(sent, -WRAPPING_BYTES);
+};
 
 const isNeedless =
   (perSnippet: boolean) =>
   ([one, next]: readonly [Sent, Sent]): boolean => {
     const both = together([one, next]);
-    if (perSnippet) {
-      return (
-        both.snippets.length === ONE &&
-        both.contexts.length <= ONE &&
-        one.contexts.length === next.contexts.length &&
-        both.reads.length <= LIMITS.questions
-      );
-    }
-    return isWithinLimits(both, WRAPPING_CHARS);
+    const isApart =
+      both.snippets.length > ONE ||
+      both.contexts.length > ONE ||
+      one.contexts.length !== next.contexts.length;
+    return !(perSnippet && isApart) && isWithinLimits(both, -WRAPPING_BYTES);
   };
+
+const sendsNeedless = (requests: readonly Sent[], perSnippet: boolean): boolean =>
+  pipe(Arr.zip(requests, Arr.drop(requests, ONE)), Arr.some(isNeedless(perSnippet)));
 
 const isMixed = ({ snippets, contexts }: Sent): boolean =>
   snippets.length > ONE || contexts.length > ONE;
@@ -223,10 +238,115 @@ const isMixed = ({ snippets, contexts }: Sent): boolean =>
 const wiresOf = ({ asks, perSnippet }: Plan): readonly Wire[] => {
   const all = pipe(asks, Arr.map(askOf));
   if (perSnippet) {
-    return snippetWires(MODEL, all);
+    return snippetWires(WINDOW, all);
   }
-  return fileWires(MODEL, all);
+  return fileWires(WINDOW, all);
 };
+
+/** @hime5 oxlint-plugin-decision.test.wire.states */
+const STATES = {
+  fullFile: "64 short questions about a file",
+  overfullFile: "more than 64 short questions about a file",
+  fullSnippet: "64 short questions about a snippet",
+  overfullSnippet: "more than 64 short questions about a snippet",
+  bytes: "a few questions with too much code for one request",
+  alone: "a question that is too long alone",
+  nothing: "no question",
+} as const;
+
+const plannedTextsOf = ({ snippet, around }: PlannedAsk): readonly PlannedText[] => [
+  snippet,
+  ...Option.toArray(Option.fromUndefinedOr(around)),
+];
+
+const isShort = (ask: PlannedAsk): boolean =>
+  ask.question.length < LONG_QUESTION &&
+  pipe(
+    plannedTextsOf(ask),
+    Arr.every(({ size }) => size === SIZES.letter),
+  );
+
+const plannedBytesOf = (asks: readonly PlannedAsk[]): number => {
+  const names = pipe(
+    asks,
+    Arr.flatMap(plannedTextsOf),
+    Arr.map((text) => nameOf(textOf(text))),
+  );
+  return Num.sumAll(pipe(Arr.dedupe(names), Arr.map(textBytesOf)));
+};
+
+const isTooLong = (ask: PlannedAsk): boolean => plannedBytesOf([ask]) > LIMITS.bytes;
+
+const groupsIn = ({ asks, perSnippet }: Plan): readonly (readonly PlannedAsk[])[] => {
+  if (perSnippet) {
+    const groups = Arr.groupBy(asks, (ask) =>
+      pipe(
+        plannedTextsOf(ask),
+        Arr.map(({ letter, size }) => `${letter}${String(size)}`),
+        Arr.join(" "),
+      ),
+    );
+    return Rec.values(groups);
+  }
+  return [asks];
+};
+
+const statesIn = (plan: Plan): readonly string[] => {
+  const { asks, perSnippet } = plan;
+  const short = pipe(groupsIn(plan), Arr.filter(Arr.every(isShort)));
+  const hasFull = pipe(
+    short,
+    Arr.some(({ length }) => length === LIMITS.questions),
+  );
+  const hasOverfull = pipe(
+    short,
+    Arr.some(({ length }) => length > LIMITS.questions),
+  );
+  const hasTooLong = pipe(asks, Arr.some(isTooLong));
+  const entered = {
+    [STATES.fullFile]: hasFull && !perSnippet,
+    [STATES.overfullFile]: hasOverfull && !perSnippet,
+    [STATES.fullSnippet]: hasFull && perSnippet,
+    [STATES.overfullSnippet]: hasOverfull && perSnippet,
+    [STATES.bytes]:
+      !perSnippet &&
+      !hasTooLong &&
+      asks.length <= LIMITS.questions &&
+      plannedBytesOf(asks) > LIMITS.bytes,
+    [STATES.alone]: hasTooLong,
+    [STATES.nothing]: Arr.isReadonlyArrayEmpty(asks),
+  };
+  return Rec.keys(pipe(entered, Rec.filter(Boolean)));
+};
+
+const shortAsks =
+  (count: number, perSnippet: boolean) =>
+  ({ asks }: Plan): Plan => ({
+    perSnippet,
+    asks: Arr.makeBy(count, (index) => ({
+      snippet: { letter: "a", size: SIZES.letter },
+      question: "Is it risky?",
+      located: Option.exists(Arr.get(asks, index), ({ located }) => located),
+    })),
+  });
+
+const fileAsksAbout = (texts: readonly PlannedText[]): Plan => ({
+  perSnippet: false,
+  asks: pipe(
+    texts,
+    Arr.map((snippet) => ({ snippet, question: "Is it risky?", located: false })),
+  ),
+});
+
+/** @hime5 oxlint-plugin-decision.test.wire.about-files */
+const aboutFiles = fileAsksAbout([
+  { letter: "a", size: SIZES.file },
+  { letter: "b", size: SIZES.file },
+  { letter: "c", size: SIZES.file },
+]);
+
+/** @hime5 oxlint-plugin-decision.test.wire.about-long-file */
+const aboutLongFile = fileAsksAbout([{ letter: "a", size: SIZES.long }]);
 
 const valueAt = (observations: readonly Observation[], checkpoint: string): unknown =>
   pipe(
@@ -240,7 +360,13 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
 const textArbitrary = record({
   letter: constantFrom(...LETTERS),
   size: constantFrom(...Rec.values(SIZES)),
-}).map(({ letter, size }) => Str.repeat(size)(letter));
+});
+
+/** @hime5 oxlint-plugin-decision.test.wire.short-text-arbitrary */
+const shortTextArbitrary = record({
+  letter: constantFrom(...LETTERS),
+  size: constant(SIZES.letter),
+});
 
 /** @hime5 oxlint-plugin-decision.test.wire.ask-arbitrary */
 const askArbitrary = record(
@@ -253,23 +379,80 @@ const askArbitrary = record(
   { requiredKeys: ["snippet", "question", "located"] },
 );
 
+/** @hime5 oxlint-plugin-decision.test.wire.short-ask-arbitrary */
+const shortAskArbitrary = record(
+  {
+    snippet: shortTextArbitrary,
+    around: shortTextArbitrary,
+    question: constantFrom("Is it risky?", "Is it slow?"),
+    located: boolean(),
+  },
+  { requiredKeys: ["snippet", "question", "located"] },
+);
+
+/** @hime5 oxlint-plugin-decision.test.wire.asks-arbitrary */
+const asksArbitrary = oneof(
+  array(askArbitrary, { maxLength: MOST_ASKS, size: "max" }),
+  array(shortAskArbitrary, { maxLength: MOST_ASKS, size: "max" }),
+);
+
 oracleProperty<Plan, readonly string[]>({
   id: "oxlint-plugin-decision.wire.requests",
   owns: ["src/providers/wire.ts#snippetWires", "src/providers/wire.ts#fileWires"],
   law: {
     statement:
-      "Every question is sent once, next to the snippet and the context it asks about, and its answer is read back for that question. A request never repeats a snippet or a context. A request for one snippet carries no other snippet or context and holds at most 64 questions. A request for a file holds at most 64 questions, 80,000 characters of source and 160,000 characters in all unless it holds a single question. No request is sent that these limits do not need.",
-    authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
-    limits: "Up to 150 questions about sources of up to 90,000 characters.",
+      "Every question is sent once, next to the snippet and the context it asks about, and its answer is read back for that question. A request never repeats a snippet or a context. A request for one snippet carries no other snippet or context. A request holds at least one question and at most 64 and, unless it holds a single one, no more bytes than twice the tokens the model can read. A single question that is longer than that is marked as one that does not fit. No request is sent that these limits do not need.",
+    authority: "libs/oxlint-plugin-decision/README.md",
+    limits:
+      "Up to 150 questions about sources of up to 270,000 bytes. The size of a request is checked to within 10,000 bytes.",
   },
   histories: {
     arbitrary: record({
-      asks: array(askArbitrary, { maxLength: MOST_ASKS, size: "max" }),
+      asks: asksArbitrary,
       perSnippet: boolean(),
     }),
+    states: Rec.values(STATES),
+    constructed: [
+      {
+        name: STATES.fullFile,
+        enters: [STATES.fullFile],
+        build: shortAsks(LIMITS.questions, false),
+      },
+      {
+        name: STATES.overfullFile,
+        enters: [STATES.overfullFile],
+        build: shortAsks(LIMITS.questions + ONE, false),
+      },
+      {
+        name: STATES.fullSnippet,
+        enters: [STATES.fullSnippet],
+        build: shortAsks(LIMITS.questions, true),
+      },
+      {
+        name: STATES.overfullSnippet,
+        enters: [STATES.overfullSnippet],
+        build: shortAsks(LIMITS.questions + ONE, true),
+      },
+      {
+        name: STATES.bytes,
+        enters: [STATES.bytes],
+        build: (): Plan => aboutFiles,
+      },
+      {
+        name: STATES.alone,
+        enters: [STATES.alone],
+        build: ({ perSnippet }): Plan => ({ ...aboutLongFile, perSnippet }),
+      },
+      {
+        name: STATES.nothing,
+        enters: [STATES.nothing],
+        build: ({ perSnippet }): Plan => ({ asks: [], perSnippet }),
+      },
+    ],
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
   },
+  reached: statesIn,
   model: ({ asks }) => {
     const labels = pipe(
       asks,
@@ -283,19 +466,19 @@ oracleProperty<Plan, readonly string[]>({
     observe("reads", Arr.sort(all.reads, Str.Order));
     observe("answers", Arr.sort(all.answers, Str.Order));
     observe("repeats", pipe(requests, Arr.some(repeatsText)));
-    observe("overfull", !perSnippet && pipe(requests, Arr.some(isOverfull)));
+    observe("empty", pipe(requests, Arr.some(isEmpty)));
+    observe("overfull", pipe(requests, Arr.some(isOverfull)));
+    observe("misjudged", pipe(requests, Arr.some(isMisjudged)));
     observe("mixed", perSnippet && pipe(requests, Arr.some(isMixed)));
-    const needless = pipe(
-      Arr.zip(requests, Arr.drop(requests, ONE)),
-      Arr.some(isNeedless(perSnippet)),
-    );
-    observe("needless", needless);
+    observe("needless", sendsNeedless(requests, perSnippet));
   },
   check: (_plan, observations, asked) =>
     differs("reads", "every question once", valueAt(observations, "reads"), asked) ??
     differs("answers", "every answer", valueAt(observations, "answers"), asked) ??
     differs("repeats", "each text once", valueAt(observations, "repeats"), false) ??
+    differs("empty", "a question in each request", valueAt(observations, "empty"), false) ??
     differs("overfull", "a request within the limits", valueAt(observations, "overfull"), false) ??
+    differs("misjudged", "what fits", valueAt(observations, "misjudged"), false) ??
     differs("mixed", "only its own snippet", valueAt(observations, "mixed"), false) ??
     differs("needless", "no needless request", valueAt(observations, "needless"), false) ??
     pass,

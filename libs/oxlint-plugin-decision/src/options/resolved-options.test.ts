@@ -1,9 +1,9 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
-import { Array as Arr, Option, pipe } from "effect";
+import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
 import { array, constantFrom, integer, oneof, record } from "fast-check";
 
-import { checkedRules, codeSettings, optionsFrom } from "./index.ts";
+import { checkedRules, optionsFrom } from "./index.ts";
 
 type DecisionRule = Parameters<typeof checkedRules>[0][number];
 
@@ -37,9 +37,6 @@ const MOST_MS = 90_000;
 /** @hime5 oxlint-plugin-decision.test.resolved-options.default-timeout-ms */
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-/** @hime5 oxlint-plugin-decision.test.resolved-options.default-snippet-chars */
-const DEFAULT_SNIPPET_CHARS = 4000;
-
 /** @hime5 oxlint-plugin-decision.test.resolved-options.decision-models */
 const DECISION_MODELS: readonly string[] = [
   "cloudflare/@cf/cloudflare/clef-flash",
@@ -66,7 +63,6 @@ const OTHER_MODELS: readonly string[] = [
 /** @hime5 oxlint-plugin-decision.test.resolved-options.written */
 interface Written {
   readonly timeoutMs?: number;
-  readonly maxSnippetChars?: number;
   readonly model?: readonly string[];
 }
 
@@ -86,7 +82,6 @@ interface Plan {
 /** @hime5 oxlint-plugin-decision.test.resolved-options.expected */
 interface Expected {
   readonly timeoutMs: number;
-  readonly maxSnippetChars: number;
   readonly rules: readonly (readonly [id: string, models: readonly string[]])[];
 }
 
@@ -104,11 +99,10 @@ const ruleOf = (rule: WrittenRule): DecisionRule => ({
 
 const resolvedBy = ({ code, settings, rules }: Plan): Expected => {
   const checked = checkedRules(pipe(rules, Arr.map(ruleOf)));
-  const optionsFor = optionsFrom(codeSettings(untyped(code)));
-  const { timeoutMs, maxSnippetChars, ruleFor } = optionsFor(settings);
+  const optionsFor = optionsFrom(untyped(code));
+  const { timeoutMs, ruleFor } = optionsFor(settings);
   return {
     timeoutMs,
-    maxSnippetChars,
     rules: pipe(
       checked,
       Arr.map((rule) => {
@@ -145,6 +139,93 @@ const isRefused = (plan: Plan): boolean => {
   return ids.length === NONE || onceEach(ids).length < ids.length || listsOtherModel(plan);
 };
 
+/** @hime5 oxlint-plugin-decision.test.resolved-options.states */
+const STATES = {
+  settingsWin: "settings that differ from the code",
+  codeWins: "only the code gives a time and a model",
+  defaults: "neither the settings nor the code give a time or a model",
+  ruleWins: "a rule with a model of its own",
+  repeatedModel: "a model listed twice",
+  noRules: "no rule",
+  repeatedId: "two rules with one id",
+  otherModel: "a model that is not a decision model",
+} as const;
+
+const differ = (one: readonly string[], other: readonly string[]): boolean =>
+  Arr.join(one, " ") !== Arr.join(other, " ");
+
+const givesBoth = ({ timeoutMs, model }: Written): boolean =>
+  Predicate.isNotUndefined(timeoutMs) && Predicate.isNotUndefined(model);
+
+const givesNothing = ({ timeoutMs, model }: Written): boolean =>
+  Predicate.isUndefined(timeoutMs) && Predicate.isUndefined(model);
+
+const settingsDiffer = ({ code, settings = {} }: Plan): boolean =>
+  givesBoth(code) &&
+  givesBoth(settings) &&
+  settings.timeoutMs !== code.timeoutMs &&
+  differ(settings.model ?? [], code.model ?? []);
+
+const statesIn = (plan: Plan): readonly string[] => {
+  const { code, settings = {}, rules } = plan;
+  const ids = idsOf(rules);
+  const shared = settings.model ?? code.model ?? DEFAULT_MODELS;
+  const isAccepted = !isRefused(plan);
+  const entered = {
+    [STATES.settingsWin]: isAccepted && settingsDiffer(plan),
+    [STATES.codeWins]: isAccepted && givesNothing(settings) && givesBoth(code),
+    [STATES.defaults]: isAccepted && givesNothing(settings) && givesNothing(code),
+    [STATES.ruleWins]:
+      isAccepted &&
+      pipe(
+        rules,
+        Arr.some(({ model }) => differ(model ?? shared, shared)),
+      ),
+    [STATES.repeatedModel]:
+      isAccepted &&
+      pipe(
+        rules,
+        Arr.some(({ model = shared }) => onceEach(model).length < model.length),
+      ),
+    [STATES.noRules]: ids.length === NONE,
+    [STATES.repeatedId]: onceEach(ids).length < ids.length,
+    [STATES.otherModel]: listsOtherModel(plan),
+  };
+  return Rec.keys(pipe(entered, Rec.filter(Boolean)));
+};
+
+/** @hime5 oxlint-plugin-decision.test.resolved-options.one-rule */
+const ONE_RULE: readonly WrittenRule[] = [{ id: "one" }];
+
+/** @hime5 oxlint-plugin-decision.test.resolved-options.models */
+const MODELS = {
+  first: "typesafe/jev-latest",
+  second: "cloudflare/@cf/cloudflare/clef-2",
+  other: "typesafe/gpt-4o",
+} as const;
+
+/** @hime5 oxlint-plugin-decision.test.resolved-options.coded */
+const CODED: Written = { timeoutMs: ONE, model: [MODELS.first] };
+
+/** @hime5 oxlint-plugin-decision.test.resolved-options.reaching */
+const REACHING: Readonly<Record<keyof typeof STATES, Plan>> = {
+  settingsWin: {
+    code: CODED,
+    settings: { timeoutMs: MOST_MS, model: [MODELS.second] },
+    rules: ONE_RULE,
+  },
+  codeWins: { code: CODED, settings: {}, rules: ONE_RULE },
+  defaults: { code: {}, rules: ONE_RULE },
+  ruleWins: { code: CODED, rules: [{ id: "one", model: [MODELS.second] }, { id: "two" }] },
+  repeatedModel: {
+    code: { model: [MODELS.first, MODELS.second, MODELS.first] },
+    rules: ONE_RULE,
+  },
+  noRules: { code: CODED, rules: [] },
+  repeatedId: { code: CODED, rules: [...ONE_RULE, { id: "two" }, ...ONE_RULE] },
+  otherModel: { code: { model: [MODELS.first, MODELS.other] }, rules: ONE_RULE },
+};
+
 const valueAt = (observations: readonly Observation[], checkpoint: string): unknown =>
   pipe(
     observations,
@@ -167,7 +248,7 @@ const countArbitrary = integer({ min: ONE, max: MOST_MS });
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.written-arbitrary */
 const writtenArbitrary = record(
-  { timeoutMs: countArbitrary, maxSnippetChars: countArbitrary, model: modelsArbitrary },
+  { timeoutMs: countArbitrary, model: modelsArbitrary },
   { requiredKeys: [] },
 );
 
@@ -195,9 +276,19 @@ oracleProperty<Plan, Expected | typeof REFUSED>({
       },
       { requiredKeys: ["code", "rules"] },
     ),
+    states: Rec.values(STATES),
+    constructed: pipe(
+      Rec.toEntries(REACHING),
+      Arr.map(([state, plan]) => ({
+        name: STATES[state],
+        enters: [STATES[state]],
+        build: (): Plan => plan,
+      })),
+    ),
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
   },
+  reached: statesIn,
   model: (plan) => {
     if (isRefused(plan)) {
       return REFUSED;
@@ -206,7 +297,6 @@ oracleProperty<Plan, Expected | typeof REFUSED>({
     const shared = settings.model ?? code.model ?? DEFAULT_MODELS;
     return {
       timeoutMs: settings.timeoutMs ?? code.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-      maxSnippetChars: settings.maxSnippetChars ?? code.maxSnippetChars ?? DEFAULT_SNIPPET_CHARS,
       rules: pipe(
         rules,
         Arr.map(({ id, model }) => [id, onceEach(model ?? shared)] as const),

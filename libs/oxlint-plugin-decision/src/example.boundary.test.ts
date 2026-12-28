@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { assertInclude, deepStrictEqual, strictEqual } from "@effect/vitest/utils";
+import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { diagnosticsIn, findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lint, makeFolder } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -53,21 +53,6 @@ const reportsYes = Effect.fn(function* test() {
   deepStrictEqual(findingLines(run), FINDINGS);
 });
 
-const oneRequestPerFile = Effect.fn(function* test() {
-  const { env, requests } = yield* fakeProvider(findsViolations);
-  const cwd = yield* exampleProject;
-  yield* lint(cwd, { env });
-  const received = yield* requests;
-  const request = { authorization: "Bearer typesafe-key", model: "jev-latest" };
-  deepStrictEqual(
-    pipe(
-      received,
-      Arr.map(({ headers, model }) => ({ authorization: headers["authorization"], model })),
-    ),
-    [request, request],
-  );
-});
-
 const cachesAnswers = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(findsViolations);
   const cwd = yield* exampleProject;
@@ -106,35 +91,13 @@ const underlines = Effect.fn(function* test() {
   ]);
 });
 
-const offInCi = Effect.fn(function* test() {
-  const cwd = yield* exampleProject;
-  const run = yield* lint(cwd, { env: { CI: "1" } });
-  strictEqual(run.exit, "passed", outputOf(run));
-  assertInclude(
-    run.stderr,
-    'CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.',
-  );
-  deepStrictEqual(findingLines(run), []);
-});
-
-const skipsOutsideCi = Effect.fn(function* test() {
-  const cwd = yield* exampleProject;
-  const run = yield* lint(cwd, { env: {} });
-  strictEqual(run.exit, "passed", outputOf(run));
-  assertInclude(run.stderr, "TYPESAFE_API_KEY is not set, skipping typesafe models");
-  deepStrictEqual(findingLines(run), []);
-});
-
 layer(nodeServices, { excludeTestServices: true })("the example project", (it) => {
   it.effect("reports each rule the model answered yes to", reportsYes);
 
-  it.effect("sends one request per file with the key and default model", oneRequestPerFile);
-
-  it.effect("answers a second run from the cache and re-asks a malformed entry", cachesAnswers);
+  it.effect(
+    "sends one request per file and none for saved answers, unless they are malformed",
+    cachesAnswers,
+  );
 
   it.effect("underlines a function's signature and a call's whole expression", underlines);
-
-  it.effect("asks no model by default under CI", offInCi);
-
-  it.effect("warns and skips when the key is missing outside CI", skipsOutsideCi);
 });

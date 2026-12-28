@@ -13,6 +13,8 @@ The repository publishes two npm packages:
 
 ## Start with the preset
 
+Node.js 26.13.1 or later and Oxlint 1.94 or later are required.
+
 The default model runs on [Cloudflare Workers AI](https://developers.cloudflare.com/workers-ai/), so you need the id of a Cloudflare account and an account API token with Workers AI Read.
 
 ```sh

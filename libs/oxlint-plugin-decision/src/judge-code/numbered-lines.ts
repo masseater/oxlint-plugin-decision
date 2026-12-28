@@ -1,4 +1,4 @@
-import { Array as Arr, MutableRef, Number as Num, pipe } from "effect";
+import { Array as Arr, Number as Num, pipe } from "effect";
 
 import { sourceLines } from "#/source-lines.ts";
 
@@ -8,29 +8,19 @@ interface NumberedLine {
   readonly line: number;
 }
 
-/** @hime5 oxlint-plugin-decision.numbered-lines.numbered-text */
-interface NumberedText {
-  readonly text: string;
-  readonly lines: readonly NumberedLine[];
-}
+/** @hime5 oxlint-plugin-decision.numbered-lines.none-above */
+const NONE_ABOVE = 0;
 
-const numbered = (text: string): NumberedText => ({
-  text,
-  lines: pipe(
-    sourceLines(text),
-    Arr.map((line, index) => ({ text: line, line: Num.increment(index) })),
-  ),
-});
+export const numbered = (
+  lines: readonly string[],
+  linesAbove = NONE_ABOVE,
+): readonly NumberedLine[] =>
+  pipe(
+    lines,
+    Arr.map((text, index) => ({ text, line: Num.increment(linesAbove + index) })),
+  );
 
-/** @hime5 oxlint-plugin-decision.numbered-lines.last-numbered */
-const lastNumbered = MutableRef.make(numbered(""));
-
-export const numberedLines = (text: string): readonly NumberedLine[] => {
-  if (MutableRef.get(lastNumbered).text !== text) {
-    MutableRef.set(lastNumbered, numbered(text));
-  }
-  return MutableRef.get(lastNumbered).lines;
-};
+export const numberedLines = (text: string): readonly NumberedLine[] => numbered(sourceLines(text));
 
 export const linesText = (lines: readonly NumberedLine[]): string =>
   pipe(

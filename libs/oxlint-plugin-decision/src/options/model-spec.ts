@@ -1,6 +1,6 @@
 import { Schema } from "effect";
 
-import { decisionModelIds, isDecisionModel } from "#/providers/index.ts";
+import { decisionModelsText, isDecisionModel } from "#/providers/index.ts";
 
 /** @hime5 oxlint-plugin-decision.model-spec.shortest-id */
 const SHORTEST_ID = { minLength: 1 } as const;
@@ -8,7 +8,7 @@ const SHORTEST_ID = { minLength: 1 } as const;
 /** @hime5 oxlint-plugin-decision.model-spec.decision-model */
 const DecisionModelSchema = Schema.String.pipe(
   Schema.refine(isDecisionModel, {
-    message: `model must be a decision model: ${decisionModelIds()}`,
+    message: `model must be a decision model: ${decisionModelsText()}`,
     toJsonSchema: () => SHORTEST_ID,
   }),
 );

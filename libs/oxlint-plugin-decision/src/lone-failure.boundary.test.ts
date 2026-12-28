@@ -1,7 +1,7 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
-import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
+import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lint, lintOnce, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { yes, answering, replying, yesIf } from "@r_masseater/oxlint-trial/replies";
@@ -170,8 +170,8 @@ const silentModel = Effect.fn(function* test() {
   assertInclude(run.stderr, "timeout");
 });
 
-/** @hime5 oxlint-plugin-decision.test.lone-failure.pauses */
-const PAUSES = [
+/** @hime5 oxlint-plugin-decision.test.lone-failure.rests */
+const RESTS = [
   {
     name: "the key is refused",
     reply: replying({ status: 401, json: { errors: [{ message: "Authentication error" }] } }),
@@ -198,7 +198,7 @@ const PAUSES = [
   },
 ] as const;
 
-const pausedProvider = Effect.fn(function* test({ reply, reason }: (typeof PAUSES)[number]) {
+const restingProvider = Effect.fn(function* test({ reply, reason }: (typeof RESTS)[number]) {
   const { env, asked } = yield* fakeProvider(reply);
   const run = yield* lintOnce({
     files: { "a.js": "log(1);\n", "b.js": "log(2);\n", "c.js": "log(3);\n" },
@@ -241,14 +241,98 @@ const tooLong = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.calls-in-long-file */
+const CALLS_IN_LONG_FILE = 40;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long */
+const LONG = 90_000;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long-file */
+const LONG_FILE = pipe(
+  Arr.makeBy(CALLS_IN_LONG_FILE, (index) => `log(${String(index)});\n`),
+  Arr.join(""),
+  Str.concat(`//${Str.repeat(LONG)("-")}\n`),
+);
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.about-the-file */
+const ABOUT_THE_FILE = {
+  rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } }],
+};
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long-files */
+const LONG_FILES = [
+  { name: "is reported when no part of it fits", fits: 0, tooLong: 40, requests: 2 },
+  { name: "is asked about in parts that fit", fits: 20, tooLong: 0, requests: 4 },
+] as const;
+
+const isTooLong = Str.includes("split it into parts");
+
+const longFile = Effect.fn(function* test({
+  fits,
+  tooLong: unread,
+  requests: sent,
+}: (typeof LONG_FILES)[number]) {
+  const { env, requests } = yield* fakeProvider((received) => {
+    if (received.asked.length > fits) {
+      return refusesAsTooLong(received);
+    }
+    return findsLogs(received);
+  });
+  const run = yield* lintOnce({ files: { "a.js": LONG_FILE }, setup: ABOUT_THE_FILE, env });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    {
+      findings: placesIn(run).length,
+      tooLong: pipe(findingLines(run), Arr.filter(isTooLong)).length,
+      requests: length,
+    },
+    { findings: CALLS_IN_LONG_FILE, tooLong: unread, requests: sent },
+    outputOf(run),
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.longest-read */
+const LONGEST_READ = 50_000;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long-first */
+const LONG_FIRST = `log("${Str.repeat(LONGEST_READ)("-")}");\nlog(1);\nlog(2);\nlog(3);\n`;
+
+const placeIn = (line: string): string => pipe(Str.split(line, ": "), Arr.headNonEmpty);
+
+const longFirst = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider((received) => {
+    const isLong = pipe(
+      received.asked,
+      Arr.some(({ snippet }) => snippet.length > LONGEST_READ),
+    );
+    if (isLong) {
+      return refusesAsTooLong(received);
+    }
+    return findsLogs(received);
+  });
+  const run = yield* lintOnce({ files: { "a.js": LONG_FIRST }, setup: ABOUT_THE_FILE, env });
+  deepStrictEqual(
+    {
+      places: placesIn(run),
+      tooLong: pipe(findingLines(run), Arr.filter(isTooLong), Arr.map(placeIn)),
+    },
+    { places: ["a.js:1:1", "a.js:2:1", "a.js:3:1", "a.js:4:1"], tooLong: ["a.js:1:1"] },
+    outputOf(run),
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) => {
   it.effect("that never answers takes no time from the next one", silentModel);
 
-  it.effect.each(PAUSES)("is asked once when $name", pausedProvider);
+  it.effect.each(RESTS)("is asked once when $name", restingProvider);
 
   it.effect("that hides an error in a good response is quoted", hiddenError);
 
   it.effect("that finds a request too long gets shorter ones", tooLong);
+
+  it.effect.each(LONG_FILES)("that finds a request with a long file too long: it $name", longFile);
+
+  it.effect("that finds one long call too long answers about the calls after it", longFirst);
 });
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.throwing-files */

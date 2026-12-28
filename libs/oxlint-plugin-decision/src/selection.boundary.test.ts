@@ -12,15 +12,8 @@ import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, yesIf } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
 
+import { CALL_RULE } from "./call-rule.test.fixture.ts";
 import { defineDecisionRule } from "./index.ts";
-
-/** @hime5 oxlint-plugin-decision.test.selection.call-rule */
-const callRule = defineDecisionRule({
-  id: "any-call",
-  target: "call",
-  question: "Does this call write personal data to a log?",
-  cutoffOffset: -0.1,
-});
 
 /** @hime5 oxlint-plugin-decision.test.selection.function-rule */
 const functionRule = defineDecisionRule({
@@ -71,7 +64,7 @@ const byName = Effect.fn(function* test() {
 
 const byCallee = Effect.fn(function* test() {
   const rule = defineDecisionRule({
-    ...callRule,
+    ...CALL_RULE,
     select: (node): boolean =>
       node.type === "CallExpression" &&
       node.callee.type === "MemberExpression" &&
@@ -85,7 +78,7 @@ const byCallee = Effect.fn(function* test() {
 
 const byElement = Effect.fn(function* test() {
   const rule = defineDecisionRule({
-    ...callRule,
+    ...CALL_RULE,
     target: "jsx",
     select: (_node, { name = "" }): boolean => /[A-Z]/u.test(name),
   });
@@ -120,15 +113,89 @@ const withComment = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.selection.statements */
+const STATEMENTS = `"use strict";
+import { one } from "./one.js";
+import type { Two } from "./two.js";
+export * from "./three.js";
+export { one };
+;
+export const four = () => 4;
+class Five {}
+interface Six { readonly six: 6 }
+export type Seven = 7;
+enum Eight { One }
+namespace Nine { export const nine = 9; }
+export default function ten() {}
+if (one) { four(); }
+@Eleventh()
+export class Eleven {}
+run();
+await run();
+one.two = 1;
+"not a directive";
+`;
+
+/** @hime5 oxlint-plugin-decision.test.selection.asked-statements */
+const ASKED_STATEMENTS: readonly string[] = [
+  '"not a directive";',
+  "@Eleventh()\nexport class Eleven {}",
+  "await run();",
+  "class Five {}",
+  "enum Eight { One }",
+  "export const four = () => 4;",
+  "export default function ten() {}",
+  "export type Seven = 7;",
+  "if (one) { four(); }",
+  "interface Six { readonly six: 6 }",
+  "namespace Nine { export const nine = 9; }",
+  "one.two = 1;",
+  "run();",
+];
+
+/** @hime5 oxlint-plugin-decision.test.selection.unnamed-statements */
+const UNNAMED_STATEMENTS: ReadonlySet<string> = new Set([
+  '"not a directive";',
+  "await run();",
+  "if (one) { four(); }",
+  "one.two = 1;",
+  "run();",
+]);
+
+/** @hime5 oxlint-plugin-decision.test.selection.statement-rule */
+const STATEMENT_RULE = { id: "any-statement", question: "Does this code log?" };
+
+const byStatement = Effect.fn(function* test() {
+  const { run, snippets } = yield* snippetsSent("statements.ts", STATEMENTS, STATEMENT_RULE);
+  strictEqual(run.exit, "passed", outputOf(run));
+  deepStrictEqual(snippets, ASKED_STATEMENTS);
+});
+
+const byStatementName = Effect.fn(function* test() {
+  const rule = defineDecisionRule({
+    ...STATEMENT_RULE,
+    select: (_node, { name = "" }): boolean =>
+      ["four", "Five", "Six", "Seven", "Eight", "Nine", "ten", "Eleven"].includes(name),
+  });
+  const { snippets } = yield* snippetsSent("statements.ts", STATEMENTS, rule);
+  deepStrictEqual(
+    snippets,
+    pipe(
+      ASKED_STATEMENTS,
+      Arr.filter((code) => !UNNAMED_STATEMENTS.has(code)),
+    ),
+  );
+});
+
 const refusesNonFunction = Effect.fn(function* test() {
   const run = yield* lintOnce({
     files: { "pass.js": "ok();\n" },
-    setup: { rules: [{ ...callRule, select: "console" }] },
+    setup: { rules: [{ ...CALL_RULE, select: "console" }] },
     env: {},
     format: "default",
   });
   notDeepStrictEqual(run.exit, "passed");
-  assertInclude(outputOf(run), "select");
+  assertInclude(outputOf(run), 'at ["select"]');
 });
 
 layer(nodeServices, { excludeTestServices: true })("choosing what to ask about", (it) => {
@@ -137,6 +204,10 @@ layer(nodeServices, { excludeTestServices: true })("choosing what to ask about",
   it.effect("asks only about calls the selector picks from the AST", byCallee);
 
   it.effect("asks only about elements the selector picks by tag", byElement);
+
+  it.effect("asks about each statement of the file without a target", byStatement);
+
+  it.effect("tells the selector the name that a statement declares", byStatementName);
 
   it.effect("sends the comment above a match and skips matches without one", withComment);
 

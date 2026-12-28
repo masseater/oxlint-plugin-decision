@@ -1,9 +1,9 @@
-import type { Context } from "@oxlint/plugins";
-import { Array as Arr, Match, Number as Num, Option, String as Str, pipe } from "effect";
+import type { Comment, Context, Token } from "@oxlint/plugins";
+import { Array as Arr, Match, Number as Num, Option, Predicate, String as Str, pipe } from "effect";
 
-import type { ResolvedRule, SelectedNode, Source } from "./match.ts";
-import { FUNCTION_TYPES, snippetNodeFor, textOf } from "./nodes.ts";
-import { linesText, numberedLines } from "./numbered-lines.ts";
+import type { ResolvedRule, Source, SyntaxNode } from "./match.ts";
+import { FUNCTION_TYPES, snippetNodeFor } from "./nodes.ts";
+import { linesText, numbered } from "./numbered-lines.ts";
 
 type RuleContext = ResolvedRule["context"];
 
@@ -14,15 +14,15 @@ type EnclosingKind = Extract<RuleContext, { readonly scope: "enclosing" }>["kind
 /** @hime5 oxlint-plugin-decision.snippet.default-lines */
 const DEFAULT_LINES = 5;
 
-/** @hime5 oxlint-plugin-decision.snippet.truncation-marker */
-const TRUNCATION_MARKER = "/* ...truncated */";
+/** @hime5 oxlint-plugin-decision.snippet.no-line */
+const NO_LINE = 0;
 
 /** @hime5 oxlint-plugin-decision.snippet.enclosing-types */
 const ENCLOSING_TYPES = {
   function: FUNCTION_TYPES,
   class: ["ClassDeclaration", "ClassExpression"],
-  block: ["BlockStatement", "StaticBlock", "Program"],
-} as const satisfies Readonly<Record<EnclosingKind, readonly SelectedNode["type"][]>>;
+  block: ["BlockStatement", "StaticBlock"],
+} as const satisfies Readonly<Record<EnclosingKind, readonly SyntaxNode["type"][]>>;
 
 /** @hime5 oxlint-plugin-decision.snippet.declaring-types */
 const DECLARING_TYPES: ReadonlySet<string> = new Set([
@@ -31,104 +31,123 @@ const DECLARING_TYPES: ReadonlySet<string> = new Set([
   "ExportDefaultDeclaration",
 ]);
 
-export const truncateSnippet = (text: string, maxChars: number): string => {
-  if (text.length <= maxChars) {
-    return text;
-  }
-  const kept = pipe(text, Str.takeLeft(maxChars), Str.replace(/\p{Surrogate}$/u, ""));
-  return `${kept}${TRUNCATION_MARKER}`;
-};
-
-const parentOf = ({ parent }: SelectedNode): Option.Option<SelectedNode> =>
-  Option.fromNullishOr(parent);
-
-const enclosingNode = (node: SelectedNode, types: readonly string[]): Option.Option<SelectedNode> =>
-  Option.flatMap(parentOf(node), (parent) => {
-    if (types.includes(parent.type)) {
-      return Option.some(parent);
-    }
-    return enclosingNode(parent, types);
-  });
-
-const enclosingText = (context: Context, node: SelectedNode, kind: EnclosingKind): string =>
-  Option.match(enclosingNode(node, ENCLOSING_TYPES[kind]), {
-    onNone: () => context.sourceCode.text,
-    onSome: (ancestor) => textOf(context, ancestor),
-  });
-
-const linesAround = (
-  context: Context,
-  { loc }: SelectedNode,
-  { before = DEFAULT_LINES, after = DEFAULT_LINES }: LinesAround,
-): string =>
-  pipe(
-    numberedLines(context.sourceCode.text),
-    Arr.take(loc.end.line + after),
-    Arr.drop(Num.decrement(loc.start.line) - before),
-    linesText,
+const decoratorsOf = (node: SyntaxNode): readonly SyntaxNode[] =>
+  Match.value(node).pipe(
+    Match.when(
+      { type: Match.is("ClassDeclaration", "ClassExpression") },
+      ({ decorators }): readonly SyntaxNode[] => decorators,
+    ),
+    Match.when(
+      { type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") },
+      ({ declaration }) =>
+        Option.match(Option.fromNullishOr(declaration), {
+          onNone: () => [],
+          onSome: decoratorsOf,
+        }),
+    ),
+    Match.orElse(() => []),
   );
 
-const declarationOf = (node: SelectedNode): SelectedNode =>
-  parentOf(node).pipe(
+const startOf = (node: SyntaxNode): number =>
+  Math.min(
+    node.start,
+    ...pipe(
+      decoratorsOf(node),
+      Arr.map(({ start }) => start),
+    ),
+  );
+
+const sourceBetween = (
+  { sourceCode }: Context,
+  { start, end }: Pick<SyntaxNode, "end" | "start">,
+): Source => ({
+  snippet: Str.slice(start, end)(sourceCode.text),
+  start: sourceCode.getLocFromIndex(start),
+});
+
+const wholeSourceOf = (reporter: Context, node: SyntaxNode): Source =>
+  sourceBetween(reporter, { start: startOf(node), end: node.end });
+
+const enclosingNode = (node: SyntaxNode, types: readonly string[]): SyntaxNode => {
+  let inner = node;
+  let outer = node.parent;
+  while (Predicate.isNotNullish(outer) && outer.type !== "Program") {
+    if (types.includes(outer.type)) {
+      return outer;
+    }
+    inner = outer;
+    outer = outer.parent;
+  }
+  return inner;
+};
+
+const enclosingText = (reporter: Context, node: SyntaxNode, kind: EnclosingKind): string =>
+  wholeSourceOf(reporter, enclosingNode(node, ENCLOSING_TYPES[kind])).snippet;
+
+const linesAround = (
+  { sourceCode }: Context,
+  node: SyntaxNode,
+  { before = DEFAULT_LINES, after = DEFAULT_LINES }: LinesAround,
+): string => {
+  const { line } = sourceCode.getLocFromIndex(startOf(node));
+  const linesAbove = Math.max(NO_LINE, Num.decrement(line) - before);
+  const shown = sourceCode.lines.slice(linesAbove, node.loc.end.line + after);
+  return linesText(numbered(shown, linesAbove));
+};
+
+const declarationOf = (node: SyntaxNode): SyntaxNode =>
+  Option.fromNullishOr(node.parent).pipe(
     Option.filter(({ type }) => DECLARING_TYPES.has(type)),
     Option.match({ onNone: () => node, onSome: declarationOf }),
   );
 
-/** @hime5 oxlint-plugin-decision.snippet.span */
-interface Span {
-  readonly start: number;
-  readonly end: number;
-}
-
-const leadingStartOf = (
-  text: string,
-  [nearest, ...farther]: readonly Span[],
-  until: number,
-): Option.Option<number> =>
-  Option.fromUndefinedOr(nearest).pipe(
-    Option.filter(({ end }) => Str.isEmpty(Str.trim(Str.slice(end, until)(text)))),
-    Option.flatMap(({ start }) =>
-      Option.orElseSome(leadingStartOf(text, farther, start), () => start),
+const commentsAbove = ({ sourceCode }: Context, first: Token): readonly Comment[] => {
+  const codeEndsAt = Option.match(Option.fromNullishOr(sourceCode.getTokenBefore(first)), {
+    onNone: () => NO_LINE,
+    onSome: ({ loc }) => loc.end.line,
+  });
+  return pipe(
+    sourceCode.getCommentsBefore(first),
+    Arr.filter(
+      ({ type, loc }) =>
+        type !== "Shebang" &&
+        (loc.start.line > codeEndsAt || loc.end.line === first.loc.start.line),
     ),
-  );
-
-const commentedTextOf = (context: Context, node: SelectedNode): Option.Option<string> => {
-  const { sourceCode } = context;
-  const named = snippetNodeFor(node);
-  const { start } = declarationOf(named);
-  const nearestFirst = pipe(
-    sourceCode.getAllComments(),
-    Arr.filter((comment) => comment.type !== "Shebang" && comment.end <= start),
-    Arr.reverse,
-  );
-  return Option.map(leadingStartOf(sourceCode.text, nearestFirst, start), (from) =>
-    Str.slice(from, named.end)(sourceCode.text),
   );
 };
 
-const plainTextOf = (context: Context, node: SelectedNode): string => {
+const commentedSourceOf = (reporter: Context, node: SyntaxNode): Option.Option<Source> => {
+  const named = snippetNodeFor(node);
+  const start = startOf(declarationOf(named));
+  return Option.fromNullishOr(reporter.sourceCode.getTokenByRangeStart(start)).pipe(
+    Option.flatMap((first) => Arr.head(commentsAbove(reporter, first))),
+    Option.map((comment) => sourceBetween(reporter, { start: comment.start, end: named.end })),
+  );
+};
+
+const plainSourceOf = (reporter: Context, node: SyntaxNode): Source => {
   const named = snippetNodeFor(node);
   if (named.type === "Program") {
-    return context.sourceCode.text;
+    return sourceBetween(reporter, { start: 0, end: reporter.sourceCode.text.length });
   }
-  return textOf(context, named);
+  return wholeSourceOf(reporter, named);
 };
 
 export const sourceOf = (
-  context: Context,
-  node: SelectedNode,
-  rule: RuleContext,
+  reporter: Context,
+  node: SyntaxNode,
+  around: RuleContext,
 ): Option.Option<Source> => {
-  const alone = (): Option.Option<Source> => Option.some({ snippet: plainTextOf(context, node) });
-  const within = (text: string): Option.Option<Source> =>
-    Option.some({ snippet: plainTextOf(context, node), context: text });
-  return Match.value(rule).pipe(
+  const alone = (): Option.Option<Source> => Option.some(plainSourceOf(reporter, node));
+  const within = (context: string): Option.Option<Source> =>
+    Option.some({ ...plainSourceOf(reporter, node), context });
+  return Match.value(around).pipe(
     Match.discriminatorsExhaustive("scope")({
       node: alone,
-      file: () => within(context.sourceCode.text),
-      comment: () => Option.map(commentedTextOf(context, node), (snippet): Source => ({ snippet })),
-      lines: (around) => within(linesAround(context, node, around)),
-      enclosing: ({ kind }) => within(enclosingText(context, node, kind)),
+      file: () => within(reporter.sourceCode.text),
+      comment: () => commentedSourceOf(reporter, node),
+      lines: (lines) => within(linesAround(reporter, node, lines)),
+      enclosing: ({ kind }) => within(enclosingText(reporter, node, kind)),
     }),
   );
 };

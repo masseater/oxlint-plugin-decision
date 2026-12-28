@@ -10,28 +10,16 @@ import {
   writeFiles,
 } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { no, yes, answering, inTurn, replying } from "@r_masseater/oxlint-trial/replies";
-import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Order, pipe } from "effect";
+import { no, yes, answering, replying } from "@r_masseater/oxlint-trial/replies";
+import { Array as Arr, Effect, pipe } from "effect";
 
-import { defineDecisionRule } from "./index.ts";
-
-/** @hime5 oxlint-plugin-decision.test.cloudflare.call-rule */
-const callRule = defineDecisionRule({
-  id: "any-call",
-  target: "call",
-  question: "Does this call write personal data to a log?",
-  cutoffOffset: -0.1,
-});
+import { CALL_RULE } from "./call-rule.test.fixture.ts";
 
 /** @hime5 oxlint-plugin-decision.test.cloudflare.setup */
-const SETUP = { model: "cloudflare/@cf/cloudflare/clef-flash", rules: [callRule] };
+const SETUP = { model: "cloudflare/@cf/cloudflare/clef-flash", rules: [CALL_RULE] };
 
 /** @hime5 oxlint-plugin-decision.test.cloudflare.files */
 const FILES = { "log.js": "console.log(user.email, user.phone);\n" };
-
-/** @hime5 oxlint-plugin-decision.test.cloudflare.two-calls */
-const TWO_CALLS = "console.log(user.email);\nconsole.log(user.phone);\n";
 
 /** @hime5 oxlint-plugin-decision.test.cloudflare.yes-line */
 const YES_LINE =
@@ -89,6 +77,11 @@ const enablesLogCollection = Effect.fn(function* test() {
   deepStrictEqual(sent, [{ ...DEFAULT_REQUEST, collectLog: "true" }]);
 });
 
+const trimsTheToken = Effect.fn(function* test() {
+  const sent = yield* requestWith({ CLOUDFLARE_API_TOKEN: " cloudflare-token\n" });
+  deepStrictEqual(sent, [DEFAULT_REQUEST]);
+});
+
 const refusesAnUnclearSwitch = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(saysYes);
   const run = yield* lintOnce({
@@ -123,47 +116,6 @@ const passesOnNo = Effect.fn(function* test() {
   deepStrictEqual(findingLines(run), []);
 });
 
-const warnsOnDenied = Effect.fn(function* test() {
-  const { env } = yield* fakeProvider(
-    replying({
-      status: 401,
-      json: { success: false, errors: [{ message: "Authentication error" }] },
-    }),
-  );
-  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
-  strictEqual(run.exit, "passed", outputOf(run));
-  assertInclude(run.stderr, "http 401: Authentication error");
-});
-
-const asksEachMatchWithItsSnippet = Effect.fn(function* test() {
-  const { env, requests } = yield* fakeProvider(saysYes);
-  const run = yield* lintOnce({ files: { "log.js": TWO_CALLS }, setup: SETUP, env });
-  const received = yield* requests;
-  const states = pipe(
-    received,
-    Arr.map(({ state }) => toJson(state)),
-    (all) => Arr.sort(all, Order.String),
-  );
-  deepStrictEqual(states, [
-    '{"snippets":{"s0":"console.log(user.email)"}}',
-    '{"snippets":{"s0":"console.log(user.phone)"}}',
-  ]);
-  strictEqual(findingLines(run).length, states.length, outputOf(run));
-});
-
-const retriesRateLimits = Effect.fn(function* test() {
-  const busy = replying({ status: 429, json: {}, headers: { "retry-after-ms": "10" } });
-  const reply = yield* inTurn([busy], saysYes);
-  const { env, requests } = yield* fakeProvider(reply);
-  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
-  strictEqual(run.exit, "failed", outputOf(run));
-  const { length } = yield* requests;
-  deepStrictEqual(
-    { findings: findingLines(run), requests: length },
-    { findings: [YES_LINE], requests: 2 },
-  );
-});
-
 const stopsAskingOnceTheSpendLimitIsHit = Effect.fn(function* test() {
   const message =
     "Spend limit exceeded: rule 'rule-id' (cost limit 0.11 per 86400s, sliding) for internal-workers-ai @cf/cloudflare/clef-flash";
@@ -192,7 +144,7 @@ const asksOnlyTheAddedRule = Effect.fn(function* test() {
   const cwd = yield* makeProject({ files: FILES, setup: SETUP });
   yield* lint(cwd, { env });
   const question = "Does this call write a phone number to a log?";
-  const rules = [callRule, { ...callRule, id: "phone-call", question }];
+  const rules = [CALL_RULE, { ...CALL_RULE, id: "phone-call", question }];
   yield* writeFiles(cwd, pluginFiles({ setup: { ...SETUP, rules } }));
   const run = yield* lint(cwd, { env });
   const questions = yield* asked;
@@ -207,7 +159,7 @@ const asksOnlyTheAddedRule = Effect.fn(function* test() {
     {
       findings: 2,
       questions: [
-        `Consider only snippet "s0" in state.snippets. ${callRule.question}`,
+        `Consider only snippet "s0" in state.snippets. ${CALL_RULE.question}`,
         `Consider only snippet "s0" in state.snippets. ${question}`,
       ],
     },
@@ -220,6 +172,8 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
 
   it.effect("asks the Workers AI decision model directly", sendsTheGatewayRequest);
 
+  it.effect("sends the token without the space around it", trimsTheToken);
+
   it.effect(
     "enables AI Gateway log collection when CLOUDFLARE_AI_GATEWAY_COLLECT_LOG is true",
     enablesLogCollection,
@@ -228,12 +182,6 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   it.effect("sends the repository and where it runs to the configured gateway", namesTheCaller);
 
   it.effect("passes on a no answer", passesOnNo);
-
-  it.effect("warns with the Cloudflare error message", warnsOnDenied);
-
-  it.effect("asks each match with only its own snippet", asksEachMatchWithItsSnippet);
-
-  it.effect("retries a rate limited request", retriesRateLimits);
 
   it.effect(
     "stops asking without failing CI once the spend limit is hit",

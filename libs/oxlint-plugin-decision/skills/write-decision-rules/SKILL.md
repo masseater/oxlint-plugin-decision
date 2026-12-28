@@ -1,6 +1,6 @@
 ---
 name: write-decision-rules
-description: Use when adding a lint rule to Oxlint that a pattern cannot express, such as "no personal data in logs" or "a function's name must match what it does", by writing the rule as a plain-English question with @r_masseater/oxlint-plugin-decision. Covers the plugin file, the oxlint.config.ts entries, choosing what code each rule asks about (functions, calls, JSX elements or whole files), the surrounding source the model sees, credentials, settings, per-rule models, and making the rules run in CI. For a rule that already runs but reports the wrong code or nothing, use tune-decision-rules.
+description: Use when adding a lint rule to Oxlint that a pattern cannot express, such as "no personal data in logs" or "a function's name must match what it does", by writing the rule as a plain-English question with @r_masseater/oxlint-plugin-decision. Covers the plugin file, the oxlint.config.ts entries, choosing what code each rule asks about (top-level statements, functions, calls, JSX elements or, with an extra option, whole files), the surrounding source the model sees, credentials, settings, per-rule models, and making the rules run in CI. For a rule that already runs but reports the wrong code or nothing, use tune-decision-rules.
 ---
 
 # write-decision-rules
@@ -37,7 +37,7 @@ The package ships no rules. You write each rule as a question in a plugin file o
    });
    ```
 
-4. Load the file and turn each rule on as `<plugin name>/<rule id>`. Keep the plugin file and the config out of the linted files, or their own text is sent to the model as a file to judge.
+4. Load the file and turn each rule on as `<plugin name>/<rule id>`. Keep the plugin file and the config out of the linted files, or their own text is sent to the model to judge.
 
    ```ts
    // oxlint.config.ts
@@ -58,16 +58,21 @@ Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` pr
 
 ### Choose the target
 
-`target` decides which nodes become matches. Each match is one question to the model, and questions about the same code with the same `context` share a request.
+`target` decides which nodes become matches; without it, the rule asks about each top-level statement. Each match is sent in full. Each match is one question to the model, and questions about the same code with the same `context` share a request.
 
-| `target`   | Nodes asked about                                                 | Reported at                        |
-| ---------- | ----------------------------------------------------------------- | ---------------------------------- |
-| `function` | function declarations, function expressions, arrow functions      | the first line of the function     |
-| `call`     | call expressions (`f()`, `a.b()`); `new X()` is not a call target | the whole call                     |
-| `jsx`      | JSX elements                                                      | the opening tag                    |
-| `file`     | the whole file                                                    | line 1, or a line `location` picks |
+| `target`              | Nodes asked about                                                                                                                         | Reported at                     |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `statement` (default) | each statement at the top level of the file, such as a declaration with everything in it; imports, re-exports and directives are left out | the first line of the statement |
+| `function`            | function declarations, function expressions, arrow functions                                                                              | the first line of the function  |
+| `call`                | call expressions (`f()`, `a.b()`); `new X()` is not a call target                                                                         | the whole call                  |
+| `jsx`                 | JSX elements                                                                                                                              | the opening tag                 |
+| `file`                | the whole file; needs `letTheModelReadTheWholeFile: true`                                                                                 | line 1                          |
 
 For a function stored in a variable, a property or a class member, the snippet includes the name that holds it, so a question about the function's name works for `const getUser = async () => {}` too.
+
+Pick the smallest target that holds the problem. A larger one costs more tokens, is asked again after every change inside it, and hides the problem from the model among other code. A rule that needs the whole file, as `target: "file"` or as `context: { scope: "file" }`, must also set `letTheModelReadTheWholeFile: true`, or the run stops.
+
+Code that is longer than the model can read at once is never cut. It is reported with `split it into parts that the model can read`, in CI and outside it.
 
 ### Write the question so that "yes" is the violation
 
@@ -75,7 +80,7 @@ The rule reports when the model's probability of **yes** is at least the cutoff,
 
 ### Ask only about the code that matters with `select`
 
-`select(node, { name, context })` runs before anything is sent; return `false` to skip the node. `name` is the source text of the function's name, the callee of a call, or the tag of a JSX element. Skipped nodes cost nothing.
+`select(node, { name, context })` runs before anything is sent; return `false` to skip the node. `name` is the source text of the function's name, the callee of a call, the tag of a JSX element, or the name that a statement declares (the first one of `const a = 1, b = 2`). Skipped nodes cost nothing.
 
 ```js
 defineDecisionRule({
@@ -104,26 +109,25 @@ defineDecisionRule({
 By default the model sees only the match. `context` adds surrounding source, which the request marks as background for understanding the snippet:
 
 - `{ scope: "lines", before, after }`: numbered lines around the match, 5 before and 5 after by default.
-- `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, class or block; the whole file when there is none.
-- `{ scope: "file" }`: the whole file.
-- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. Use it for rules that compare a comment with the code it describes.
+- `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, class or block; the top-level statement that holds the match when there is none.
+- `{ scope: "file" }`: the whole file; needs `letTheModelReadTheWholeFile: true`.
+- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. Nothing is above a whole file, so `target: "file"` does not take it. A comment that ends a line of other code belongs to that code and is not sent. Use it for rules that compare a comment with the code it describes.
 
-### Point a file rule at a line with `location`
+### Point at a line inside the match with `location`
 
-A `file` rule reports at line 1 unless it has `location: { question, cutoffOffset }`. When a file breaks the rule, the model is asked again, for the numbered line that holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at line 1. `location` is refused on other targets, and a file longer than `maxSnippetChars` (default 4000) is cut and reported at line 1 without the location question.
+A rule reports at the start of the match unless it has `location: { question, cutoffOffset }`. When a match breaks the rule, the model is asked again, for the numbered line that holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at the start of the match. Use it for targets that can be long, such as `statement` and `function`.
 
 ```js
 defineDecisionRule({
   id: "no-secrets-in-fixtures",
-  target: "file",
-  question: "Does this file contain a real-looking API key, password or private key?",
+  question: "Does this code contain a real-looking API key, password or private key?",
   location: { question: "Select the line that holds the secret." },
 });
 ```
 
 ### Set options in code and override them per project
 
-The options of `createDecisionPlugin` are `ci`, `timeoutMs` (default 10000, for all requests of one file), `maxSnippetChars` (default 4000), `model` and `explain`. The same keys under `settings.<plugin name>` in `oxlint.config.ts` override the code. One rule's model can be changed in its rule options, which accept only `model`:
+The options of `createDecisionPlugin` are `ci`, `timeoutMs` (default 10000, for all requests of one file), `model` and `explain`. The same keys under `settings.<plugin name>` in `oxlint.config.ts` override the code. One rule's model can be changed in its rule options, which accept only `model`:
 
 ```ts
 export default defineConfig({
@@ -145,7 +149,7 @@ When the `CI` variable is set to anything but `0`, `false`, `off` or `no`, the d
 - `ci: "fail"`: ask in CI, and fail the run when credentials are missing or a question gets no answer. The questions without an answer are a diagnostic of their own with the reason, next to the findings of the other questions. A provider answer that says the credit or budget is spent (HTTP 402, 403 or 429) only warns.
 - `ci: "skip"`: ask in CI, but only warn about missing credentials and failed requests, as outside CI.
 
-Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes. When requests failed and only warned, the run ends with a line for each reason that counts the files, such as `13 files have questions without an answer: timeout`.
+Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes. The warning comes once for each reason and names the first file, such as `the decision model did not answer about some code, so it passes: timeout (first in src/a.ts)`. Code that the model cannot read at once is reported with every value.
 
 ### Run a rule only where an environment variable is set
 
@@ -194,7 +198,7 @@ The options reject unknown fields (`Expected no excess property`), and a key in 
 
 ### MEDIUM: Values the plugin refuses
 
-The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, `location` is set on a non-file rule, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`).
+The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, a rule shows the model the whole file without `letTheModelReadTheWholeFile: true`, a rule with `target: "file"` sets `context: { scope: "comment" }`, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`).
 
 ### MEDIUM: Missing credentials look like a clean run
 

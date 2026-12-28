@@ -1,55 +1,74 @@
 import type { Context } from "@oxlint/plugins";
-import { Array as Arr, pipe } from "effect";
+import { Array as Arr, Result, pipe } from "effect";
 
-import { isFirstNotice, warnOnce } from "#/notices.ts";
+import { noteFirst, warnOnce } from "#/notices.ts";
 import { startAsking } from "#/settle-asks/index.ts";
 
 import { policyFor, unsetEnvOf } from "./environment.ts";
+import type { AskingPolicy } from "./environment.ts";
 import { failForUnanswered } from "./failures.ts";
-import type { ModelPass } from "./judge-matches.ts";
+import type { ModelMatches } from "./judge-matches.ts";
 import type { Match, ModelRef, ResolvedOptions, ResolvedRule } from "./match.ts";
 import { reportModels } from "./report.ts";
 
 /** @hime5 oxlint-plugin-decision.judge-file.file-start */
 const FILE_START = { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } } as const;
 
-/** @hime5 oxlint-plugin-decision.judge-file.part */
-export interface Part {
+/** @hime5 oxlint-plugin-decision.judge-file.active-rule */
+export interface ActiveRule {
   readonly reporter: Context;
   readonly rule: ResolvedRule;
 }
 
 /** @hime5 oxlint-plugin-decision.judge-file.collected-file */
-interface CollectedFile {
+export interface CollectedFile {
   readonly options: ResolvedOptions;
   readonly first: Context;
-  readonly parts: ReadonlyMap<string, Part>;
+  readonly activeRules: ReadonlyMap<string, ActiveRule>;
   readonly matches: readonly Match[];
 }
 
-const isAvailable = ({ provider }: ModelRef, reporter: Context, fails: boolean): boolean => {
-  const { name, requiredEnv } = provider;
-  const unset = unsetEnvOf(requiredEnv);
-  if (Arr.isReadonlyArrayEmpty(unset)) {
-    return true;
-  }
-  const reason = `${pipe(unset, Arr.join(", "))} is not set`;
-  if (!fails) {
-    warnOnce(`missing:${name}`, `${reason}, skipping ${name} models`);
-  } else if (isFirstNotice(`raised-missing:${name}`)) {
-    failForUnanswered({ reporter, loc: FILE_START, reason, questions: `the ${name}` });
-  }
-  return false;
-};
-
-const modelsOf = (parts: readonly Part[]): readonly (readonly [ModelRef, Context])[] => {
+const modelsOf = (
+  activeRules: readonly ActiveRule[],
+): readonly (readonly [ModelRef, Context])[] => {
   const byId = new Map<string, readonly [ModelRef, Context]>();
-  for (const { rule, reporter } of parts) {
+  for (const { rule, reporter } of activeRules) {
     for (const model of rule.models) {
       byId.getOrInsert(model.id, [model, reporter]);
     }
   }
   return [...byId.values()];
+};
+
+/** @hime5 oxlint-plugin-decision.judge-file.missing-credentials */
+interface MissingCredentials {
+  readonly provider: string;
+  readonly reporter: Context;
+  readonly unset: readonly string[];
+}
+
+const withCredentials = ([model, reporter]: readonly [ModelRef, Context]): Result.Result<
+  ModelRef,
+  MissingCredentials
+> => {
+  const { name, requiredEnv } = model.provider;
+  const unset = unsetEnvOf(requiredEnv);
+  if (Arr.isReadonlyArrayEmpty(unset)) {
+    return Result.succeed(model);
+  }
+  return Result.fail({ provider: name, reporter, unset });
+};
+
+const reportMissing = (
+  { provider, reporter, unset }: MissingCredentials,
+  policy: AskingPolicy,
+): void => {
+  const reason = `${pipe(unset, Arr.join(", "))} is not set`;
+  if (policy === "skip") {
+    warnOnce(`missing:${provider}`, `${reason}, skipping ${provider} models`);
+  } else if (noteFirst(`raised-missing:${provider}`)) {
+    failForUnanswered({ reporter, loc: FILE_START, reason, questions: `the ${provider}` });
+  }
 };
 
 const matchesFor = ({ id }: ModelRef, matches: readonly Match[]): readonly Match[] =>
@@ -63,33 +82,42 @@ const matchesFor = ({ id }: ModelRef, matches: readonly Match[]): readonly Match
     ),
   );
 
-const passesOf = (
-  { parts, matches }: CollectedFile,
-  { asks, fails }: ReturnType<typeof policyFor>,
-): readonly ModelPass[] => {
-  if (!asks) {
+const modelMatchesOf = (
+  models: readonly ModelRef[],
+  matches: readonly Match[],
+): readonly ModelMatches[] =>
+  pipe(
+    models,
+    Arr.map((model) => ({ model, matches: matchesFor(model, matches) })),
+    Arr.filter((one) => Arr.isReadonlyArrayNonEmpty(one.matches)),
+  );
+
+const reportFile = (
+  { first, options, activeRules, matches }: CollectedFile,
+  policy: AskingPolicy,
+): void => {
+  const { cwd, filename } = first;
+  const { explain, timeoutMs } = options;
+  const [usable, missing] = Arr.partition(modelsOf([...activeRules.values()]), withCredentials);
+  for (const one of missing) {
+    reportMissing(one, policy);
+  }
+  const models = modelMatchesOf(usable, matches);
+  if (Arr.isReadonlyArrayNonEmpty(models)) {
+    const asking = startAsking({ cwd, timeoutMs });
+    reportModels({ cwd, filename, explain, policy, asking }, models);
+    asking.finish();
+  }
+};
+
+export const judgeFile = (file: CollectedFile): void => {
+  const policy = policyFor(file.options.ci);
+  if (policy === "off") {
     warnOnce(
       "ci-off",
       'CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.',
     );
-    return [];
-  }
-  return pipe(
-    modelsOf([...parts.values()]),
-    Arr.filter(([model, reporter]) => isAvailable(model, reporter, fails)),
-    Arr.map(([model]) => ({ model, matches: matchesFor(model, matches) })),
-    Arr.filter((pass) => Arr.isReadonlyArrayNonEmpty(pass.matches)),
-  );
-};
-
-export const judgeFile = (file: CollectedFile): void => {
-  const { cwd, filename } = file.first;
-  const { ci, explain, timeoutMs } = file.options;
-  const policy = policyFor(ci);
-  const passes = passesOf(file, policy);
-  if (Arr.isReadonlyArrayNonEmpty(passes)) {
-    const asking = startAsking({ cwd, timeoutMs });
-    reportModels({ cwd, filename, explain, fails: policy.fails, asking }, passes);
-    asking.finish();
+  } else {
+    reportFile(file, policy);
   }
 };

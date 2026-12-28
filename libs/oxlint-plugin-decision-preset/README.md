@@ -12,10 +12,12 @@ Ready-made rules for [@r_masseater/oxlint-plugin-decision](https://www.npmjs.com
 
 ## Rules
 
-- `exclusive-status` finds files that keep one state in several flags or optional fields that can contradict each other.
+- `exclusive-status` finds one state that is kept in several flags or optional fields that can contradict each other. It asks only about top-level statements with two or more of them.
 - `unnecessary-use-effect` finds effects that [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect) shows how to write without an effect.
 
 ## Use
+
+Node.js 26.13.1 or later and Oxlint 1.94 or later are required.
 
 ```sh
 vp add -D oxlint @r_masseater/oxlint-plugin-decision @r_masseater/oxlint-plugin-decision-preset

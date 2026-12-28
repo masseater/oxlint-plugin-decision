@@ -13,17 +13,17 @@ type Frozen<Value> = Value extends (...args: never) => unknown
     ? { readonly [Key in keyof Value]: Frozen<Value[Key]> }
     : Value;
 
-/** @hime5 oxlint-plugin-decision.rule.selected-node */
-type SelectedNode = Frozen<ESTree.Node>;
+/** @hime5 oxlint-plugin-decision.rule.syntax-node */
+type SyntaxNode = Frozen<ESTree.Node>;
 
-/** @hime5 oxlint-plugin-decision.rule.select-match */
-interface SelectMatch {
+/** @hime5 oxlint-plugin-decision.rule.select-candidate */
+interface SelectCandidate {
   readonly name: string | undefined;
   readonly context: Context;
 }
 
 /** @hime5 oxlint-plugin-decision.rule.select */
-type Select = (node: SelectedNode, match: SelectMatch) => boolean;
+type Select = (node: SyntaxNode, candidate: SelectCandidate) => boolean;
 
 /** @hime5 oxlint-plugin-decision.rule.id-pattern */
 const RULE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
@@ -41,6 +41,7 @@ const TargetSchema = Schema.Enum({
   function: "function",
   call: "call",
   jsx: "jsx",
+  statement: "statement",
   file: "file",
 } as const);
 
@@ -83,7 +84,8 @@ const isSelect = (input: unknown): input is Select => Predicate.isFunction(input
 /** @hime5 oxlint-plugin-decision.rule.rule */
 const RuleSchema = Schema.Struct({
   id: RuleId,
-  target: TargetSchema,
+  target: Schema.optionalKey(TargetSchema),
+  letTheModelReadTheWholeFile: Schema.optionalKey(Schema.Literal(true)),
   question: Schema.NonEmptyString,
   cutoffOffset: Schema.optionalKey(CutoffOffset),
   env: Schema.NonEmptyString.pipe(Schema.Array, Schema.optionalKey),
@@ -94,19 +96,45 @@ const RuleSchema = Schema.Struct({
   context: Schema.optionalKey(RuleContextSchema),
 });
 
-export type DecisionRule = typeof RuleSchema.Type;
+type DecisionRule = typeof RuleSchema.Type;
 
-/** @hime5 oxlint-plugin-decision.rule.match-only */
-export const MATCH_ONLY: typeof RuleContextSchema.Type = { scope: SourceScopeSchema.enums.node };
+/** @hime5 oxlint-plugin-decision.rule.checked-rule */
+export interface CheckedRule extends DecisionRule {
+  readonly target: NonNullable<DecisionRule["target"]>;
+  readonly context: NonNullable<DecisionRule["context"]>;
+}
+
+/** @hime5 oxlint-plugin-decision.rule.defaults */
+const DEFAULTS = {
+  target: TargetSchema.enums.statement,
+  context: { scope: SourceScopeSchema.enums.node },
+} as const;
 
 export const defineDecisionRule = <const Rule extends DecisionRule>(rule: Rule): Rule => rule;
 
 const decodeRule = Schema.decodeUnknownResult(RuleSchema, STRICT);
 
-const checkedRule = (rule: DecisionRule): DecisionRule => {
-  const { target, location } = checked(decodeRule(rule), `rule "${rule.id}"`);
-  if (Predicate.isNotUndefined(location) && target !== TargetSchema.enums.file) {
-    throw optionsError("location is supported only for file rules");
+const showsTheWholeFile = ({ target, context }: CheckedRule): boolean =>
+  target === TargetSchema.enums.file || context.scope === SourceScopeSchema.enums.file;
+
+const asksForACommentAboveTheFile = ({ target, context }: CheckedRule): boolean =>
+  target === TargetSchema.enums.file && context.scope === SourceScopeSchema.enums.comment;
+
+const checkedRule = (written: DecisionRule): CheckedRule => {
+  const { letTheModelReadTheWholeFile: isAllowed = false } = checked(
+    decodeRule(written),
+    `rule "${written.id}"`,
+  );
+  const rule = { ...DEFAULTS, ...written };
+  if (showsTheWholeFile(rule) && !isAllowed) {
+    throw optionsError(
+      `rule "${rule.id}" shows the model the whole file, which needs letTheModelReadTheWholeFile: true`,
+    );
+  }
+  if (asksForACommentAboveTheFile(rule)) {
+    throw optionsError(
+      `rule "${rule.id}" asks about the whole file, which has no comment above it, so context.scope cannot be "comment"`,
+    );
   }
   return rule;
 };
@@ -118,7 +146,7 @@ const repeatedIdOf = (rules: readonly DecisionRule[]): Option.Option<string> =>
     Option.map(([id]) => id),
   );
 
-export const checkedRules = (rules: readonly DecisionRule[]): readonly DecisionRule[] => {
+export const checkedRules = (rules: readonly DecisionRule[]): readonly CheckedRule[] => {
   if (!Arr.isReadonlyArrayNonEmpty(rules)) {
     throw optionsError("rules must list at least one rule");
   }

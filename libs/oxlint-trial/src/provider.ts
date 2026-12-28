@@ -1,11 +1,15 @@
 import { layerTest } from "@effect/platform-node/NodeHttpServer";
 import { toIncomingMessage } from "@effect/platform-node/NodeHttpServerRequest";
+import { groupsOf } from "@r_masseater/quinvaro";
 import { Array as Arr, Effect, Layer, Option, Record as Rec, Ref, Schema, pipe } from "effect";
 import type { Scope } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 /** @hime5 oxlint-trial.provider.env */
 type Env = Readonly<Record<string, string>>;
+
+/** @hime5 oxlint-trial.provider.headers */
+type Headers = Readonly<Record<string, string>>;
 
 /** @hime5 oxlint-trial.provider.snippet-ref */
 const SNIPPET_REF = /(?:snippet "|state\.snippets\.)(?<ref>\w+)/u;
@@ -39,19 +43,21 @@ interface Asked {
 /** @hime5 oxlint-trial.provider.received */
 interface Received {
   readonly path: string;
-  readonly headers: Env;
+  readonly headers: Headers;
   readonly model: string;
   readonly state: typeof Body.Type.state;
   readonly asked: readonly Asked[];
 }
 
 /** @hime5 oxlint-trial.provider.reply */
-interface Reply {
-  readonly status: number;
-  readonly headers: Env;
-  readonly json: unknown;
-  readonly dropped: boolean;
-}
+type Reply =
+  | {
+      readonly kind: "response";
+      readonly status: number;
+      readonly headers: Headers;
+      readonly json: unknown;
+    }
+  | { readonly kind: "dropped" };
 
 /** @hime5 oxlint-trial.provider.replier */
 type Replier = (received: Received) => Effect.Effect<Reply>;
@@ -65,10 +71,8 @@ interface FakeProvider {
 }
 
 const snippetFor = ({ snippets }: typeof Body.Type.state, instructions: string): string =>
-  Option.fromNullishOr(SNIPPET_REF.exec(instructions)).pipe(
-    Option.flatMap(({ groups }) => Option.fromUndefinedOr(groups)),
-    Option.flatMap(Rec.get("ref")),
-    Option.flatMap((ref) => Rec.get(snippets, ref)),
+  groupsOf(SNIPPET_REF)(instructions).pipe(
+    Option.flatMap(({ ref = "" }) => Rec.get(snippets, ref)),
     Option.getOrElse(() => ""),
   );
 
@@ -108,19 +112,17 @@ const dropConnection = Effect.gen(function* dropConnection() {
   return yield* Effect.never;
 });
 
-const responseOf = ({
-  status,
-  headers,
-  json,
-  dropped,
-}: Reply): Effect.Effect<
+const responseOf = (
+  reply: Reply,
+): Effect.Effect<
   HttpServerResponse.HttpServerResponse,
   never,
   HttpServerRequest.HttpServerRequest
 > => {
-  if (dropped) {
+  if (reply.kind === "dropped") {
     return dropConnection;
   }
+  const { status, headers, json } = reply;
   return Effect.succeed(HttpServerResponse.jsonUnsafe(json, { status, headers }));
 };
 

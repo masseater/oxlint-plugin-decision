@@ -6,18 +6,13 @@ import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, p
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { noAnswerReason } from "#/ask/index.ts";
+import type { KeyedAsk } from "#/ask/index.ts";
 
 import { callWorker } from "./index.ts";
-
-type KeyedAsk = Parameters<typeof callWorker>[0]["jobs"][number]["asks"][number];
-
-type WorkerReply = ReturnType<typeof callWorker>;
+import type { WorkerReply } from "./index.ts";
 
 /** @hime5 oxlint-plugin-decision.test.call-worker.timeout-ms */
 const TIMEOUT_MS = 1000;
-
-/** @hime5 oxlint-plugin-decision.test.call-worker.timeout */
-const TIMEOUT = 120_000;
 
 /** @hime5 oxlint-plugin-decision.test.call-worker.served */
 const SERVED = "timeout";
@@ -96,7 +91,7 @@ const cannotStart = Effect.gen(function* test() {
 });
 
 layer(nodeServices, { excludeTestServices: true })("the worker", (it) => {
-  it.effect("answers the next file after a call that could not reach it", () => goesOn, TIMEOUT);
+  it.effect("answers the next file after a call that could not reach it", () => goesOn);
 
-  it.effect("gives a reason when it cannot be started", () => cannotStart, TIMEOUT);
+  it.effect("gives a reason when it cannot be started", () => cannotStart);
 });

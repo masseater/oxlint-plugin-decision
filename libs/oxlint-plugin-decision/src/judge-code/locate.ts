@@ -1,9 +1,11 @@
 import type { Location } from "@oxlint/plugins";
 import { Array as Arr, Option, Record as Rec, Result, pipe } from "effect";
 
+import type { Ask, NoAnswer } from "#/ask/index.ts";
+
 import { lineAsk } from "./asks.ts";
-import type { Ask, LineRanges } from "./asks.ts";
-import type { AskedAbout, Asking, Judged, NoAnswer, Settled, Violation } from "./judge-matches.ts";
+import type { LineRanges } from "./asks.ts";
+import type { Asking, Judged, Settled, SettledAsk, Violation } from "./judge-matches.ts";
 import { EVERY_LINE, rangesWithin, locationOfLine, selectedRange } from "./location.ts";
 import type { LineRange } from "./location.ts";
 import type { Match } from "./match.ts";
@@ -11,12 +13,12 @@ import type { Match } from "./match.ts";
 /** @hime5 oxlint-plugin-decision.locate.spot */
 interface Spot {
   readonly loc: Location;
-  readonly failure: Option.Option<NoAnswer>;
+  readonly noAnswer: Option.Option<NoAnswer>;
 }
 
 /** @hime5 oxlint-plugin-decision.locate.place */
 export interface Place extends Spot {
-  readonly asked: readonly AskedAbout[];
+  readonly asked: readonly SettledAsk[];
 }
 
 /** @hime5 oxlint-plugin-decision.locate.places */
@@ -25,13 +27,13 @@ type Places = ReadonlyMap<Judged, Place>;
 /** @hime5 oxlint-plugin-decision.locate.search */
 interface Search {
   readonly violation: Violation;
-  readonly location: Option.Option.Value<Match["location"]>;
+  readonly locationQuestion: Option.Option.Value<Match["rule"]["locationQuestion"]>;
   readonly within: LineRange;
-  readonly asked: readonly AskedAbout[];
+  readonly asked: readonly SettledAsk[];
 }
 
-/** @hime5 oxlint-plugin-decision.locate.line-question */
-interface LineQuestion extends Search {
+/** @hime5 oxlint-plugin-decision.locate.search-step */
+interface SearchStep extends Search {
   readonly ranges: LineRanges;
   readonly ask: Ask;
 }
@@ -40,21 +42,26 @@ interface LineQuestion extends Search {
 type Found = readonly [Judged, Place];
 
 const searchFor = (violation: Violation): Option.Option<Search> =>
-  violation.match.location.pipe(
-    Option.map((location) => ({ violation, location, within: EVERY_LINE, asked: [] })),
+  violation.match.rule.locationQuestion.pipe(
+    Option.map((locationQuestion) => ({
+      violation,
+      locationQuestion,
+      within: EVERY_LINE,
+      asked: [],
+    })),
   );
 
-const lineQuestion = (search: Search): LineQuestion => {
+const nextStep = (search: Search): SearchStep => {
   const { match } = search.violation;
   const ranges = rangesWithin(match.snippet, search.within);
-  return { ...search, ranges, ask: lineAsk(match, search.location, ranges) };
+  return { ...search, ranges, ask: lineAsk(match, search.locationQuestion, ranges) };
 };
 
 const askedOf = (
   asking: Asking,
-  questions: readonly LineQuestion[],
-): readonly (readonly [LineQuestion, Settled])[] => {
-  const byModel = Rec.values(Arr.groupBy(questions, ({ violation }) => violation.model.id));
+  steps: readonly SearchStep[],
+): readonly (readonly [SearchStep, Settled])[] => {
+  const byModel = Rec.values(Arr.groupBy(steps, ({ violation }) => violation.model.id));
   const answers = asking.settle(
     pipe(
       byModel,
@@ -73,39 +80,39 @@ const askedOf = (
   );
 };
 
-const placeAt = (
+const spotAt = (
   loc: Location,
-  failure = Option.none<NoAnswer>(),
-): Result.Result<Spot, LineRange> => Result.succeed({ loc, failure });
+  noAnswer = Option.none<NoAnswer>(),
+): Result.Result<Spot, LineRange> => Result.succeed({ loc, noAnswer });
 
 const spotOf = (
-  { violation: { match }, location, ranges }: LineQuestion,
+  { violation: { match }, locationQuestion, ranges }: SearchStep,
   settled: Settled,
 ): Result.Result<Spot, LineRange> => {
   if (settled.kind !== "answered") {
-    return placeAt(match.loc, Option.some(settled));
+    return spotAt(match.loc, Option.some(settled));
   }
-  return Option.match(selectedRange(settled.answer, ranges, location.cutoff), {
-    onNone: () => placeAt(match.loc),
+  return Option.match(selectedRange(settled.answer, ranges, locationQuestion.cutoff), {
+    onNone: () => spotAt(match.loc),
     onSome: (within) => {
       if (within.start === within.end) {
-        return placeAt(locationOfLine(match.snippet, within.start));
+        return spotAt(locationOfLine(match, within.start));
       }
       return Result.fail(within);
     },
   });
 };
 
-const readLine = ([question, settled]: readonly [LineQuestion, Settled]): Result.Result<
+const readLine = ([step, settled]: readonly [SearchStep, Settled]): Result.Result<
   Found,
   Search
 > => {
-  const { violation, location, ask } = question;
-  const asked = Arr.append(question.asked, { ask, settled });
-  return spotOf(question, settled).pipe(
+  const { violation, locationQuestion, ask } = step;
+  const asked = Arr.append(step.asked, { ask, settled });
+  return spotOf(step, settled).pipe(
     Result.mapBoth({
       onSuccess: (spot): Found => [violation, { ...spot, asked }],
-      onFailure: (within): Search => ({ violation, location, within, asked }),
+      onFailure: (within): Search => ({ violation, locationQuestion, within, asked }),
     }),
   );
 };
@@ -114,12 +121,12 @@ export const placesOf = (asking: Asking, violations: readonly Violation[]): Plac
   const places = new Map<Judged, Place>();
   let searches: readonly Search[] = pipe(violations, Arr.map(searchFor), Arr.getSomes);
   while (Arr.isReadonlyArrayNonEmpty(searches)) {
-    const questions = pipe(searches, Arr.map(lineQuestion));
-    const [found, wider] = Arr.partition(askedOf(asking, questions), readLine);
+    const steps = pipe(searches, Arr.map(nextStep));
+    const [found, narrowed] = Arr.partition(askedOf(asking, steps), readLine);
     for (const [judged, place] of found) {
       places.set(judged, place);
     }
-    searches = wider;
+    searches = narrowed;
   }
   return places;
 };

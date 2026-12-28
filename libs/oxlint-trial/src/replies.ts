@@ -1,3 +1,4 @@
+import { groupsOf } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
   Boolean as Bool,
@@ -49,8 +50,7 @@ export const choose = ({ choice, probability }: Chosen): unknown => ({
 const covers =
   (line: number) =>
   (choice: string): boolean =>
-    Option.fromNullishOr(LINES.exec(choice)).pipe(
-      Option.flatMap(({ groups }) => Option.fromUndefinedOr(groups)),
+    groupsOf(LINES)(choice).pipe(
       Option.exists(({ first, last = first }) =>
         Num.between(line, { minimum: Number(first), maximum: Number(last) }),
       ),
@@ -69,13 +69,14 @@ interface PlainReply {
   readonly status?: number;
   readonly headers?: Readonly<Record<string, string>>;
   readonly json: unknown;
-  readonly dropped?: boolean;
 }
 
 export const replying =
-  ({ status = OK, headers = {}, json, dropped = false }: PlainReply): Replier =>
+  ({ status = OK, headers = {}, json }: PlainReply): Replier =>
   () =>
-    Effect.succeed({ status, headers, json, dropped });
+    Effect.succeed({ kind: "response", status, headers, json });
+
+export const droppingConnection: Replier = () => Effect.succeed({ kind: "dropped" });
 
 export const answering =
   (answer: (asked: Asked) => unknown, served?: string): Replier =>
