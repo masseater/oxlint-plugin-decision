@@ -21,7 +21,6 @@ catalog:
   "@types/node": 26.6.12
   fast-check: 4.11.1
   vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
-  oxlint-tsgolint: 7.1.2000
   publint: 0.3.25
   oxlint: 1.99.0
   "@oxlint/plugins": 1.99.0
@@ -32,8 +31,6 @@ catalogs:
     effect: 4.2.2
     fallow: 3.59.1
     fallow-type-aware: 3.59.1
-    tsrs: 7.1.0
-    typescript: 7.1.2
     vite-plus: 1.12.0
 overrides:
   vite@*: "catalog:" # exit: unused
@@ -62,14 +59,12 @@ minimumReleaseAgeExclude:
   - "@effect/*"
   - vite-plus
   - oxlint
-  - oxlint-tsgolint
   - oxlint-plugin-eslint
   - oxfmt
   - tsrs
   - vitest
   - "@voidzero-dev/*"
   - "@oxlint/*"
-  - "@oxlint-tsgolint/*"
   - "@oxfmt/*"
   - "@oxc-project/*"
   - "@tsrs/*"

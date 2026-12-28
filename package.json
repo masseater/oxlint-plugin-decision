@@ -15,12 +15,8 @@
     "@effect/tsgo": "catalog:stack",
     "@r_masseater/msch": "catalog:",
     "@types/node": "catalog:",
-    "effect": "catalog:stack",
     "fallow": "catalog:stack",
     "fallow-type-aware": "catalog:stack",
-    "oxlint-tsgolint": "catalog:",
-    "tsrs": "catalog:stack",
-    "typescript": "catalog:stack",
     "vite-plus": "catalog:stack"
   },
   "devEngines": {
