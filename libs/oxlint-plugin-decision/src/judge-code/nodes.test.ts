@@ -39,7 +39,6 @@ const LINE_TERMINATORS = {
 
 type Terminator = keyof typeof LINE_TERMINATORS;
 
-/** @hime5 oxlint-plugin-decision.test.nodes.terminators */
 const TERMINATORS = Struct.keys(LINE_TERMINATORS);
 
 /** @hime5 oxlint-plugin-decision.test.nodes.blocks */
