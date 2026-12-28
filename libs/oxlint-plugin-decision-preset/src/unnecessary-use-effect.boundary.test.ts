@@ -3,14 +3,14 @@ import { Effect } from "effect";
 import type { Rule } from "vite-plus/lint/plugins";
 import { RuleTester } from "vite-plus/lint/plugins-dev";
 
-import { callsEffectHook } from "./unnecessary-use-effect.ts";
+import { unnecessaryUseEffect } from "./unnecessary-use-effect.ts";
 
 /** @hime5 oxlint-plugin-decision-preset.test.use-effect.probe */
 const probe: Rule = {
   meta: { messages: { selected: "selected" } },
   create: (context) => ({
     CallExpression(node): void {
-      if (callsEffectHook(node)) {
+      if (unnecessaryUseEffect.select(node)) {
         context.report({ node, messageId: "selected" });
       }
     },

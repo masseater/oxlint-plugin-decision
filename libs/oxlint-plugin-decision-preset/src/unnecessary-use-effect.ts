@@ -16,8 +16,7 @@ const calleeNameOf = (callee: SelectedNode): Option.Option<string> => {
   return Option.none();
 };
 
-/** @internal */
-export const callsEffectHook = (node: SelectedNode): boolean => {
+const callsEffectHook = (node: SelectedNode): boolean => {
   if (node.type !== "CallExpression") {
     return false;
   }

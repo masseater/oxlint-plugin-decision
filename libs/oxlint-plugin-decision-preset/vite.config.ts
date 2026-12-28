@@ -7,13 +7,7 @@ export default defineConfig({
     oracles: true,
     publish: { installSize: "0 B" },
   },
-  pack: await library({
-    directory: import.meta.dirname,
-    entry: { plugin: "src/plugin.ts" },
-  }),
-  test: {
-    include: ["src/**/*.test.ts"],
-  },
+  pack: await library({ directory: import.meta.dirname }),
   run: {
     tasks: {
       build: { command: "vp pack", cache: lockedCache() },

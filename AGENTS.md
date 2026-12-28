@@ -1,10 +1,10 @@
 # Decision-model lint rules
 
-Follow `mstyle`, a skill in the `mstyle` plugin of [masseater/agent-plugins](github:masseater/agent-plugins) that says which skills to load in each situation. The project settings of Claude Code enable that plugin and `mstyle-principles`, and `vp install` puts the other skills in `.agents/skills/`.
+This repository holds an Oxlint plugin whose rules are plain-English questions answered by decision models, and a package of preset rules for it. [masseater/msch](github:masseater/msch) depends on both through npm.
 
-Each workspace has its own AGENTS.md describing it and the rules that apply only there. Read it before changing that workspace.
+Follow `mstyle`, a skill in the `mstyle` plugin of [masseater/agent-plugins](github:masseater/agent-plugins) that says which skills to load in each situation.
 
-This repository holds the oxlint plugin whose rules are plain-English questions answered by decision models, and a separate package of preset rules that uses it. [masseater/ecosystems](github:masseater/ecosystems) uses them only through npm.
+Each workspace has its own AGENTS.md with the rules that apply only there. Read it before changing that workspace.
 
 ## Tech stack
 
@@ -12,11 +12,8 @@ The base stack is TypeScript 7, Effect and Vite+.
 
 ## Commands
 
-- `vp run verify` runs every check in this repository except the tests. The pre-push hook and the stop hook run it.
-- `vp run ci` runs verify and every test. The `verify` workflow runs it on each push to main; tests do not run before a push.
-- To run one test, run `vp test run <file>` in that package's directory.
-- After a change, run `vp test run --since-last-run` at the repository root to run only the tests the change affects.
-- Leave versions alone in a pull request. On each push to main, the `release` workflow runs `msch publish dispatch`, which starts the `publish` workflow for every workspace whose version is not out yet and whose dependencies are out with no change since their release, and `msch publish propose`, which opens or updates the release pull request that raises the versions of the workspaces changed since their last release, by Conventional Commits. To publish one workspace by hand, dispatch `publish` on main with its directory under `libs/`.
+- `vp run ci` runs every check and every test. The `verify` workflow runs it on each push to main; tests do not run before a push.
+- After a change, run `vp test run --since-last-run` at the repository root to run only the tests the change affects. To run one test, run `vp test run <file>` in that package's directory.
 
 ## Rules
 
