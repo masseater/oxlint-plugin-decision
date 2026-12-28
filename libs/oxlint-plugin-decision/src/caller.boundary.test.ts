@@ -66,46 +66,69 @@ const saysWhereItRuns = Effect.fn(function* test({ env, context }: (typeof PLACE
 const originAt = (url: string): string =>
   `[core]\n\tbare = false\n[remote "upstream"]\n\turl = https://example.com/other/fork\n[remote "origin"]\n\tfetch = +refs/heads/*\n\turl = ${url}\n\turl = https://example.com/acme/mirror\n[branch "main"]\n\turl = nowhere\n`;
 
+const gitFolder = (folder: string, config: string): Readonly<Record<string, string>> => ({
+  [`${folder}/HEAD`]: "ref: refs/heads/main\n",
+  [`${folder}/config`]: config,
+  [`${folder}/objects/.keep`]: "",
+  [`${folder}/refs/.keep`]: "",
+});
+
+const inTheApp = (config: string): Readonly<Record<string, string>> =>
+  gitFolder("work/app/.git", config);
+
 /** @hime5 oxlint-plugin-decision.test.caller.ssh */
 const SSH = originAt("git@example.com:acme/app.git");
 
 /** @hime5 oxlint-plugin-decision.test.caller.repositories */
 const REPOSITORIES = [
-  { name: "an ssh url", files: { "work/app/.git/config": SSH } },
-  {
-    name: "an https url",
-    files: { "work/app/.git/config": originAt("https://example.com/acme/app.git") },
-  },
+  { name: "an ssh url", files: inTheApp(SSH) },
+  { name: "an https url", files: inTheApp(originAt("https://example.com/acme/app.git")) },
   {
     name: "a url with a slash at its end",
-    files: { "work/app/.git/config": originAt("https://example.com/acme/app.git/") },
+    files: inTheApp(originAt("https://example.com/acme/app.git/")),
   },
   {
     name: "a url with credentials",
+    files: inTheApp(originAt("https://user:secret@example.com/acme/app.git")),
+  },
+  { name: "a path", files: inTheApp(originAt("/acme/app.git")) },
+  { name: "a url in quotes", files: inTheApp(originAt('"https://example.com/acme/app.git"')) },
+  {
+    name: "a url before a comment",
+    files: inTheApp(originAt("https://example.com/acme/app.git # the one to push to")),
+  },
+  {
+    name: "a config in capitals",
+    files: inTheApp('[REMOTE "origin"]\n\tURL = https://example.com/acme/app.git\n'),
+  },
+  {
+    name: "a file that the config includes",
     files: {
-      "work/app/.git/config": originAt("https://user:secret@example.com/acme/app.git"),
+      ...inTheApp("[include]\n\tpath = remotes\n"),
+      "work/app/.git/remotes": SSH,
     },
   },
-  { name: "a path", files: { "work/app/.git/config": originAt("/acme/app.git") } },
-  { name: "a folder above", files: { ".git/config": SSH } },
+  { name: "a folder above", files: gitFolder(".git", SSH) },
   {
     name: "a linked worktree",
     files: {
+      ...gitFolder("main/.git", SSH),
       "work/app/.git": "gitdir: ../../main/.git/worktrees/app\n",
+      "main/.git/worktrees/app/HEAD": "ref: refs/heads/app\n",
       "main/.git/worktrees/app/commondir": "../..\n",
-      "main/.git/config": SSH,
+      "main/.git/worktrees/app/gitdir": "../../../../work/app/.git\n",
     },
   },
   {
     name: "a submodule",
     files: {
+      ...gitFolder("main/.git/modules/app", SSH),
       "work/app/.git": "gitdir: ../../main/.git/modules/app\n",
-      "main/.git/modules/app/config": SSH,
     },
   },
   {
     name: "a config with windows line ends",
-    files: { "work/app/.git/config": Str.replaceAll("\n", "\r\n")(SSH) },
+    files: inTheApp(Str.replaceAll("\n", "\r\n")(SSH)),
   },
 ] as const;
 
@@ -116,20 +139,21 @@ const saysWhichRepository = Effect.fn(function* test({ files }: (typeof REPOSITO
 
 /** @hime5 oxlint-plugin-decision.test.caller.unnamed */
 const UNNAMED = [
-  { name: "no origin", files: { "work/app/.git/config": "[core]\n\tbare = false\n" } },
+  { name: "no origin", files: inTheApp("[core]\n\tbare = false\n") },
   { name: "no config", files: { "work/app/.git/HEAD": "ref: refs/heads/main\n" } },
-  { name: "an origin without an owner", files: { "work/app/.git/config": originAt("app.git") } },
+  { name: "a config that is broken", files: inTheApp(`${SSH}[remote\n`) },
+  { name: "an origin without an owner", files: inTheApp(originAt("app.git")) },
   {
     name: "an origin with credentials and no owner",
-    files: { "work/app/.git/config": originAt("https://secret@example.com/app") },
+    files: inTheApp(originAt("https://secret@example.com/app")),
   },
   {
     name: "an ssh origin without an owner",
-    files: { "work/app/.git/config": originAt("git@example.com:app.git") },
+    files: inTheApp(originAt("git@example.com:app.git")),
   },
   {
     name: "an origin that is no valid url",
-    files: { "work/app/.git/config": originAt("https://secret@exa mple/app") },
+    files: inTheApp(originAt("https://secret@exa mple/app")),
   },
 ] as const;
 
@@ -139,15 +163,29 @@ const saysItsOwnName = Effect.fn(function* test({ files }: (typeof UNNAMED)[numb
 });
 
 const prefersTheVariable = Effect.fn(function* test() {
-  const files = { "work/app/.git/config": SSH };
+  const files = inTheApp(SSH);
   const { metadata, printed } = yield* callerOf(files, { GITHUB_REPOSITORY: "acme/site" });
   deepStrictEqual(metadata, metadataWith({ repo: "acme/site" }), printed);
+});
+
+const saysOtherLetters = Effect.fn(function* test() {
+  const files = inTheApp(originAt("git@example.com:開発/ツール🐱.git"));
+  const { metadata, printed } = yield* callerOf(files, {});
+  deepStrictEqual(
+    metadata,
+    [
+      String.raw`{"tool":"oxlint-plugin-decision","repo":"\u958b\u767a/\u30c4\u30fc\u30eb\ud83d\udc31","context":"local"}`,
+    ],
+    printed,
+  );
 });
 
 layer(nodeServices, { excludeTestServices: true })("the gateway is told", (it) => {
   it.effect.each(PLACES)("that the run is in $context", saysWhereItRuns);
 
   it.effect.each(REPOSITORIES)("the repository from $name", saysWhichRepository);
+
+  it.effect("the repository with letters outside ASCII as JSON escapes", saysOtherLetters);
 
   it.effect.each(UNNAMED)("the plugin's repository when git has $name", saysItsOwnName);
 
