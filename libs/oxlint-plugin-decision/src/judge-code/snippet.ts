@@ -60,14 +60,13 @@ const linesAround = (
   context: Context,
   { loc }: SelectedNode,
   { before = DEFAULT_LINES, after = DEFAULT_LINES }: LinesAround,
-): string => {
-  const within = { minimum: loc.start.line - before, maximum: loc.end.line + after };
-  return pipe(
+): string =>
+  pipe(
     numberedLines(context.sourceCode.text),
-    Arr.filter(({ line }) => Num.between(line, within)),
+    Arr.take(loc.end.line + after),
+    Arr.drop(Num.decrement(loc.start.line) - before),
     linesText,
   );
-};
 
 const declarationOf = (node: SelectedNode): SelectedNode =>
   parentOf(node).pipe(

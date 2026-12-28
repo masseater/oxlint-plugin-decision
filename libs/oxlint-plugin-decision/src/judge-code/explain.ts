@@ -106,6 +106,12 @@ const endingOf = ({ outcome }: Judged, asked: readonly AskedAbout[]): Explanatio
   };
 };
 
+const fileIn = (cwd: string, filename: string): string =>
+  Option.match(relativeTo(cwd)(filename), {
+    onNone: () => filename,
+    onSome: ({ length }) => Str.takeRight(filename, length),
+  });
+
 const explanationOf = (
   { cwd, filename, durationMs }: ExplainRun,
   judged: Judged,
@@ -116,7 +122,7 @@ const explanationOf = (
   const asked = Arr.prepend(place.asked, verdict);
   return {
     about: {
-      file: Option.getOrElse(relativeTo(cwd)(filename), () => filename),
+      file: fileIn(cwd, filename),
       line: start.line,
       column: Num.increment(start.column),
       rule: match.rule.id,

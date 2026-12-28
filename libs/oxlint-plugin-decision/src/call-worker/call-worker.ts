@@ -1,5 +1,5 @@
 import { once, reasonOf } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Function as Fn, pipe } from "effect";
+import { Array as Arr, Effect, Function as Fn, Option, pipe } from "effect";
 import { startWorkerThread } from "synckit";
 
 import type { noAnswerReason } from "#/ask/index.ts";
@@ -86,13 +86,16 @@ const settledWithout = (
   tookMs: leftMs,
 });
 
-const failureOf = (backstopMs: number, { kind }: Running, thrown: unknown): NoAnswer => {
+const hasAnswered = (backstopMs: number): boolean =>
+  Option.exists(Option.fromUndefinedOr(workers.get(backstopMs)), ({ kind }) => kind === "answered");
+
+const failureOf = (backstopMs: number, thrown: unknown): NoAnswer => {
   const message = reasonOf(thrown);
   if (message === SYNCKIT_TIMEOUT) {
     return { kind: "late", cause: { kind: "timeout" } };
   }
   const cause = { kind: "worker-failure", message } as const;
-  if (kind === "answered") {
+  if (hasAnswered(backstopMs)) {
     workers.delete(backstopMs);
   } else {
     workers.set(backstopMs, { kind: "resting", cause, until: nowMs() + REST_MS });
@@ -102,16 +105,16 @@ const failureOf = (backstopMs: number, { kind }: Running, thrown: unknown): NoAn
 
 export const callWorker = (jobs: Omit<JobsCall, "kind">): WorkerReply => {
   const backstopMs = jobs.timeoutMs + MARGIN_MS;
-  const worker = workerWith(backstopMs);
-  if (worker.kind === "resting") {
-    return settledWithout(jobs, { kind: "resting", cause: worker.cause });
-  }
   return runOrElse(
     Effect.sync(() => {
+      const worker = workerWith(backstopMs);
+      if (worker.kind === "resting") {
+        return settledWithout(jobs, { kind: "resting", cause: worker.cause });
+      }
       const reply = worker.call({ kind: "jobs", ...jobs });
       workers.set(backstopMs, { ...worker, kind: "answered" });
       return reply;
     }),
-    (thrown) => settledWithout(jobs, failureOf(backstopMs, worker, thrown)),
+    (thrown) => settledWithout(jobs, failureOf(backstopMs, thrown)),
   );
 };

@@ -49,14 +49,23 @@ const IN_TIME: Ending = { kind: "in-time" };
 /** @hime5 oxlint-plugin-decision.settle-asks.stalls */
 const stalls = makeStalls();
 
+const onceEach = (asks: Job["asks"]): Job["asks"] => {
+  const byKey = new Map(
+    pipe(
+      asks,
+      Arr.map((ask) => [ask.key, ask] as const),
+    ),
+  );
+  return Arr.fromIterable(byKey.values());
+};
+
 const missingJobs = (jobs: Jobs, saved: SettledByKey): Jobs =>
   pipe(
     jobs,
     Arr.map((job) => ({
       ...job,
       asks: pipe(
-        job.asks,
-        Arr.dedupeWith((one, other) => one.key === other.key),
+        onceEach(job.asks),
         Arr.filter(({ key }) => !Rec.has(saved, key)),
       ),
     })),

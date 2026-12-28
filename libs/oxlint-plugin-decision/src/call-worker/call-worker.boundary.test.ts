@@ -1,7 +1,9 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
-import { Array as Arr, Effect, FileSystem, Record as Rec, String as Str, pipe } from "effect";
+import { toJson } from "@r_masseater/quinvaro";
+import { Array as Arr, Effect, FileSystem, Path, Record as Rec, String as Str, pipe } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import { noAnswerReason } from "#/ask/index.ts";
 
@@ -62,6 +64,39 @@ const goesOn = Effect.gen(function* test() {
   deepStrictEqual(pipe(replies, Arr.map(reasonsIn)), [[SERVED], ["the worker failed"], [SERVED]]);
 });
 
+/** @hime5 oxlint-plugin-decision.test.call-worker.package */
+const PACKAGE = new URL("../..", import.meta.url);
+
+/** @hime5 oxlint-plugin-decision.test.call-worker.asks-twice */
+const ASKS_TWICE = `
+  import { noAnswerReason } from "#/ask/index.ts";
+  import { callWorker } from "#/call-worker/index.ts";
+  const jobs = [
+    { provider: "typesafe", endpoint: "", model: "jev-latest", asks: [${toJson(ASK)}] },
+  ];
+  const reason = () =>
+    noAnswerReason(callWorker({ cwd: ".", leftMs: 0, timeoutMs: 1000, jobs }).settled.one);
+  console.log(reason().split(": ")[0]);
+  console.log(reason().split(": ")[0]);
+`;
+
+/** @hime5 oxlint-plugin-decision.test.call-worker.cannot-start */
+const cannotStart = Effect.gen(function* test() {
+  const path = yield* Path.Path;
+  const cwd = yield* path.fromFileUrl(PACKAGE);
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const reasons = yield* spawner.lines(
+    ChildProcess.make(
+      "node",
+      ["--permission", "--allow-fs-read=*", "--input-type=module", "--eval", ASKS_TWICE],
+      { cwd },
+    ),
+  );
+  deepStrictEqual(reasons, ["the worker failed", "the worker failed"]);
+});
+
 layer(nodeServices, { excludeTestServices: true })("the worker", (it) => {
   it.effect("answers the next file after a call that could not reach it", () => goesOn, TIMEOUT);
+
+  it.effect("gives a reason when it cannot be started", () => cannotStart, TIMEOUT);
 });

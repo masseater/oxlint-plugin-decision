@@ -1,15 +1,12 @@
 import { Array as Arr, Record as Rec, pipe } from "effect";
 
-import type { noAnswerReason, probabilitiesOf } from "#/ask/index.ts";
+import type { noAnswerReason } from "#/ask/index.ts";
+import type { readSaved } from "#/saved-answers/index.ts";
 
-/** @hime5 oxlint-plugin-decision.settled.saved-answer */
-interface SavedAnswer {
-  readonly model: string;
-  readonly answer: Parameters<typeof probabilitiesOf>[0];
-}
+type SavedAnswers = ReturnType<typeof readSaved>;
 
 /** @hime5 oxlint-plugin-decision.settled.answered */
-interface Answered extends SavedAnswer {
+interface Answered extends Pick<SavedAnswers[string], "answer" | "model"> {
   readonly kind: "answered";
   readonly cached: boolean;
 }
@@ -19,7 +16,7 @@ type NoAnswer = Parameters<typeof noAnswerReason>[0];
 /** @hime5 oxlint-plugin-decision.settled.settled-by-key */
 export type SettledByKey = Readonly<Record<string, Answered | NoAnswer>>;
 
-export const savedOnes = (saved: Readonly<Record<string, SavedAnswer>>): SettledByKey =>
+export const savedOnes = (saved: SavedAnswers): SettledByKey =>
   pipe(
     saved,
     Rec.map(({ model, answer }): Answered => ({ kind: "answered", model, answer, cached: true })),

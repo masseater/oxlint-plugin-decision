@@ -20,4 +20,4 @@ const ModelList: Schema.Codec<readonly DecisionModel[], readonly string[]> =
   Schema.NonEmptyArray(DecisionModelSchema);
 
 /** @hime5 oxlint-plugin-decision.model-spec.model-spec */
-export const ModelSpecSchema = Schema.Union([DecisionModelSchema, ModelList]);
+export const ModelSpecSchema = Schema.Union([DecisionModelSchema, ModelList], { mode: "oneOf" });

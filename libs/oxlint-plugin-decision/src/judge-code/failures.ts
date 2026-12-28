@@ -9,9 +9,6 @@ import type { Match } from "./match.ts";
 import type { MESSAGES } from "./messages.ts";
 import { countUnjudged } from "./unjudged.ts";
 
-/** @hime5 oxlint-plugin-decision.failures.failed */
-const FAILED = 1;
-
 /** @hime5 oxlint-plugin-decision.failures.failure */
 export interface Failure {
   readonly messageId: Exclude<keyof typeof MESSAGES, "yes">;
@@ -35,7 +32,7 @@ interface Unanswered {
 
 export const failForUnanswered = ({ reporter, loc, reason, questions }: Unanswered): void => {
   reporter.report({ loc, messageId: "unanswered", data: { reason, questions } });
-  globalThis.process.exitCode = FAILED;
+  globalThis.process.exitCode = 1;
 };
 
 const failInCi = ({ messageId, match, noAnswer }: Failure, same: readonly Failure[]): void => {
