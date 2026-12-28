@@ -86,6 +86,20 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
     'at ["letTheModelReadTheWholeFile"]',
   ],
   [
+    "a rule asks about the whole file and a comment above it",
+    {
+      rules: [
+        {
+          ...goodRule,
+          target: "file",
+          letTheModelReadTheWholeFile: true,
+          context: { scope: "comment" },
+        },
+      ],
+    },
+    'rule "a" asks about the whole file, which has no comment above it, so context.scope cannot be "comment"',
+  ],
+  [
     "a location cutoffOffset is below -0.4",
     { rules: [{ ...goodRule, location: { question: "Where?", cutoffOffset: -0.41 } }] },
     'at ["location"]["cutoffOffset"]',

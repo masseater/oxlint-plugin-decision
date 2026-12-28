@@ -111,7 +111,7 @@ By default the model sees only the match. `context` adds surrounding source, whi
 - `{ scope: "lines", before, after }`: numbered lines around the match, 5 before and 5 after by default.
 - `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, class or block; the top-level statement that holds the match when there is none.
 - `{ scope: "file" }`: the whole file; needs `letTheModelReadTheWholeFile: true`.
-- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. A comment that ends a line of other code belongs to that code and is not sent. Use it for rules that compare a comment with the code it describes.
+- `{ scope: "comment" }`: sends the comments directly above the match together with the match, and **skips every match that has no such comment**. Nothing is above a whole file, so `target: "file"` does not take it. A comment that ends a line of other code belongs to that code and is not sent. Use it for rules that compare a comment with the code it describes.
 
 ### Point at a line inside the match with `location`
 
@@ -198,7 +198,7 @@ The options reject unknown fields (`Expected no excess property`), and a key in 
 
 ### MEDIUM: Values the plugin refuses
 
-The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, a rule shows the model the whole file without `letTheModelReadTheWholeFile: true`, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`).
+The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, a rule shows the model the whole file without `letTheModelReadTheWholeFile: true`, a rule with `target: "file"` sets `context: { scope: "comment" }`, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`).
 
 ### MEDIUM: Missing credentials look like a clean run
 
