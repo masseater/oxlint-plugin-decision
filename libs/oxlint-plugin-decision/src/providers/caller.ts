@@ -17,16 +17,16 @@ import type { ChildProcessSpawner } from "effect/process";
 
 import { sourceLines } from "#/source-lines.ts";
 
-/** @hime5 oxlint-plugin-decision.app-context.self */
+/** @hime5 oxlint-plugin-decision.caller.self */
 const SELF = "masseater/oxlint-plugin-decision";
 
-/** @hime5 oxlint-plugin-decision.app-context.git-suffix */
+/** @hime5 oxlint-plugin-decision.caller.git-suffix */
 const GIT_SUFFIX = ".git";
 
-/** @hime5 oxlint-plugin-decision.app-context.slug-parts */
+/** @hime5 oxlint-plugin-decision.caller.slug-parts */
 const SLUG_PARTS = 2;
 
-/** @hime5 oxlint-plugin-decision.app-context.ssh-host */
+/** @hime5 oxlint-plugin-decision.caller.ssh-host */
 const SSH_HOST = /^[^/:]+:/u;
 
 const isSet = (name: string): Effect.Effect<boolean> =>
@@ -35,8 +35,8 @@ const isSet = (name: string): Effect.Effect<boolean> =>
     Effect.orElseSucceed(() => false),
   );
 
-/** @hime5 oxlint-plugin-decision.app-context.run-context */
-const contextOf = Effect.gen(function* contextOf() {
+/** @hime5 oxlint-plugin-decision.caller.run-place */
+const runPlace = Effect.gen(function* runPlace() {
   if (yield* isSet("GITHUB_ACTIONS")) {
     return "github-actions";
   }
@@ -75,7 +75,7 @@ const slugOf = (url: string): Option.Option<string> => {
   return Option.some(pipe(Arr.takeRight(parts, SLUG_PARTS), Arr.join("/")));
 };
 
-/** @hime5 oxlint-plugin-decision.app-context.read-origin */
+/** @hime5 oxlint-plugin-decision.caller.read-origin */
 const READ_ORIGIN = ["-c", "safe.directory=*", "config", "--get-all", "remote.origin.url"];
 
 const originOf = (
@@ -97,38 +97,38 @@ const repoOf = Effect.fn(function* repoOf(cwd: string) {
   return origin.pipe(Option.flatMap(slugOf));
 });
 
-/** @hime5 oxlint-plugin-decision.app-context.app-context-type */
-interface AppContext {
+/** @hime5 oxlint-plugin-decision.caller.caller */
+interface Caller {
   readonly repo: string;
   readonly context: string;
 }
 
-const appContextIn = Effect.fn(function* appContextIn(cwd: string) {
-  const context = yield* contextOf;
+const callerIn = Effect.fn(function* callerIn(cwd: string) {
+  const context = yield* runPlace;
   const repo = yield* repoOf(cwd);
-  return { repo: Option.getOrElse(repo, () => SELF), context } satisfies AppContext;
+  return { repo: Option.getOrElse(repo, () => SELF), context } satisfies Caller;
 });
 
-/** @hime5 oxlint-plugin-decision.app-context.remembered-folders */
+/** @hime5 oxlint-plugin-decision.caller.remembered-folders */
 const REMEMBERED_FOLDERS = 64;
 
-export class AppContexts extends Context.Service<
-  AppContexts,
-  { readonly at: (cwd: string) => Effect.Effect<AppContext> }
->()("@r_masseater/oxlint-plugin-decision/providers/app-context/AppContexts") {}
+export class Callers extends Context.Service<
+  Callers,
+  { readonly at: (cwd: string) => Effect.Effect<Caller> }
+>()("@r_masseater/oxlint-plugin-decision/providers/caller/Callers") {}
 
 /**
- * @hime5 oxlint-plugin-decision.app-context.app-contexts-layer
+ * @hime5 oxlint-plugin-decision.caller.callers-layer
  * @internal
  */
-export const appContextsLayer = Layer.effect(
-  AppContexts,
+export const callersLayer = Layer.effect(
+  Callers,
   Effect.gen(function* make() {
     const services = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner>();
     const known = yield* Cache.make({
       capacity: REMEMBERED_FOLDERS,
-      lookup: (cwd: string) => Effect.provideContext(appContextIn(cwd), services),
+      lookup: (cwd: string) => Effect.provideContext(callerIn(cwd), services),
     });
-    return { at: (cwd): Effect.Effect<AppContext> => Cache.get(known, cwd) };
+    return { at: (cwd): Effect.Effect<Caller> => Cache.get(known, cwd) };
   }),
 );

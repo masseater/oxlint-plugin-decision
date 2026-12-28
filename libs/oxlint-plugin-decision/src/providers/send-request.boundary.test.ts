@@ -5,7 +5,7 @@ import { ConfigProvider, Effect, Layer, Option, Ref, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http";
 
-import { AppContexts } from "./app-context.ts";
+import { Callers } from "./caller.ts";
 import { providerNamed } from "./decision-model.ts";
 import { sendRequest } from "./index.ts";
 import type { WireRequest } from "./wire.ts";
@@ -79,7 +79,7 @@ const handler: Effect.Effect<
 const MockLayer = HttpRouter.serve(HttpRouter.add("POST", "/api/v1/decisions", handler), {
   disableLogger: true,
   disableListenLog: true,
-}).pipe(Layer.provideMerge(layerTest), Layer.provideMerge(Layer.mock(AppContexts, {})));
+}).pipe(Layer.provideMerge(layerTest), Layer.provideMerge(Layer.mock(Callers, {})));
 
 const askWith = Effect.fn(function* askWith(key: string) {
   const provider = ConfigProvider.fromUnknown({

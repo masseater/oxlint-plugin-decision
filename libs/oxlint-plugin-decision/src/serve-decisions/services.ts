@@ -4,7 +4,7 @@ import { layer as path } from "@effect/platform-node-shared/NodePath";
 import { Layer } from "effect";
 import { FetchHttpClient } from "effect/http";
 
-import { appContextsLayer } from "#/providers/index.ts";
+import { callersLayer } from "#/providers/index.ts";
 import { answerStoreLayer } from "#/saved-answers/index.ts";
 import { troublesLayer } from "#/troubles.ts";
 
@@ -16,7 +16,7 @@ import { tracing } from "./tracing.ts";
  * @internal
  */
 export const workerServices = inFlightLayer.pipe(
-  Layer.provideMerge(Layer.mergeAll(answerStoreLayer, appContextsLayer, tracing)),
+  Layer.provideMerge(Layer.mergeAll(answerStoreLayer, callersLayer, tracing)),
   Layer.provideMerge(Layer.mergeAll(FetchHttpClient.layer, troublesLayer)),
   Layer.provide(childProcesses),
   Layer.provide([fileSystem, path]),

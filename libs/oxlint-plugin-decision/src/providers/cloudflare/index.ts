@@ -10,8 +10,8 @@ import {
   pipe,
 } from "effect";
 
-import { AppContexts } from "#/providers/app-context.ts";
 import { baseUrlFrom } from "#/providers/base-url.ts";
+import { Callers } from "#/providers/caller.ts";
 import { credentialFrom } from "#/providers/credential.ts";
 import type { DecisionProvider } from "#/providers/provider.ts";
 import { snippetWires } from "#/providers/wire.ts";
@@ -100,8 +100,8 @@ export const cloudflare = {
   wires: snippetWires,
   call: Effect.fn(function* callWorkersAi({ endpoint, cwd }, model) {
     const { token, gateway, collectLog } = yield* settings;
-    const apps = yield* AppContexts;
-    const app = yield* apps.at(cwd);
+    const callers = yield* Callers;
+    const caller = yield* callers.at(cwd);
     return {
       url: `${endpoint}/ai/run/${model}`,
       model: baseName(model),
@@ -109,7 +109,7 @@ export const cloudflare = {
       headers: {
         "cf-aig-gateway-id": gateway,
         "cf-aig-collect-log": String(collectLog),
-        "cf-aig-metadata": asciiJson({ tool: TOOL_NAME, ...app }),
+        "cf-aig-metadata": asciiJson({ tool: TOOL_NAME, ...caller }),
       },
       reply: "enveloped",
     };

@@ -1,6 +1,6 @@
 import type { Config, Effect, Redacted, Schema } from "effect";
 
-import type { AppContexts } from "./app-context.ts";
+import type { Callers } from "./caller.ts";
 import type { fileWires } from "./wire.ts";
 
 /** @hime5 oxlint-plugin-decision.provider.route */
@@ -30,5 +30,5 @@ export interface DecisionProvider {
   readonly call: (
     route: Route,
     model: string,
-  ) => Effect.Effect<SystemOneCall, Config.ConfigError, AppContexts>;
+  ) => Effect.Effect<SystemOneCall, Config.ConfigError, Callers>;
 }
