@@ -2,11 +2,11 @@ import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { outputOf } from "@r_masseater/oxlint-trial/findings";
-import { lint, makeFolder } from "@r_masseater/oxlint-trial/project";
+import { installPreset, lint, makeFolder } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, no } from "@r_masseater/oxlint-trial/replies";
 import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Path, pipe } from "effect";
+import { Array as Arr, Effect, pipe } from "effect";
 
 import { unnecessaryUseEffect } from "./unnecessary-use-effect.ts";
 
@@ -26,16 +26,16 @@ const OTHER_CODE: readonly string[] = [
 ];
 
 const asksOnlyAboutEffects = Effect.fn(function* test() {
-  const path = yield* Path.Path;
   const { env, asked } = yield* fakeProvider(answering(no));
   const config = {
-    jsPlugins: [path.join(import.meta.dirname, "../dist/plugin.mjs")],
+    jsPlugins: ["@r_masseater/oxlint-plugin-decision-preset/plugin"],
     rules: { [`decision-preset/${unnecessaryUseEffect.id}`]: "error" },
   };
   const cwd = yield* makeFolder({
     "oxlint.config.ts": `export default ${toJson(config)};\n`,
     "a.tsx": pipe([...EFFECT_CALLS, ...OTHER_CODE], Arr.join(";\n")),
   });
+  yield* installPreset(cwd);
   const run = yield* lint(cwd, { env });
   const questions = yield* asked;
   const snippets = pipe(

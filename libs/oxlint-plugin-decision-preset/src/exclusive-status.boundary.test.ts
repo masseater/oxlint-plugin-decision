@@ -2,11 +2,11 @@ import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { outputOf } from "@r_masseater/oxlint-trial/findings";
-import { lint, makeFolder } from "@r_masseater/oxlint-trial/project";
+import { installPreset, lint, makeFolder } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, no } from "@r_masseater/oxlint-trial/replies";
 import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Path, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, String as Str, pipe } from "effect";
 
 import { exclusiveStatus } from "./exclusive-status.ts";
 
@@ -38,16 +38,16 @@ const HOLDS_NONE: readonly string[] = [
 ];
 
 const asksOnlyAboutFlags = Effect.fn(function* test() {
-  const path = yield* Path.Path;
   const { env, asked } = yield* fakeProvider(answering(no));
   const config = {
-    jsPlugins: [path.join(import.meta.dirname, "../dist/plugin.mjs")],
+    jsPlugins: ["@r_masseater/oxlint-plugin-decision-preset/plugin"],
     rules: { [`decision-preset/${exclusiveStatus.id}`]: "error" },
   };
   const cwd = yield* makeFolder({
     "oxlint.config.ts": `export default ${toJson(config)};\n`,
     "a.ts": pipe([...MAY_HOLD_FLAGS, ...HOLDS_NONE], Arr.join("\n")),
   });
+  yield* installPreset(cwd);
   const run = yield* lint(cwd, { env });
   const questions = yield* asked;
   const snippets = pipe(
