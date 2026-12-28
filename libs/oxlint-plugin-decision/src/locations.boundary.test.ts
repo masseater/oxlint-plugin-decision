@@ -26,6 +26,9 @@ interface FileLint {
 /** @hime5 oxlint-plugin-decision.test.locations.padding-lines */
 const PADDING_LINES = 600;
 
+/** @hime5 oxlint-plugin-decision.test.locations.many-lines */
+const MANY_LINES = 8000;
+
 /** @hime5 oxlint-plugin-decision.test.locations.only-the-rule */
 const ONLY_THE_RULE = [["s0"]];
 
@@ -216,6 +219,32 @@ const refusesTheMisfit = Effect.fn(function* test({ answer }: (typeof MISFITS)[n
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.locations.unnumbered */
+const UNNUMBERED = `const list = [\n${Str.repeat(MANY_LINES)("one.two(),\n")}];\n`;
+
+/** @hime5 oxlint-plugin-decision.test.locations.cannot-locate */
+const CANNOT_LOCATE = "cannot read this much code at once while locating [no-personal-data]";
+
+const tooLongToNumber = Effect.fn(function* test() {
+  const { run, findings, requests } = yield* lintFile({ text: UNNUMBERED, reply: answering(yes) });
+  deepStrictEqual(
+    pipe(
+      findings,
+      Arr.map(({ message, span }) => ({
+        line: span.line,
+        located: !Str.includes(CANNOT_LOCATE)(message),
+      })),
+    ),
+    [
+      { line: 1, located: true },
+      { line: 1, located: false },
+    ],
+    outputOf(run),
+  );
+  const ids = yield* idsIn(requests);
+  deepStrictEqual(ids, ONLY_THE_RULE);
+});
+
 /** @hime5 oxlint-plugin-decision.test.locations.unknown */
 const UNKNOWN = { unknown: "No clear source location for this violation" };
 
@@ -319,6 +348,8 @@ layer(nodeServices, { excludeTestServices: true })("locating a violation", (it) 
 
 layer(nodeServices, { excludeTestServices: true })("a location question", (it) => {
   it.effect.each(MISFITS)("reports at file level for $name", refusesTheMisfit);
+
+  it.effect("that is too long costs only the line of the violation", tooLongToNumber);
 
   it.effect("offers each line that holds text", offersLines);
 

@@ -56,6 +56,9 @@ const warnAbout = (filename: string, { messageId, noAnswer }: Failure): void => 
   warnOnce(warning, `${warning} (first in ${filename})`);
 };
 
+const isUnread = ({ messageId, noAnswer }: Failure): boolean =>
+  messageId === "unanswered" && isTooLong(noAnswer);
+
 const reportTooLong = ({ match, noAnswer }: Failure): void => {
   const { reporter, loc, rule } = match;
   const data = { id: rule.id, reason: noAnswerReason(noAnswer) };
@@ -66,16 +69,13 @@ export const reportFailures = (
   { fails, filename }: JudgedFile,
   failures: readonly Failure[],
 ): void => {
-  for (const failure of pipe(
-    failures,
-    Arr.filter(({ noAnswer }) => isTooLong(noAnswer)),
-  )) {
+  for (const failure of pipe(failures, Arr.filter(isUnread))) {
     reportTooLong(failure);
   }
   const bySameReason = Arr.groupBy(
     pipe(
       failures,
-      Arr.filter(({ noAnswer }) => !isTooLong(noAnswer)),
+      Arr.filter((failure) => !isUnread(failure)),
     ),
     ({ messageId, noAnswer }) => `${messageId} ${noAnswerReason(noAnswer)}`,
   );
