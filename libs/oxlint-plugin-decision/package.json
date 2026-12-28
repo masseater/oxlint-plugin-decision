@@ -53,7 +53,6 @@
     "@effect/platform-node": "catalog:",
     "@effect/platform-node-shared": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
-    "@effect/tsgo": "catalog:stack",
     "@effect/vitest": "catalog:",
     "@oxlint/plugins": "catalog:",
     "@r_masseater/node-repo": "catalog:",

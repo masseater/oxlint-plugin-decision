@@ -54,7 +54,6 @@
     "@r_masseater/oxlint-trial": "workspace:*",
     "@r_masseater/quinvaro": "catalog:",
     "effect": "catalog:stack",
-    "oxlint": "catalog:",
     "publint": "catalog:",
     "vite-plus": "catalog:stack"
   },
