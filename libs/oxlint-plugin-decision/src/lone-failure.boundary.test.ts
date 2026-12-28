@@ -291,6 +291,36 @@ const longFile = Effect.fn(function* test({
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.longest-read */
+const LONGEST_READ = 50_000;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long-first */
+const LONG_FIRST = `log("${Str.repeat(LONGEST_READ)("-")}");\nlog(1);\nlog(2);\nlog(3);\n`;
+
+const placeIn = (line: string): string => pipe(Str.split(line, ": "), Arr.headNonEmpty);
+
+const longFirst = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider((received) => {
+    const isLong = pipe(
+      received.asked,
+      Arr.some(({ snippet }) => snippet.length > LONGEST_READ),
+    );
+    if (isLong) {
+      return refusesAsTooLong(received);
+    }
+    return findsLogs(received);
+  });
+  const run = yield* lintOnce({ files: { "a.js": LONG_FIRST }, setup: ABOUT_THE_FILE, env });
+  deepStrictEqual(
+    {
+      places: placesIn(run),
+      tooLong: pipe(findingLines(run), Arr.filter(isTooLong), Arr.map(placeIn)),
+    },
+    { places: ["a.js:1:1", "a.js:2:1", "a.js:3:1", "a.js:4:1"], tooLong: ["a.js:1:1"] },
+    outputOf(run),
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) => {
   it.effect("that never answers takes no time from the next one", silentModel);
 
@@ -301,6 +331,8 @@ layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) =
   it.effect("that finds a request too long gets shorter ones", tooLong);
 
   it.effect.each(LONG_FILES)("that finds a request with a long file too long: it $name", longFile);
+
+  it.effect("that finds one long call too long answers about the calls after it", longFirst);
 });
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.throwing-files */

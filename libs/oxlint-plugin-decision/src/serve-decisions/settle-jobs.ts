@@ -1,5 +1,5 @@
 import { reasonOf } from "@r_masseater/quinvaro";
-import { Array as Arr, Cause, Effect, Predicate, Record as Rec, Result, pipe } from "effect";
+import { Array as Arr, Cause, Effect, Order, Predicate, Record as Rec, Result, pipe } from "effect";
 
 import { answerTo, isTooLong } from "#/ask/index.ts";
 import type { KeyedAsk, NoAnswer } from "#/ask/index.ts";
@@ -109,18 +109,27 @@ const giveBack = Effect.fnUntraced(function* giveBack(
   return settled;
 });
 
-const giveUp =
+const smallestFirst = (asks: readonly KeyedAsk[]): readonly KeyedAsk[] =>
+  Arr.sort(
+    asks,
+    Order.mapInput(
+      Order.Number,
+      ({ snippet, about }: KeyedAsk) => snippet.length + about.question.length,
+    ),
+  );
+
+const splitOrGiveBack =
   (asking: ModelAsking, asks: readonly KeyedAsk[], askAgain: Settle) =>
   (noAnswer: NoAnswer): Settling => {
-    const [one, others] = Arr.splitAt(asks, ONE);
+    const [smallest, others] = Arr.splitAt(smallestFirst(asks), ONE);
     if (!isTooLong(noAnswer) || Arr.isReadonlyArrayEmpty(others)) {
       return giveBack(asking, asks, noAnswer);
     }
     if (!sharesContext(asks)) {
       return inHalves(asks, askAgain);
     }
-    return Effect.gen(function* tryOne() {
-      const tried = yield* askAgain(one);
+    return Effect.gen(function* trySmallest() {
+      const tried = yield* askAgain(smallest);
       if (pipe(Rec.values(tried), Arr.some(isRefusedAsTooLong))) {
         return merged([tried, yield* giveBack(asking, others, noAnswer)]);
       }
@@ -138,7 +147,7 @@ const askAll = (asking: ModelAsking, asks: readonly KeyedAsk[]): Settling => {
     const toSend = { ...asking, request, bytes, keep: keepIn(asking, asked) };
     return Effect.matchEffect(askProvider(toSend), {
       onSuccess: (response) => Effect.succeed(settledBy(asked, response)),
-      onFailure: giveUp(asking, Rec.values(asked), askAgain),
+      onFailure: splitOrGiveBack(asking, Rec.values(asked), askAgain),
     });
   });
 };
