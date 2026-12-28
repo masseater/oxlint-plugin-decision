@@ -7,7 +7,7 @@ import type { Troubles } from "#/troubles.ts";
 
 import { InFlight } from "./in-flight.ts";
 import type { SendServices } from "./in-flight.ts";
-import { makePauses } from "./pauses.ts";
+import { makeRefusalRests } from "./refusal-rests.ts";
 
 /** @hime5 oxlint-plugin-decision.ask-provider.network-retry-ms */
 const NETWORK_RETRY_MS = 100;
@@ -21,8 +21,8 @@ const BACKOFF = {
   mostShare: 1,
 };
 
-/** @hime5 oxlint-plugin-decision.ask-provider.pauses */
-const pauses = makePauses();
+/** @hime5 oxlint-plugin-decision.ask-provider.refusal-rests */
+const rests = makeRefusalRests();
 
 /**
  * @hime5 oxlint-plugin-decision.ask-provider.services
@@ -85,9 +85,9 @@ const isShutOut = ({ cause: { kind }, retryAfterMs }: SendFailure): boolean =>
   kind === "out-of-budget" ||
   (kind === "busy" && Option.isSome(retryAfterMs));
 
-const pauseAfter = (endpoint: string, failure: SendFailure): void => {
+const restAfter = (endpoint: string, failure: SendFailure): void => {
   if (isShutOut(failure)) {
-    pauses.add(endpoint, nowMs(), failure);
+    rests.add(endpoint, nowMs(), failure);
   }
 };
 
@@ -112,11 +112,11 @@ const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
   const wait = yield* waitAfter(failure, MutableRef.get(failures));
   MutableRef.update(failures, Arr.append(failure));
   if (Option.isNone(wait)) {
-    pauseAfter(endpoint, failure);
+    restAfter(endpoint, failure);
     return yield* Effect.fail<NoAnswer>({ kind: "failed", cause });
   }
   if (nowMs() + wait.value >= deadline) {
-    pauseAfter(endpoint, failure);
+    restAfter(endpoint, failure);
     return yield* Effect.fail<NoAnswer>({ kind: "late", cause });
   }
   return wait.value;
@@ -132,7 +132,7 @@ const sendUntilAnswered = (
       Effect.andThen(sendUntilAnswered(toSend, failures)),
     );
   return Effect.suspend(() =>
-    Option.match(pauses.at(toSend.endpoint, nowMs()), {
+    Option.match(rests.at(toSend.endpoint, nowMs()), {
       onNone: () =>
         send(toSend).pipe(Effect.matchEffect({ onFailure: again, onSuccess: Effect.succeed })),
       onSome: (cause) => Effect.fail<NoAnswer>({ kind: "resting", cause }),

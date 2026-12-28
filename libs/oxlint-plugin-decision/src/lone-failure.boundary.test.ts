@@ -170,8 +170,8 @@ const silentModel = Effect.fn(function* test() {
   assertInclude(run.stderr, "timeout");
 });
 
-/** @hime5 oxlint-plugin-decision.test.lone-failure.pauses */
-const PAUSES = [
+/** @hime5 oxlint-plugin-decision.test.lone-failure.rests */
+const RESTS = [
   {
     name: "the key is refused",
     reply: replying({ status: 401, json: { errors: [{ message: "Authentication error" }] } }),
@@ -198,7 +198,7 @@ const PAUSES = [
   },
 ] as const;
 
-const pausedProvider = Effect.fn(function* test({ reply, reason }: (typeof PAUSES)[number]) {
+const restingProvider = Effect.fn(function* test({ reply, reason }: (typeof RESTS)[number]) {
   const { env, asked } = yield* fakeProvider(reply);
   const run = yield* lintOnce({
     files: { "a.js": "log(1);\n", "b.js": "log(2);\n", "c.js": "log(3);\n" },
@@ -294,7 +294,7 @@ const longFile = Effect.fn(function* test({
 layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) => {
   it.effect("that never answers takes no time from the next one", silentModel);
 
-  it.effect.each(PAUSES)("is asked once when $name", pausedProvider);
+  it.effect.each(RESTS)("is asked once when $name", restingProvider);
 
   it.effect("that hides an error in a good response is quoted", hiddenError);
 

@@ -5,53 +5,53 @@ import { array, boolean, constant, constantFrom, nat, oneof, record } from "fast
 
 import { noAnswerReason } from "#/ask/index.ts";
 
-import { makeStalls } from "./stalls.ts";
-import type { Timeliness } from "./stalls.ts";
+import { makeLateRests } from "./late-rests.ts";
+import type { Timeliness } from "./late-rests.ts";
 
-/** @hime5 oxlint-plugin-decision.test.stalls.runs */
+/** @hime5 oxlint-plugin-decision.test.late-rests.runs */
 const RUNS = 400;
 
-/** @hime5 oxlint-plugin-decision.test.stalls.first-seed */
+/** @hime5 oxlint-plugin-decision.test.late-rests.first-seed */
 const FIRST_SEED = 1;
 
-/** @hime5 oxlint-plugin-decision.test.stalls.fixed-seeds */
+/** @hime5 oxlint-plugin-decision.test.late-rests.fixed-seeds */
 const FIXED_SEEDS: readonly number[] = [FIRST_SEED];
 
-/** @hime5 oxlint-plugin-decision.test.stalls.start */
+/** @hime5 oxlint-plugin-decision.test.late-rests.start */
 const START = 0;
 
-/** @hime5 oxlint-plugin-decision.test.stalls.rest-ms */
+/** @hime5 oxlint-plugin-decision.test.late-rests.rest-ms */
 const REST_MS = 600_000;
 
-/** @hime5 oxlint-plugin-decision.test.stalls.longest-gap-ms */
+/** @hime5 oxlint-plugin-decision.test.late-rests.longest-gap-ms */
 const LONGEST_GAP_MS = 400_000;
 
-/** @hime5 oxlint-plugin-decision.test.stalls.most-files */
+/** @hime5 oxlint-plugin-decision.test.late-rests.most-files */
 const MOST_FILES = 16;
 
-/** @hime5 oxlint-plugin-decision.test.stalls.late-in-a-row */
+/** @hime5 oxlint-plugin-decision.test.late-rests.late-in-a-row */
 const LATE_IN_A_ROW = 2;
 
-/** @hime5 oxlint-plugin-decision.test.stalls.endpoints */
+/** @hime5 oxlint-plugin-decision.test.late-rests.endpoints */
 const ENDPOINTS: readonly string[] = ["one", "other"];
 
-/** @hime5 oxlint-plugin-decision.test.stalls.asked */
+/** @hime5 oxlint-plugin-decision.test.late-rests.asked */
 const ASKED = "asked";
 
-/** @hime5 oxlint-plugin-decision.test.stalls.file */
+/** @hime5 oxlint-plugin-decision.test.late-rests.file */
 interface File {
   readonly endpoint: string;
   readonly afterMs: number;
   readonly late: boolean;
 }
 
-/** @hime5 oxlint-plugin-decision.test.stalls.timed-file */
+/** @hime5 oxlint-plugin-decision.test.late-rests.timed-file */
 interface TimedFile extends File {
   readonly now: number;
   readonly reason: string;
 }
 
-/** @hime5 oxlint-plugin-decision.test.stalls.seen */
+/** @hime5 oxlint-plugin-decision.test.late-rests.seen */
 interface Seen {
   readonly asked: readonly TimedFile[];
   readonly outcomes: readonly string[];
@@ -113,7 +113,7 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
     Option.getOrUndefined,
   );
 
-/** @hime5 oxlint-plugin-decision.test.stalls.file-arbitrary */
+/** @hime5 oxlint-plugin-decision.test.late-rests.file-arbitrary */
 const fileArbitrary = record({
   endpoint: constantFrom(...ENDPOINTS),
   afterMs: oneof(nat({ max: LONGEST_GAP_MS }), constant(REST_MS)),
@@ -121,8 +121,8 @@ const fileArbitrary = record({
 });
 
 oracleProperty<readonly File[], readonly string[]>({
-  id: "oxlint-plugin-decision.stalls.asked-again",
-  owns: ["src/settle-asks/stalls.ts#makeStalls"],
+  id: "oxlint-plugin-decision.late-rests.asked-again",
+  owns: ["src/settle-asks/late-rests.ts#makeLateRests"],
   law: {
     statement:
       "A provider that left two files in a row without an answer in time is asked nothing for ten minutes, and what would have been asked meanwhile fails for the reason of the last file. After that it is asked again, and one more late file stops it again. A file answered in time starts the count anew.",
@@ -136,16 +136,16 @@ oracleProperty<readonly File[], readonly string[]>({
   },
   model: expectedFor,
   driver: (files, observe) => {
-    const stalls = makeStalls();
+    const rests = makeLateRests();
     const seen = pipe(
       timed(files),
       Arr.map(({ endpoint, now, late, reason }) => {
-        const stalled = stalls.at(endpoint, now);
-        if (Option.isNone(stalled)) {
-          stalls.finish({ endpoint, now, timeliness: timelinessOf(late, reason) });
+        const resting = rests.at(endpoint, now);
+        if (Option.isNone(resting)) {
+          rests.finish({ endpoint, now, timeliness: timelinessOf(late, reason) });
         }
         return pipe(
-          stalled,
+          resting,
           Option.map((cause) => noAnswerReason({ kind: "resting", cause })),
           Option.getOrElse(() => ASKED),
         );

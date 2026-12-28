@@ -5,36 +5,36 @@ import { array, boolean, constantFrom, nat, record } from "fast-check";
 
 import { noAnswerReason } from "#/ask/index.ts";
 
-import { makePauses } from "./pauses.ts";
+import { makeRefusalRests } from "./refusal-rests.ts";
 
-/** @hime5 oxlint-plugin-decision.test.pauses.runs */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.runs */
 const RUNS = 400;
 
-/** @hime5 oxlint-plugin-decision.test.pauses.first-seed */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.first-seed */
 const FIRST_SEED = 1;
 
-/** @hime5 oxlint-plugin-decision.test.pauses.fixed-seeds */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.fixed-seeds */
 const FIXED_SEEDS: readonly number[] = [FIRST_SEED];
 
-/** @hime5 oxlint-plugin-decision.test.pauses.start */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.start */
 const START = 0;
 
-/** @hime5 oxlint-plugin-decision.test.pauses.longest-pause-ms */
-const LONGEST_PAUSE_MS = 60_000;
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.longest-rest-ms */
+const LONGEST_REST_MS = 60_000;
 
-/** @hime5 oxlint-plugin-decision.test.pauses.longest-gap-ms */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.longest-gap-ms */
 const LONGEST_GAP_MS = 40_000;
 
-/** @hime5 oxlint-plugin-decision.test.pauses.longest-retry-ms */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.longest-retry-ms */
 const LONGEST_RETRY_MS = 200_000;
 
-/** @hime5 oxlint-plugin-decision.test.pauses.most-steps */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.most-steps */
 const MOST_STEPS = 12;
 
-/** @hime5 oxlint-plugin-decision.test.pauses.endpoints */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.endpoints */
 const ENDPOINTS: readonly string[] = ["one", "other"];
 
-/** @hime5 oxlint-plugin-decision.test.pauses.step */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.step */
 interface Step {
   readonly endpoint: string;
   readonly afterMs: number;
@@ -42,7 +42,7 @@ interface Step {
   readonly retryAfterMs?: number;
 }
 
-/** @hime5 oxlint-plugin-decision.test.pauses.timed-step */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.timed-step */
 interface TimedStep extends Step {
   readonly now: number;
   readonly reason: string;
@@ -59,21 +59,21 @@ const timed = (steps: readonly Step[]): readonly TimedStep[] => {
   );
 };
 
-const isPausing = ({ endpoint, now }: TimedStep, earlier: TimedStep): boolean => {
+const isResting = ({ endpoint, now }: TimedStep, earlier: TimedStep): boolean => {
   const wanted = Option.getOrElse(
     Option.fromUndefinedOr(earlier.retryAfterMs),
-    () => LONGEST_PAUSE_MS,
+    () => LONGEST_REST_MS,
   );
-  const pauseMs = Math.min(wanted, LONGEST_PAUSE_MS);
-  return earlier.endpoint === endpoint && now < earlier.now + pauseMs;
+  const restMs = Math.min(wanted, LONGEST_REST_MS);
+  return earlier.endpoint === endpoint && now < earlier.now + restMs;
 };
 
-const pausedBy = (steps: readonly TimedStep[], step: TimedStep, index: number): string =>
+const restedBy = (steps: readonly TimedStep[], step: TimedStep, index: number): string =>
   pipe(
     Arr.take(steps, index),
     Arr.filter(({ refused, endpoint }) => refused && endpoint === step.endpoint),
     Arr.last,
-    Option.filter((earlier) => isPausing(step, earlier)),
+    Option.filter((earlier) => isResting(step, earlier)),
     Option.match({ onNone: () => "asked", onSome: ({ reason }) => reason }),
   );
 
@@ -81,7 +81,7 @@ const expectedFor = (steps: readonly Step[]): readonly string[] => {
   const all = timed(steps);
   return pipe(
     all,
-    Arr.map((step, index) => pausedBy(all, step, index)),
+    Arr.map((step, index) => restedBy(all, step, index)),
   );
 };
 
@@ -93,7 +93,7 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
     Option.getOrUndefined,
   );
 
-/** @hime5 oxlint-plugin-decision.test.pauses.step-arbitrary */
+/** @hime5 oxlint-plugin-decision.test.refusal-rests.step-arbitrary */
 const stepArbitrary = record(
   {
     endpoint: constantFrom(...ENDPOINTS),
@@ -105,8 +105,8 @@ const stepArbitrary = record(
 );
 
 oracleProperty<readonly Step[], readonly string[]>({
-  id: "oxlint-plugin-decision.pauses.asked-again",
-  owns: ["src/serve-decisions/pauses.ts#makePauses"],
+  id: "oxlint-plugin-decision.refusal-rests.asked-again",
+  owns: ["src/serve-decisions/refusal-rests.ts#makeRefusalRests"],
   law: {
     statement:
       "A provider that refuses every request is left alone for as long as it asks for and never longer than a minute, and what would have been asked meanwhile fails for the same reason. After that it is asked again.",
@@ -120,19 +120,19 @@ oracleProperty<readonly Step[], readonly string[]>({
   },
   model: expectedFor,
   driver: (steps, observe) => {
-    const pauses = makePauses();
+    const rests = makeRefusalRests();
     const seen = pipe(
       timed(steps),
       Arr.map(({ endpoint, now, refused, reason, retryAfterMs }) => {
-        const paused = pauses.at(endpoint, now);
+        const resting = rests.at(endpoint, now);
         if (refused) {
-          pauses.add(endpoint, now, {
+          rests.add(endpoint, now, {
             cause: { kind: "crash", message: reason },
             retryAfterMs: Option.fromUndefinedOr(retryAfterMs),
           });
         }
         return pipe(
-          paused,
+          resting,
           Option.map((cause) => noAnswerReason({ kind: "resting", cause })),
           Option.getOrElse(() => "asked"),
         );
@@ -141,5 +141,5 @@ oracleProperty<readonly Step[], readonly string[]>({
     observe("seen", seen);
   },
   check: (_steps, observations, expected) =>
-    differs("seen", "pause of the provider", valueAt(observations, "seen"), expected) ?? pass,
+    differs("seen", "rest of the provider", valueAt(observations, "seen"), expected) ?? pass,
 });
