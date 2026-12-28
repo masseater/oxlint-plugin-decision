@@ -15,11 +15,16 @@ interface UnusableAnswer {
   readonly model: string;
 }
 
+/** @hime5 oxlint-plugin-decision.no-answer.unsent-request */
+interface UnsentRequest {
+  readonly model: string;
+}
+
 /** @hime5 oxlint-plugin-decision.no-answer.causes */
 interface Causes {
   readonly busy: RefusedRequest;
   readonly crash: Told;
-  readonly "exceeds-window": UnusableAnswer;
+  readonly "exceeds-window": UnsentRequest;
   readonly "invalid-answer": UnusableAnswer;
   readonly "invalid-response": Told;
   readonly network: Told;

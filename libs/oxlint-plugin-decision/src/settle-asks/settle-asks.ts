@@ -24,8 +24,8 @@ type Job = Jobs[number];
 
 type Settled = SettledByKey[string];
 
-/** @hime5 oxlint-plugin-decision.settle-asks.time-limit */
-interface TimeLimit {
+/** @hime5 oxlint-plugin-decision.settle-asks.asking-scope */
+interface AskingScope {
   readonly cwd: string;
   readonly timeoutMs: number;
 }
@@ -111,7 +111,7 @@ const stalledOnes = (jobs: Jobs): readonly [SettledByKey, Jobs] => {
 };
 
 const askWorker = (
-  { cwd, timeoutMs }: TimeLimit,
+  { cwd, timeoutMs }: AskingScope,
   progress: MutableRef.MutableRef<Progress>,
   jobs: Jobs,
 ): SettledByKey => {
@@ -131,7 +131,7 @@ const askWorker = (
   return settled;
 };
 
-export const startAsking = (limit: TimeLimit): Asking => {
+export const startAsking = (scope: AskingScope): Asking => {
   const progress = MutableRef.make<Progress>({ usedMs: 0, timeliness: new Map() });
   return {
     settle: (models): readonly (readonly Settled[])[] => {
@@ -140,12 +140,12 @@ export const startAsking = (limit: TimeLimit): Asking => {
         jobs,
         Arr.flatMap((job) => job.asks),
       );
-      const saved = savedOnes(readSaved(limit.cwd, asks));
+      const saved = savedOnes(readSaved(scope.cwd, asks));
       const [stalled, open] = stalledOnes(missingJobs(jobs, saved));
       const settled = {
         ...saved,
         ...stalled,
-        ...askWorker(limit, progress, open),
+        ...askWorker(scope, progress, open),
       };
       return pipe(
         jobs,

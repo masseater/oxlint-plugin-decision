@@ -120,9 +120,9 @@ const explanationOf = (
   judged: Judged,
   place: Place,
 ): Explanation => {
-  const { match, model, index, ruleAsk } = judged;
+  const { match, model, index, verdictAsk } = judged;
   const { start } = place.loc;
-  const asked = Arr.prepend(place.asked, ruleAsk);
+  const asked = Arr.prepend(place.asked, verdictAsk);
   return {
     about: {
       file: fileIn(cwd, filename),

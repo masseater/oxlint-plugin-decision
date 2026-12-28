@@ -3,11 +3,11 @@ import { Predicate, Schema } from "effect";
 import { STRICT, checked } from "./checked.ts";
 import { ModelSpecSchema } from "./model-spec.ts";
 
-/** @hime5 oxlint-plugin-decision.settings.smallest-limit */
-const SMALLEST_LIMIT = 1;
+/** @hime5 oxlint-plugin-decision.settings.shortest-timeout-ms */
+const SHORTEST_TIMEOUT_MS = 1;
 
-/** @hime5 oxlint-plugin-decision.settings.limit */
-const Limit = Schema.Int.check(Schema.isGreaterThanOrEqualTo(SMALLEST_LIMIT));
+/** @hime5 oxlint-plugin-decision.settings.timeout-ms */
+const TimeoutMs = Schema.Int.check(Schema.isGreaterThanOrEqualTo(SHORTEST_TIMEOUT_MS));
 
 /** @hime5 oxlint-plugin-decision.settings.ci-behavior */
 const CiBehaviorSchema = Schema.Enum({ off: "off", skip: "skip", fail: "fail" } as const);
@@ -21,7 +21,7 @@ const ExplainFormatSchema = Schema.Enum({ text: "text", json: "json" } as const)
 /** @hime5 oxlint-plugin-decision.settings.settings */
 const SettingsSchema = Schema.Struct({
   ci: Schema.optionalKey(CiBehaviorSchema),
-  timeoutMs: Schema.optionalKey(Limit),
+  timeoutMs: Schema.optionalKey(TimeoutMs),
   model: Schema.optionalKey(ModelSpecSchema),
   explain: Schema.optionalKey(Schema.Union([Schema.Boolean, ExplainFormatSchema])),
 });

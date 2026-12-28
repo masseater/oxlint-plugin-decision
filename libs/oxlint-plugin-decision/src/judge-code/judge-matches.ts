@@ -49,7 +49,7 @@ export interface Judged {
   readonly model: ModelRef;
   readonly match: Match;
   readonly index: number;
-  readonly ruleAsk: SettledAsk;
+  readonly verdictAsk: SettledAsk;
   readonly outcome: Passed | Unanswered | Violated;
 }
 
@@ -96,7 +96,7 @@ export const judgeMatches = (
           model,
           match,
           index,
-          ruleAsk: { ask, settled: one },
+          verdictAsk: { ask, settled: one },
           outcome: outcomeOf(model, match, one),
         })),
       ),
