@@ -9,13 +9,13 @@ The package ships no rules. You write each rule as a question in a plugin file o
 
 ## Setup
 
-1. Install Oxlint and the plugin. The plugin needs Node.js 26.13.1 or later and the peer dependencies `effect`, `@effect/platform-node-shared` and `@effect/sql-sqlite-node` (^4.1.0).
+1. Install Oxlint and the plugin. Add the peers of the plugin explicitly when the package manager does not install them.
 
    ```sh
    vp add -D oxlint @r_masseater/oxlint-plugin-decision
    ```
 
-2. Give the process the credentials of the model. The default model reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (an account API token with Workers AI Read) and goes through the AI Gateway named `default`, or the one in `CLOUDFLARE_AI_GATEWAY_ID`. Other model ids and the variables they read are in the table of [the README](../../README.md). Keep credentials in the environment: the plugin options have no field for them.
+2. Give the process the credentials of the model. The default model reads `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (an account API token with Workers AI Read). The other model ids and the variables they read are in [the README](../../README.md). Keep credentials in the environment: the plugin options have no field for them.
 
 3. Write the plugin file. `createDecisionPlugin` takes the plugin `name` (default `decision`), the `rules`, and the shared options.
 
@@ -58,7 +58,7 @@ Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` pr
 
 ### Choose the target
 
-`target` decides which nodes become matches. Each match is one question to the model. Jev gets the questions of a file in one request of at most 64 questions, and the other models get one request for each snippet with every question about it.
+`target` decides which nodes become matches. Each match is one question to the model, and questions about the same code with the same `context` share a request.
 
 | `target`   | Nodes asked about                                                 | Reported at                        |
 | ---------- | ----------------------------------------------------------------- | ---------------------------------- |
@@ -67,7 +67,7 @@ Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` pr
 | `jsx`      | JSX elements                                                      | the opening tag                    |
 | `file`     | the whole file                                                    | line 1, or a line `location` picks |
 
-For a function stored in a variable, a property or a class member, the snippet includes the name that holds it, so a question about the function's name works for `const getUser = async () => {}` too ([nodes.ts](../../src/decision/nodes.ts)).
+For a function stored in a variable, a property or a class member, the snippet includes the name that holds it, so a question about the function's name works for `const getUser = async () => {}` too.
 
 ### Write the question so that "yes" is the violation
 
@@ -101,7 +101,7 @@ defineDecisionRule({
 
 ### Show the model the source around the match with `context`
 
-By default the model sees only the match. `context` adds surrounding source, which the request marks as background for understanding the snippet ([context.ts](../../src/decision/context.ts)):
+By default the model sees only the match. `context` adds surrounding source, which the request marks as background for understanding the snippet:
 
 - `{ scope: "lines", before, after }`: numbered lines around the match, 5 before and 5 after by default.
 - `{ scope: "enclosing", kind: "function" | "class" | "block" }`: the nearest enclosing function, class or block; the whole file when there is none.
@@ -110,7 +110,7 @@ By default the model sees only the match. `context` adds surrounding source, whi
 
 ### Point a file rule at a line with `location`
 
-A `file` rule reports at line 1 unless it has `location: { question, cutoffOffset }`. When a file breaks the rule, a second request asks which numbered line holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at line 1. `location` is refused on other targets, and a file longer than `maxSnippetChars` (default 4000) is cut and reported at line 1 without the location question.
+A `file` rule reports at line 1 unless it has `location: { question, cutoffOffset }`. When a file breaks the rule, the model is asked again, for the numbered line that holds the violation, and the report moves there when the line's probability reaches the location cutoff, which is 0.9 moved by `cutoffOffset`. An uncertain answer keeps the report at line 1. `location` is refused on other targets, and a file longer than `maxSnippetChars` (default 4000) is cut and reported at line 1 without the location question.
 
 ```js
 defineDecisionRule({
@@ -145,7 +145,7 @@ When the `CI` variable is set to anything but `0`, `false`, `off` or `no`, the d
 - `ci: "fail"`: ask in CI, and fail the run when credentials are missing or a question gets no answer. The questions without an answer are a diagnostic of their own with the reason, next to the findings of the other questions. A provider answer that says the credit or budget is spent (HTTP 402, 403 or 429) only warns.
 - `ci: "skip"`: ask in CI, but only warn about missing credentials and failed requests, as outside CI.
 
-Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes ([runtime.ts](../../src/decision/runtime.ts), [report.ts](../../src/judge-code/report.ts)). When requests failed and only warned, the run ends with a line for each reason that counts the files, such as `13 files have questions without an answer: timeout` ([unjudged.ts](../../src/judge-code/unjudged.ts)).
+Outside CI the three values behave the same: missing credentials and failed requests warn and the run passes. When requests failed and only warned, the run ends with a line for each reason that counts the files, such as `13 files have questions without an answer: timeout`.
 
 ### Run a rule only where an environment variable is set
 
@@ -160,7 +160,7 @@ defineDecisionRule({
 });
 ```
 
-Set `OXLINT_PLUGIN_DECISION=off` to switch every rule of the plugin off at once: no decision model is asked, the plugin warns `OXLINT_PLUGIN_DECISION is off, so no decision model is asked`, and the run passes ([runtime.ts](../../src/decision/runtime.ts)).
+Set `OXLINT_PLUGIN_DECISION=off` to switch every rule of the plugin off at once: no decision model is asked, the plugin warns `OXLINT_PLUGIN_DECISION is off, so no decision model is asked`, and the run passes.
 
 ## Common Mistakes
 
@@ -174,7 +174,7 @@ Under `CI` this asks nothing and passes every file. Set `ci: "fail"` in the plug
 
 ### HIGH: The rule is defined but not turned on
 
-A rule listed in `rules` of the plugin but missing from `rules` of `oxlint.config.ts` sends no request and reports nothing. Add `"<plugin name>/<rule id>": "error"` for every rule ([config.boundary.test.ts](../../src/config.boundary.test.ts)).
+A rule listed in `rules` of the plugin but missing from `rules` of `oxlint.config.ts` sends no request and reports nothing. Add `"<plugin name>/<rule id>": "error"` for every rule.
 
 ### HIGH: The question asks whether the code is fine
 
@@ -182,7 +182,7 @@ A rule listed in `rules` of the plugin but missing from `rules` of `oxlint.confi
 
 ### HIGH: Settings under the wrong key
 
-`settings` are read under the plugin's `name`. With `name: "team"`, `settings: { decision: { ci: "fail" } }` is ignored ([plugin.ts](../../src/plugin.ts)).
+`settings` are read under the plugin's `name`. With `name: "team"`, `settings: { decision: { ci: "fail" } }` is ignored.
 
 ### A key written into the plugin file
 
@@ -194,7 +194,7 @@ The options reject unknown fields (`Expected no excess property`), and a key in 
 
 ### MEDIUM: Values the plugin refuses
 
-The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, `location` is set on a non-file rule, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`) ([options.ts](../../src/decision/options.ts)).
+The run stops with `oxlint-plugin-decision: ...` when a `cutoffOffset` is below -0.4 or above 0.1, an `id` is not lowercase words joined by hyphens or is used twice, `location` is set on a non-file rule, `context.scope` is unknown, a rule has a field the plugin does not know, or a model id is not one of the decision models in the README (`model must be a decision model`).
 
 ### MEDIUM: Missing credentials look like a clean run
 
@@ -207,13 +207,3 @@ Without the variables, the plugin warns `<VARIABLE> is not set, skipping <provid
 3. Answers are cached in the SQLite database `node_modules/.cache/oxlint-plugin-decision/answers.db` under the directory Oxlint runs in, or under the workspace folder in an editor. A second run sends no request for unchanged code, question, context and model.
 
 When a rule reports the wrong code or nothing, read <skill:@r_masseater/oxlint-plugin-decision#tune-decision-rules>.
-
-## 出典
-
-- [README](../../README.md)
-- [types.ts](../../src/decision/types.ts)
-- [schema.ts](../../src/decision/schema.ts)
-- [visitor.ts](../../src/judge-code/visitor.ts)
-- [wire.ts](../../src/decision/wire.ts)
-- [override.ts](../../src/judge-code/override.ts)
-- [example.test.fixture.ts](../../src/example.test.fixture.ts)

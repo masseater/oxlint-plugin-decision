@@ -38,7 +38,7 @@ The output goes to stderr, so `--format json` on stdout stays parseable. Result:
 
 ### Read a record
 
-Text records look like this ([explain-text.ts](../../src/judge-code/explain-text.ts)):
+Text records look like this:
 
 ```text
 oxlint-plugin-decision explain: src/user.ts:5:3 [no-pii-in-logs] typesafe/jev-latest (served typesafe/jev-1.16.0) cached=no 812ms
@@ -72,9 +72,9 @@ The question got no answer and nothing was reported for that match; the other ma
 - `http 401: ...` and similar reasons come from the provider; check the credentials.
 - `<model> refused to answer` or `<model> gave no valid answer`: the model answered the request but not this question.
 
-When the provider refuses the key, says the credit or budget is spent, or asks for a longer wait than the file has, the plugin sends it nothing for up to a minute, and the questions of the files in between fail for the same reason ([ask-provider.ts](../../src/serve-decisions/ask-provider.ts)). When two files in a row get no answer within `timeoutMs`, the plugin sends that provider nothing for ten minutes, and the questions of the files in between fail for the same reason ([stalls.ts](../../src/settle-asks/stalls.ts)).
+When the provider refuses the key, says the credit or budget is spent, or asks for a longer wait than the file has, the plugin sends it nothing for up to a minute, and the questions of the files in between fail for the same reason. When two files in a row get no answer within `timeoutMs`, the plugin sends that provider nothing for ten minutes, and the questions of the files in between fail for the same reason.
 
-Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent ([report.ts](../../src/judge-code/report.ts)). The warning names the first file only; the last lines of the run count the files for each reason, such as `oxlint-plugin-decision: 13 files have questions without an answer: timeout`.
+Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent. The warning names the first file only; the last lines of the run count the files for each reason, such as `oxlint-plugin-decision: 13 files have questions without an answer: timeout`.
 
 ### A false positive: reported with a high probability
 
@@ -120,7 +120,7 @@ export default defineConfig({
 });
 ```
 
-Rule options accept only `model`, so Oxlint stops before linting with `Unexpected property "explain". Expected properties: "model".` Put `explain` under `settings.<plugin name>` or use `OXLINT_DECISION_EXPLAIN` ([override.ts](../../src/judge-code/override.ts)).
+Rule options accept only `model`, so Oxlint stops before linting with `Unexpected property "explain". Expected properties: "model".` Put `explain` under `settings.<plugin name>` or use `OXLINT_DECISION_EXPLAIN`.
 
 ### MEDIUM: Expecting JSON from `explain: true`
 
@@ -128,18 +128,10 @@ Rule options accept only `model`, so Oxlint stops before linting with `Unexpecte
 
 ### MEDIUM: A setting that keeps explain output off
 
-`OXLINT_DECISION_EXPLAIN` wins over the `explain` option in both directions: `OXLINT_DECISION_EXPLAIN=0` silences a config that sets `explain: "json"` ([explain.ts](../../src/judge-code/explain.ts)).
+`OXLINT_DECISION_EXPLAIN` wins over the `explain` option in both directions: `OXLINT_DECISION_EXPLAIN=0` silences a config that sets `explain: "json"`.
 
 ## Completion
 
 1. Rerun with explain output on the files that showed the problem. Every match you expected appears with a verdict and no `error`.
 2. The matches that should be reported say `reported`, and the others say `not reported`.
 3. Turn explain output off again unless a CI step reads it.
-
-## 出典
-
-- [explain.boundary.test.ts](../../src/explain.boundary.test.ts)
-- [failure.boundary.test.ts](../../src/failure.boundary.test.ts)
-- [locate.ts](../../src/judge-code/locate.ts)
-- [asks.ts](../../src/decision/asks.ts)
-- [database.ts](../../src/saved-answers/database.ts)
