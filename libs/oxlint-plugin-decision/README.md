@@ -103,6 +103,8 @@ These variables are optional.
 
 Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
 
+When `OTEL_TRACES_EXPORTER` is `otlp` and `OTEL_EXPORTER_OTLP_ENDPOINT` is set, each run sends OpenTelemetry traces to that endpoint. They hold the request URLs, which include the Cloudflare account id, and the SQL statements for the saved answers, but not your code or credentials.
+
 ## Agent skills
 
 The package ships agent skills for writing and tuning rules in `skills/`. Add `permissions: { "@r_masseater/oxlint-plugin-decision": { skills: true } }` to `pnpm-workspace.yaml` and `vp install` links them into the skill directories of your agents.
