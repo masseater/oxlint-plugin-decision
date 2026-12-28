@@ -13,7 +13,7 @@ const FOLDER = `node_modules/.cache/${TOOL_NAME}`;
 const FILE = "answers.db";
 
 /** @hime5 oxlint-plugin-decision.database.layout */
-export const LAYOUT = 9;
+const LAYOUT = 9;
 
 export const folderIn = (cwd: string): string => `${cwd}/${FOLDER}`;
 
@@ -38,6 +38,30 @@ export const hasLayout = (sql: SqlClient.SqlClient): Effect.Effect<boolean, SqlE
   Effect.map(sql`PRAGMA user_version`, ([row]) =>
     Option.exists(decodeLayout(row), ({ user_version: layout }) => layout === LAYOUT),
   );
+
+/** @hime5 oxlint-plugin-decision.database.table-row */
+const TableRow = Schema.Struct({ name: Schema.String });
+
+const decodeTable = Schema.decodeUnknownOption(TableRow);
+
+/** @internal */
+export const layOut = Effect.fnUntraced(function* layOut(sql: SqlClient.SqlClient) {
+  if (yield* hasLayout(sql)) {
+    return;
+  }
+  const tables =
+    yield* sql`SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*'`;
+  for (const { name } of pipe(
+    tables,
+    Arr.map((row) => decodeTable(row)),
+    Arr.getSomes,
+  )) {
+    yield* sql`DROP TABLE ${sql(name)}`;
+  }
+  yield* sql`CREATE TABLE answers (key TEXT PRIMARY KEY, model TEXT NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID`;
+  yield* sql`CREATE TABLE asking (key TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID`;
+  yield* sql.unsafe(`PRAGMA user_version = ${String(LAYOUT)}`);
+});
 
 /** @hime5 oxlint-plugin-decision.database.answer-row */
 const AnswerRow = Schema.Struct({

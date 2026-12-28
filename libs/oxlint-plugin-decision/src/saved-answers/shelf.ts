@@ -2,7 +2,6 @@ import { SqliteClient } from "@effect/sql-sqlite-node";
 import { once } from "@r_masseater/node-repo/local-state";
 import { reasonOf } from "@r_masseater/quinvaro";
 import {
-  Array as Arr,
   Context,
   Effect,
   Equal,
@@ -16,7 +15,6 @@ import {
   Schema,
   Scope,
   Semaphore,
-  pipe,
 } from "effect";
 import type { Path } from "effect";
 import type { PlatformError } from "effect/PlatformError";
@@ -24,7 +22,7 @@ import { SqlClient, SqlError } from "effect/sql";
 
 import { nowMs } from "#/now-ms.ts";
 
-import { LAYOUT, databaseIn, folderIn, hasLayout } from "./database.ts";
+import { databaseIn, folderIn, hasLayout, layOut } from "./database.ts";
 
 /** @hime5 oxlint-plugin-decision.shelf.native-wait */
 const NATIVE_WAIT = "20 millis";
@@ -49,11 +47,6 @@ const NOT_A_DATABASE = 26;
 
 /** @hime5 oxlint-plugin-decision.shelf.database-files */
 const DATABASE_FILES: readonly string[] = ["", "-wal", "-shm"];
-
-/** @hime5 oxlint-plugin-decision.shelf.table-row */
-const TableRow = Schema.Struct({ name: Schema.String });
-
-const decodeTable = Schema.decodeUnknownOption(TableRow);
 
 /** @hime5 oxlint-plugin-decision.shelf.sqlite-cause */
 const SqliteCause = Schema.Struct({ errcode: Schema.Int });
@@ -110,24 +103,6 @@ const isBroken = (error: StoreError): boolean =>
     const code = errcode % PRIMARY_CODES;
     return code === CORRUPT || code === NOT_A_DATABASE;
   });
-
-const layOut = Effect.fnUntraced(function* layOut(sql: SqlClient.SqlClient) {
-  if (yield* hasLayout(sql)) {
-    return;
-  }
-  const tables =
-    yield* sql`SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*'`;
-  for (const { name } of pipe(
-    tables,
-    Arr.map((row) => decodeTable(row)),
-    Arr.getSomes,
-  )) {
-    yield* sql`DROP TABLE ${sql(name)}`;
-  }
-  yield* sql`CREATE TABLE answers (key TEXT PRIMARY KEY, model TEXT NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID`;
-  yield* sql`CREATE TABLE asking (key TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID`;
-  yield* sql.unsafe(`PRAGMA user_version = ${String(LAYOUT)}`);
-});
 
 const connect = Effect.fnUntraced(function* connect(cwd: string, scope: Scope.Closeable) {
   const context = yield* Layer.buildWithScope(
