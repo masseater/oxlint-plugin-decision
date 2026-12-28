@@ -13,6 +13,7 @@ import {
 import { baseUrlFrom } from "#/providers/base-url.ts";
 import { Callers } from "#/providers/caller.ts";
 import { credentialFrom } from "#/providers/credential.ts";
+import { PRINTABLE_ASCII } from "#/providers/printable-ascii.ts";
 import type { DecisionProvider } from "#/providers/provider.ts";
 import { snippetWires } from "#/providers/wire.ts";
 import { TOOL_NAME } from "#/tool-name.ts";
@@ -61,9 +62,6 @@ const modelsText = ([first, ...others]: typeof ClefModel.literals): string => {
 
 /** @hime5 oxlint-plugin-decision.cloudflare.json-escape */
 const JSON_ESCAPE = { unitAt: 0, radix: 16, digits: 4 };
-
-/** @hime5 oxlint-plugin-decision.cloudflare.printable-ascii */
-const PRINTABLE_ASCII = /^[ -~]$/u;
 
 const inAscii = (unit: string): string => {
   if (PRINTABLE_ASCII.test(unit)) {

@@ -1,7 +1,6 @@
 import { Config, ConfigProvider, Redacted, String as Str } from "effect";
 
-/** @hime5 oxlint-plugin-decision.credential.printable-ascii */
-const PRINTABLE_ASCII = /^[ -~]+$/u;
+import { PRINTABLE_ASCII } from "./printable-ascii.ts";
 
 export const credentialFrom = (env: string): Config.Config<Redacted.Redacted> =>
   Config.NonEmptyString(env).pipe(
