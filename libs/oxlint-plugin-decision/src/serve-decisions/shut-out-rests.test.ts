@@ -5,44 +5,44 @@ import { array, boolean, constantFrom, nat, record } from "fast-check";
 
 import { noAnswerReason } from "#/ask/index.ts";
 
-import { makeRefusalRests } from "./refusal-rests.ts";
+import { makeShutOutRests } from "./shut-out-rests.ts";
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.runs */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.runs */
 const RUNS = 400;
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.first-seed */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.first-seed */
 const FIRST_SEED = 1;
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.fixed-seeds */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.fixed-seeds */
 const FIXED_SEEDS: readonly number[] = [FIRST_SEED];
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.start */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.start */
 const START = 0;
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.longest-rest-ms */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.longest-rest-ms */
 const LONGEST_REST_MS = 60_000;
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.longest-gap-ms */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.longest-gap-ms */
 const LONGEST_GAP_MS = 40_000;
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.longest-retry-ms */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.longest-retry-ms */
 const LONGEST_RETRY_MS = 200_000;
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.most-steps */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.most-steps */
 const MOST_STEPS = 12;
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.endpoints */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.endpoints */
 const ENDPOINTS: readonly string[] = ["one", "other"];
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.step */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.step */
 interface Step {
   readonly endpoint: string;
   readonly afterMs: number;
-  readonly refused: boolean;
+  readonly shutOut: boolean;
   readonly retryAfterMs?: number;
 }
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.timed-step */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.timed-step */
 interface TimedStep extends Step {
   readonly now: number;
   readonly reason: string;
@@ -54,7 +54,7 @@ const timed = (steps: readonly Step[]): readonly TimedStep[] => {
     steps,
     Arr.map((step, index) => {
       now += step.afterMs;
-      return { ...step, now, reason: `refused ${String(index)}` };
+      return { ...step, now, reason: `shut out ${String(index)}` };
     }),
   );
 };
@@ -71,7 +71,7 @@ const isResting = ({ endpoint, now }: TimedStep, earlier: TimedStep): boolean =>
 const restedBy = (steps: readonly TimedStep[], step: TimedStep, index: number): string =>
   pipe(
     Arr.take(steps, index),
-    Arr.filter(({ refused, endpoint }) => refused && endpoint === step.endpoint),
+    Arr.filter(({ shutOut, endpoint }) => shutOut && endpoint === step.endpoint),
     Arr.last,
     Option.filter((earlier) => isResting(step, earlier)),
     Option.match({ onNone: () => "asked", onSome: ({ reason }) => reason }),
@@ -93,23 +93,23 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
     Option.getOrUndefined,
   );
 
-/** @hime5 oxlint-plugin-decision.test.refusal-rests.step-arbitrary */
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.step-arbitrary */
 const stepArbitrary = record(
   {
     endpoint: constantFrom(...ENDPOINTS),
     afterMs: nat({ max: LONGEST_GAP_MS }),
-    refused: boolean(),
+    shutOut: boolean(),
     retryAfterMs: nat({ max: LONGEST_RETRY_MS }),
   },
-  { requiredKeys: ["endpoint", "afterMs", "refused"] },
+  { requiredKeys: ["endpoint", "afterMs", "shutOut"] },
 );
 
 oracleProperty<readonly Step[], readonly string[]>({
-  id: "oxlint-plugin-decision.refusal-rests.asked-again",
-  owns: ["src/serve-decisions/refusal-rests.ts#makeRefusalRests"],
+  id: "oxlint-plugin-decision.shut-out-rests.asked-again",
+  owns: ["src/serve-decisions/shut-out-rests.ts#makeShutOutRests"],
   law: {
     statement:
-      "A provider that refuses every request is left alone for as long as it asks for and never longer than a minute, and what would have been asked meanwhile fails for the same reason. After that it is asked again.",
+      "A provider that refuses the key, says the budget is spent or names a wait that is too long is left alone for as long as it asks for and never longer than a minute, and what would have been asked meanwhile fails for the same reason. After that it is asked again.",
     authority: "libs/oxlint-plugin-decision/skills/tune-decision-rules/SKILL.md",
     limits: "Up to twelve requests to two providers.",
   },
@@ -120,12 +120,12 @@ oracleProperty<readonly Step[], readonly string[]>({
   },
   model: expectedFor,
   driver: (steps, observe) => {
-    const rests = makeRefusalRests();
+    const rests = makeShutOutRests();
     const seen = pipe(
       timed(steps),
-      Arr.map(({ endpoint, now, refused, reason, retryAfterMs }) => {
+      Arr.map(({ endpoint, now, shutOut, reason, retryAfterMs }) => {
         const resting = rests.at(endpoint, now);
-        if (refused) {
+        if (shutOut) {
           rests.add(endpoint, now, {
             cause: { kind: "crash", message: reason },
             retryAfterMs: Option.fromUndefinedOr(retryAfterMs),

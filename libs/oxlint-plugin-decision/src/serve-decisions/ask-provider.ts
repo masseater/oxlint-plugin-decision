@@ -7,7 +7,7 @@ import type { Troubles } from "#/troubles.ts";
 
 import { InFlight } from "./in-flight.ts";
 import type { SendServices } from "./in-flight.ts";
-import { makeRefusalRests } from "./refusal-rests.ts";
+import { makeShutOutRests } from "./shut-out-rests.ts";
 
 /** @hime5 oxlint-plugin-decision.ask-provider.network-retry-ms */
 const NETWORK_RETRY_MS = 100;
@@ -21,8 +21,8 @@ const BACKOFF = {
   mostShare: 1,
 };
 
-/** @hime5 oxlint-plugin-decision.ask-provider.refusal-rests */
-const rests = makeRefusalRests();
+/** @hime5 oxlint-plugin-decision.ask-provider.shut-out-rests */
+const rests = makeShutOutRests();
 
 /**
  * @hime5 oxlint-plugin-decision.ask-provider.services
