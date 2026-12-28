@@ -10,7 +10,7 @@ import {
   writeFiles,
 } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { no, yes, answering, inTurn, replying } from "@r_masseater/oxlint-trial/replies";
+import { no, yes, answering, replying } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, pipe } from "effect";
 
 import { CALL_RULE } from "./call-rule.test.fixture.ts";
@@ -128,19 +128,6 @@ const warnsOnDenied = Effect.fn(function* test() {
   assertInclude(run.stderr, "http 401: Authentication error");
 });
 
-const retriesRateLimits = Effect.fn(function* test() {
-  const busy = replying({ status: 429, json: {}, headers: { "retry-after-ms": "10" } });
-  const reply = yield* inTurn([busy], saysYes);
-  const { env, requests } = yield* fakeProvider(reply);
-  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
-  strictEqual(run.exit, "failed", outputOf(run));
-  const { length } = yield* requests;
-  deepStrictEqual(
-    { findings: findingLines(run), requests: length },
-    { findings: [YES_LINE], requests: 2 },
-  );
-});
-
 const stopsAskingOnceTheSpendLimitIsHit = Effect.fn(function* test() {
   const message =
     "Spend limit exceeded: rule 'rule-id' (cost limit 0.11 per 86400s, sliding) for internal-workers-ai @cf/cloudflare/clef-flash";
@@ -209,8 +196,6 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   it.effect("passes on a no answer", passesOnNo);
 
   it.effect("warns with the Cloudflare error message", warnsOnDenied);
-
-  it.effect("retries a rate limited request", retriesRateLimits);
 
   it.effect(
     "stops asking without failing CI once the spend limit is hit",

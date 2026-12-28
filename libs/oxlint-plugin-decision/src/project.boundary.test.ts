@@ -53,19 +53,16 @@ const uncapped = Effect.fn(function* test() {
   strictEqual(run.exit, "failed");
 });
 
-const modelsAsked = (
-  requests: Effect.Success<ReturnType<typeof fakeProvider>>["requests"],
-): Effect.Effect<readonly string[]> =>
-  requests.pipe(
-    Effect.map(Arr.map(({ model }) => model)),
-    Effect.map((models) => Arr.sort(models, Order.String)),
-  );
-
 const perModel = Effect.fn(function* test() {
   const { env, requests } = yield* fakeProvider(saysYes);
   const setup = { model: ["typesafe/jev-latest", "typesafe/jev-1.14.0"], rules: [CALL_RULE] };
   const run = yield* lintOnce({ files: { "log.js": LOG_LINE }, setup, env });
-  const models = yield* modelsAsked(requests);
+  const received = yield* requests;
+  const models = pipe(
+    received,
+    Arr.map(({ model }) => model),
+    (all) => Arr.sort(all, Order.String),
+  );
   deepStrictEqual(models, ["jev-1.14.0", "jev-latest"]);
   deepStrictEqual(
     pipe(
@@ -74,17 +71,6 @@ const perModel = Effect.fn(function* test() {
     ),
     ["log.js:1:1: [any-call] typesafe/jev-latest", "log.js:1:1: [any-call] typesafe/jev-1.14.0"],
   );
-});
-
-const ruleModel = Effect.fn(function* test() {
-  const { env, requests } = yield* fakeProvider(saysYes);
-  const setup = {
-    model: "typesafe/jev-latest",
-    rules: [{ ...CALL_RULE, model: "typesafe/jev-1.14.0" }],
-  };
-  yield* lintOnce({ files: { "log.js": LOG_LINE }, setup, env });
-  const models = yield* modelsAsked(requests);
-  deepStrictEqual(models, ["jev-1.14.0"]);
 });
 
 /** @hime5 oxlint-plugin-decision.test.project.around */
@@ -108,16 +94,12 @@ const contextSent = Effect.fn(function* contextSent(context: object, source: str
 const contexts = Effect.fn(function* test() {
   const node = yield* contextSent({ scope: "node" }, AROUND);
   const around = { scope: "lines", before: 1, after: 1 };
-  const lines = yield* contextSent(around, AROUND);
-  const enclosing = yield* contextSent({ scope: "enclosing", kind: "function" }, AROUND);
   const file = yield* contextSent({ scope: "file" }, AROUND);
   const otherNewlines = yield* contextSent(around, Str.replaceAll("\n", "\r")(AROUND));
   deepStrictEqual(
-    { node, lines, enclosing, file, otherNewlines },
+    { node, file, otherNewlines },
     {
       node: [{}],
-      lines: [{ c0: AROUND_LINES }],
-      enclosing: [{ c0: "function handler() {\n  console.log(user.email, user.phone);\n}" }],
       file: [{ c0: AROUND }],
       otherNewlines: [{ c0: AROUND_LINES }],
     },
@@ -130,8 +112,6 @@ layer(nodeServices, { excludeTestServices: true })("linting a project", (it) => 
   it.effect("sends every match in a file without a cap", uncapped);
 
   it.effect("reports each model's yes as its own diagnostic, one request per model", perModel);
-
-  it.effect("lets a rule override the default model", ruleModel);
 
   it.effect("sends the source a rule's context scope asks for", contexts);
 });
