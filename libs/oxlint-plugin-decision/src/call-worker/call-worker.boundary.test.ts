@@ -62,36 +62,79 @@ const goesOn = Effect.gen(function* test() {
 /** @hime5 oxlint-plugin-decision.test.call-worker.package */
 const PACKAGE = new URL("../..", import.meta.url);
 
-/** @hime5 oxlint-plugin-decision.test.call-worker.asks-twice */
-const ASKS_TWICE = `
+const asksTwice = (timeoutMs: number): string => `
   import { noAnswerReason } from "#/ask/index.ts";
   import { callWorker } from "#/call-worker/index.ts";
   const jobs = [
     { provider: "typesafe", endpoint: "", model: "jev-latest", asks: [${toJson(ASK)}] },
   ];
-  const reason = () =>
-    noAnswerReason(callWorker({ cwd: ".", leftMs: 0, timeoutMs: 1000, jobs }).settled.one);
-  console.log(reason().split(": ")[0]);
-  console.log(reason().split(": ")[0]);
+  const call = { cwd: ".", leftMs: 0, timeoutMs: ${String(timeoutMs)}, jobs };
+  console.log(noAnswerReason(callWorker(call).settled.one));
+  console.log(noAnswerReason(callWorker(call).settled.one));
 `;
 
-/** @hime5 oxlint-plugin-decision.test.call-worker.cannot-start */
-const cannotStart = Effect.gen(function* test() {
+const reasonsOfTwo = Effect.fn(function* reasonsOfTwo({
+  timeoutMs,
+  flags = [],
+  env = {},
+}: {
+  readonly timeoutMs: number;
+  readonly flags?: readonly string[];
+  readonly env?: Readonly<Record<string, string>>;
+}) {
   const path = yield* Path.Path;
   const cwd = yield* path.fromFileUrl(PACKAGE);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-  const reasons = yield* spawner.lines(
-    ChildProcess.make(
-      "node",
-      ["--permission", "--allow-fs-read=*", "--input-type=module", "--eval", ASKS_TWICE],
-      { cwd },
-    ),
+  return yield* spawner.lines(
+    ChildProcess.make("node", [...flags, "--input-type=module", "--eval", asksTwice(timeoutMs)], {
+      cwd,
+      env,
+      extendEnv: true,
+    }),
   );
-  deepStrictEqual(reasons, ["the worker failed", "the worker failed"]);
+});
+
+const cannotStart = Effect.fn(function* test() {
+  const reasons = yield* reasonsOfTwo({
+    timeoutMs: TIMEOUT_MS,
+    flags: ["--permission", "--allow-fs-read=*"],
+  });
+  deepStrictEqual(
+    pipe(
+      reasons,
+      Arr.map((reason) => pipe(Str.split(reason, ": "), Arr.headNonEmpty)),
+    ),
+    ["the worker failed", "the worker failed"],
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.call-worker.stuck-for-ms */
+const STUCK_FOR_MS = 5000;
+
+/** @hime5 oxlint-plugin-decision.test.call-worker.margin-ms */
+const MARGIN_MS = 30_000;
+
+/** @hime5 oxlint-plugin-decision.test.call-worker.blocks-the-first */
+const BLOCKS_THE_FIRST = `
+  import { threadId } from "node:worker_threads";
+  while (threadId === 1);
+`;
+
+const isStuck = Effect.fn(function* test() {
+  const fs = yield* FileSystem.FileSystem;
+  const blocker = yield* fs.makeTempFileScoped({ suffix: ".mjs" });
+  yield* fs.writeFileString(blocker, BLOCKS_THE_FIRST);
+  const reasons = yield* reasonsOfTwo({
+    timeoutMs: STUCK_FOR_MS - MARGIN_MS,
+    env: { SYNCKIT_EXEC_ARGV: `--import,${blocker}` },
+  });
+  deepStrictEqual(reasons, ["the worker failed: it did not answer within 5s", SERVED]);
 });
 
 layer(nodeServices, { excludeTestServices: true })("the worker", (it) => {
   it.effect("answers the next file after a call that could not reach it", () => goesOn);
 
-  it.effect("gives a reason when it cannot be started", () => cannotStart);
+  it.effect("gives a reason when it cannot be started", cannotStart);
+
+  it.effect("is replaced for the next file when it does not answer", isStuck);
 });

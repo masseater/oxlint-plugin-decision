@@ -137,6 +137,13 @@ const saysWhichRepository = Effect.fn(function* test({ files }: (typeof REPOSITO
   deepStrictEqual(metadata, metadataWith({ repo: "acme/app" }), printed);
 });
 
+const ofAnotherUser = Effect.fn(function* test() {
+  const { metadata, printed } = yield* callerOf(inTheApp(SSH), {
+    GIT_TEST_ASSUME_DIFFERENT_OWNER: "1",
+  });
+  deepStrictEqual(metadata, metadataWith({ repo: "acme/app" }), printed);
+});
+
 /** @hime5 oxlint-plugin-decision.test.caller.unnamed */
 const UNNAMED = [
   { name: "no origin", files: inTheApp("[core]\n\tbare = false\n") },
@@ -184,6 +191,8 @@ layer(nodeServices, { excludeTestServices: true })("the gateway is told", (it) =
   it.effect.each(PLACES)("that the run is in $context", saysWhereItRuns);
 
   it.effect.each(REPOSITORIES)("the repository from $name", saysWhichRepository);
+
+  it.effect("the repository from a checkout of another user", ofAnotherUser);
 
   it.effect("the repository with letters outside ASCII as JSON escapes", saysOtherLetters);
 

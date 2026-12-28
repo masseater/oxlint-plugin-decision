@@ -132,29 +132,59 @@ const wireOf = <Asked extends Ask>(
   };
 };
 
-interface Load<Asked extends Ask> {
-  readonly asks: readonly Asked[];
-  readonly texts: ReadonlySet<string>;
+/** @hime5 oxlint-plugin-decision.wire.sized-text */
+interface SizedText {
   readonly bytes: number;
 }
 
+interface SizedAsk<Asked extends Ask> {
+  readonly ask: Asked;
+  readonly texts: readonly SizedText[];
+  readonly questionBytes: number;
+}
+
+/** @hime5 oxlint-plugin-decision.wire.sized-of */
+type SizedOf = <Asked extends Ask>(ask: Asked) => SizedAsk<Asked>;
+
 const bytesIn = (value: unknown): number => new TextEncoder().encode(toJson(value)).length;
 
-const loadWith = <Asked extends Ask>(load: Load<Asked>, ask: Asked): Load<Asked> => {
+const textSizes = (): ((text: string) => SizedText) => {
+  const sizes = new Map<string, SizedText>();
+  return (text) => sizes.getOrInsertComputed(text, () => ({ bytes: bytesIn(text) }));
+};
+
+const measuringOnce = (): SizedOf => {
+  const snippetSize = textSizes();
+  const contextSize = textSizes();
+  return (ask) => ({
+    ask,
+    texts: [snippetSize(ask.snippet), ...pipe(contextsIn([ask]), Arr.map(contextSize))],
+    questionBytes: bytesIn(questionAt(ask)),
+  });
+};
+
+interface Load<Asked extends Ask> {
+  readonly asks: readonly Asked[];
+  readonly texts: ReadonlySet<SizedText>;
+  readonly bytes: number;
+}
+
+const loadWith = <Asked extends Ask>(
+  load: Load<Asked>,
+  { ask, texts, questionBytes }: SizedAsk<Asked>,
+): Load<Asked> => {
   const fresh = pipe(
-    [
-      `snippet ${ask.snippet}`,
-      ...pipe(
-        contextsIn([ask]),
-        Arr.map((text) => `context ${text}`),
-      ),
-    ],
+    texts,
     Arr.filter((text) => !load.texts.has(text)),
+  );
+  const freshBytes = pipe(
+    fresh,
+    Arr.map(({ bytes }) => bytes),
   );
   return {
     asks: Arr.append(load.asks, ask),
     texts: new Set([...load.texts, ...fresh]),
-    bytes: Num.sumAll([load.bytes, bytesIn(questionAt(ask)), ...pipe(fresh, Arr.map(bytesIn))]),
+    bytes: Num.sumAll([load.bytes, questionBytes, ...freshBytes]),
   };
 };
 
@@ -162,7 +192,7 @@ const isOverfull = (load: Load<Ask>, maxBytes: number): boolean =>
   load.asks.length > MAX_QUESTIONS || load.bytes > maxBytes;
 
 const packed = <Asked extends Ask>(
-  asks: readonly Asked[],
+  asks: readonly SizedAsk<Asked>[],
   maxBytes: number,
 ): readonly Load<Asked>[] => {
   const empty: Load<Asked> = { asks: [], texts: new Set(), bytes: 0 };
@@ -208,9 +238,10 @@ const wiresIn =
   (groups: Groups): WiresOf =>
   (windowTokens, asks) => {
     const maxBytes = windowTokens * FEWEST_BYTES_PER_TOKEN;
+    const sizedOf = measuringOnce();
     return pipe(
       groups(bySnippet(asks)),
-      Arr.flatMap((some) => packed(some, maxBytes)),
+      Arr.flatMap((some) => packed(pipe(some, Arr.map(sizedOf)), maxBytes)),
       Arr.map((load) => ({
         ...wireOf(load.asks),
         bytes: load.bytes,

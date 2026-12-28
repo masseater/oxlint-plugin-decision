@@ -119,9 +119,14 @@ const looksOutsideTheFile = ({ target, context }: CheckedRule): boolean =>
   target === TargetSchema.enums.file && context.scope !== SOURCE_SCOPE.node;
 
 const checkedRule = (written: DecisionRule): CheckedRule => {
+  const id = pipe(
+    Option.fromNullishOr(written),
+    Option.map((rule) => rule.id),
+    Option.getOrUndefined,
+  );
   const { letTheModelReadTheWholeFile: isAllowed = false } = checked(
     decodeRule(written),
-    `rule "${written.id}"`,
+    `rule "${id}"`,
   );
   const rule = { ...DEFAULTS, ...written };
   if (showsTheWholeFile(rule) && !isAllowed) {
@@ -148,9 +153,10 @@ export const checkedRules = (rules: readonly DecisionRule[]): readonly CheckedRu
   if (Predicate.isNullish(rules) || !Arr.isReadonlyArrayNonEmpty(rules)) {
     throw optionsError("rules must list at least one rule");
   }
-  const repeated = repeatedIdOf(rules);
+  const all = pipe(rules, Arr.map(checkedRule));
+  const repeated = repeatedIdOf(all);
   if (Option.isSome(repeated)) {
     throw optionsError(`rule id "${repeated.value}" is used more than once`);
   }
-  return pipe(rules, Arr.map(checkedRule));
+  return all;
 };

@@ -69,9 +69,10 @@ Find the cause in this order:
 
 The question got no answer, and the match is `not reported` unless the reason is its length; the other matches of the file keep their answers.
 
-- `timeout`: the answer did not come within `timeoutMs` (default 10000, shared by all rules of one file). Raise `timeoutMs`.
+- `timeout`: the answer did not come within `timeoutMs` (default 10000, shared by all rules of one file). Raise `timeoutMs`. Behind a firewall that drops direct connections, set `NODE_USE_ENV_PROXY=1` instead, as described for `network:`.
 - `http 401: ...` and similar reasons come from the provider; check the credentials.
-- `network: ... ECONNREFUSED` and similar reasons mean that the provider, or the proxy in `HTTPS_PROXY`, cannot be reached. The end of the reason is the error of the connection, such as `UND_ERR_ABORTED: Proxy response (403) !== 200 when HTTP Tunneling` from a proxy that refuses the provider.
+- `network: ... ECONNREFUSED` and similar reasons mean that the provider cannot be reached; the end of the reason is the error of the connection. Node.js uses the proxy in `HTTPS_PROXY` only when `NODE_USE_ENV_PROXY=1` is set too. Without it, the error is that of the direct connection, such as `ENOTFOUND`. With it, `ECONNREFUSED` can also mean the proxy, and a proxy that refuses the provider shows as `UND_ERR_ABORTED: Proxy response (403) !== 200 when HTTP Tunneling`.
+- `the worker failed: ...` means that the plugin's own worker thread could not start, died or hung. The next file gets a new thread, or after a minute when the thread could not start.
 - `cannot read this much code at once`, and an answer of the provider that says the same: the code is reported until it is split, or until the rule gets a smaller `target` or `context`. When only the line question is too long, the finding stays at the start of the match.
 - `refused to answer` or `gave no valid answer`: the model answered the request but not this question.
 
