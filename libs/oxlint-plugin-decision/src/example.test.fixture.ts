@@ -1,20 +1,3 @@
-/** @hime5 oxlint-plugin-decision.test.fixture.passed-env */
-export const PASSED_ENV: readonly string[] = [
-  "PATH",
-  "HOME",
-  "HTTPS_PROXY",
-  "https_proxy",
-  "NO_PROXY",
-  "no_proxy",
-  "NODE_EXTRA_CA_CERTS",
-  "NODE_USE_ENV_PROXY",
-  "SSL_CERT_FILE",
-  "NODE_V8_COVERAGE",
-];
-
-/** @hime5 oxlint-plugin-decision.test.fixture.decision-plugins */
-export const DECISION_PLUGINS: readonly string[] = ["decision", "team"];
-
 /** @hime5 oxlint-plugin-decision.test.fixture.example-fail-js */
 export const EXAMPLE_FAIL_JS = `import { db, mailer, llm } from "./deps.js";
 
