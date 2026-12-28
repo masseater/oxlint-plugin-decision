@@ -6,7 +6,7 @@ import { constantFrom, nat, record } from "fast-check";
 import { RuleTester } from "oxlint/plugins-dev";
 
 import type { ResolvedRule, SyntaxNode } from "./match.ts";
-import { TARGET_NODE_TYPES, matchedNodes, reportLocOf, snippetNodeFor, textOf } from "./nodes.ts";
+import { reportLocOf, snippetNodeFor, targetingOf, textOf } from "./nodes.ts";
 
 type Target = ResolvedRule["target"];
 
@@ -186,7 +186,7 @@ const underlinedOf = (plan: Placed): Location => {
 };
 
 const sentWith = ({ open, name, value, close }: Held): string => {
-  const types = [...TARGET_NODE_TYPES.function, ...TARGET_NODE_TYPES.call];
+  const types = [...targetingOf("function").visited, ...targetingOf("call").visited];
   const sent = readNodes(`${open}${name}${value}${close}`, types, (context, node) => ({
     alone: textOf(context, node),
     snippet: textOf(context, snippetNodeFor(node)),
@@ -258,10 +258,11 @@ oracleProperty<Placed, Location>({
   ],
   model: underlinedOf,
   driver: (plan, observe) => {
-    const [locs] = readNodes(codeOf(plan), TARGET_NODE_TYPES[plan.target], (context, node) =>
+    const { visited, asked } = targetingOf(plan.target);
+    const [locs] = readNodes(codeOf(plan), visited, (context, node) =>
       pipe(
-        matchedNodes(plan.target, node),
-        Arr.map((matched) => reportLocOf(context, matched, plan.target)),
+        asked(node),
+        Arr.map((one) => reportLocOf(context, one, plan.target)),
       ),
     );
     observe("loc", pipe(locs ?? [], Arr.head, Option.getOrUndefined));

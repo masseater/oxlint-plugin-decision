@@ -7,7 +7,7 @@ import { isSwitchedOff, unsetEnvOf, warnSwitchedOff } from "./environment.ts";
 import { fileMatches } from "./file-matches.ts";
 import type { CheckedRule, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { MESSAGES } from "./messages.ts";
-import { TARGET_NODE_TYPES, matchedNodes } from "./nodes.ts";
+import { targetingOf } from "./nodes.ts";
 
 type FileMatches = ReturnType<typeof fileMatches>;
 
@@ -16,15 +16,14 @@ const collectingVisitor = (
   rule: CheckedRule,
   context: Context,
 ): VisitorWithHooks => {
-  const { target } = rule;
+  const { visited, asked } = targetingOf(rule.target);
   const collect = (node: SyntaxNode): void => {
-    for (const matched of matchedNodes(target, node)) {
-      matches.collect(rule, matched);
+    for (const one of asked(node)) {
+      matches.collect(rule, one);
     }
   };
-  const nodeTypes: readonly string[] = TARGET_NODE_TYPES[target];
   const collecting = pipe(
-    nodeTypes,
+    visited,
     Arr.map((type): readonly [string, typeof collect] => [type, collect]),
     Rec.fromEntries,
   );

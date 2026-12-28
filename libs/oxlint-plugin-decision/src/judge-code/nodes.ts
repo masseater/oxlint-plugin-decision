@@ -11,15 +11,6 @@ const FUNCTION_VALUE_TYPES = ["FunctionExpression", "ArrowFunctionExpression"] a
 /** @hime5 oxlint-plugin-decision.nodes.function-types */
 export const FUNCTION_TYPES = ["FunctionDeclaration", ...FUNCTION_VALUE_TYPES] as const;
 
-/** @hime5 oxlint-plugin-decision.nodes.target-node-types */
-export const TARGET_NODE_TYPES = {
-  function: FUNCTION_TYPES,
-  call: ["CallExpression"],
-  jsx: ["JSXElement"],
-  statement: ["Program"],
-  file: ["Program"],
-} as const satisfies Readonly<Record<Target, readonly SyntaxNode["type"][]>>;
-
 const holdsCode = (statement: SyntaxNode): boolean =>
   Match.value(statement).pipe(
     Match.when({ type: "ExportNamedDeclaration" }, ({ declaration }) =>
@@ -41,11 +32,11 @@ const holdsCode = (statement: SyntaxNode): boolean =>
     Match.orElse(() => true),
   );
 
-export const matchedNodes = (target: Target, node: SyntaxNode): readonly SyntaxNode[] => {
-  if (target === "statement" && node.type === "Program") {
+const statementsIn = (node: SyntaxNode): readonly SyntaxNode[] => {
+  if (node.type === "Program") {
     return pipe(node.body, Arr.filter(holdsCode));
   }
-  return [node];
+  return [];
 };
 
 /** @hime5 oxlint-plugin-decision.nodes.holder */
@@ -134,22 +125,44 @@ const firstLineOf = (text: string, start: Location["start"]): Location => {
   return { start, end: { line: start.line, column: start.column + width } };
 };
 
-/** @hime5 oxlint-plugin-decision.nodes.underline */
-type Underline = (node: SyntaxNode, text: string) => Location;
+/** @hime5 oxlint-plugin-decision.nodes.targeting */
+interface Targeting {
+  readonly visited: readonly SyntaxNode["type"][];
+  readonly asked: (visited: SyntaxNode) => readonly SyntaxNode[];
+  readonly underlined: (asked: SyntaxNode, text: string) => Location;
+}
 
-/** @hime5 oxlint-plugin-decision.nodes.underlines */
-const UNDERLINES: Readonly<Record<Target, Underline>> = {
-  function: ({ loc }, text) => firstLineOf(text, loc.start),
-  call: ({ loc }) => loc,
-  jsx: (node) => {
-    if (node.type === "JSXElement") {
-      return node.openingElement.loc;
-    }
-    return node.loc;
+/** @hime5 oxlint-plugin-decision.nodes.targets */
+const TARGETS: Readonly<Record<Target, Targeting>> = {
+  function: {
+    visited: FUNCTION_TYPES,
+    asked: Arr.of,
+    underlined: ({ loc }, text) => firstLineOf(text, loc.start),
   },
-  statement: ({ loc }, text) => firstLineOf(text, loc.start),
-  file: (_node, text) => firstLineOf(text, { line: 1, column: 0 }),
+  call: { visited: ["CallExpression"], asked: Arr.of, underlined: ({ loc }) => loc },
+  jsx: {
+    visited: ["JSXElement"],
+    asked: Arr.of,
+    underlined: (node) => {
+      if (node.type === "JSXElement") {
+        return node.openingElement.loc;
+      }
+      return node.loc;
+    },
+  },
+  statement: {
+    visited: ["Program"],
+    asked: statementsIn,
+    underlined: ({ loc }, text) => firstLineOf(text, loc.start),
+  },
+  file: {
+    visited: ["Program"],
+    asked: Arr.of,
+    underlined: (_node, text) => firstLineOf(text, { line: 1, column: 0 }),
+  },
 };
 
+export const targetingOf = (target: Target): Omit<Targeting, "underlined"> => TARGETS[target];
+
 export const reportLocOf = (reporter: Context, node: SyntaxNode, target: Target): Location =>
-  UNDERLINES[target](node, textOf(reporter, node));
+  TARGETS[target].underlined(node, textOf(reporter, node));

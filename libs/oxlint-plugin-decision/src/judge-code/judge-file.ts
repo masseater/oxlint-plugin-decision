@@ -2,6 +2,7 @@ import type { Context } from "@oxlint/plugins";
 import { Array as Arr, Result, pipe } from "effect";
 
 import { noteFirst, warnOnce } from "#/notices.ts";
+import { CI_BEHAVIOR } from "#/options/index.ts";
 import { startAsking } from "#/settle-asks/index.ts";
 
 import { policyFor, unsetEnvOf } from "./environment.ts";
@@ -64,7 +65,7 @@ const reportMissing = (
   policy: AskingPolicy,
 ): void => {
   const reason = `${pipe(unset, Arr.join(", "))} is not set`;
-  if (policy === "skip") {
+  if (policy === CI_BEHAVIOR.skip) {
     warnOnce(`missing:${provider}`, `${reason}, skipping ${provider} models`);
   } else if (noteFirst(`raised-missing:${provider}`)) {
     failForUnanswered({ reporter, loc: FILE_START, reason, questions: `the ${provider}` });
@@ -112,7 +113,7 @@ const reportFile = (
 
 export const judgeFile = (file: CollectedFile): void => {
   const policy = policyFor(file.options.ci);
-  if (policy === "off") {
+  if (policy === CI_BEHAVIOR.off) {
     warnOnce(
       "ci-off",
       'CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.',

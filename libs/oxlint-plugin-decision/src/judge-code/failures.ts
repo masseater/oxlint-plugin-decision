@@ -4,6 +4,7 @@ import { Array as Arr, Record as Rec, pipe } from "effect";
 import { isOutOfBudget, isTooLong, noAnswerReason } from "#/ask/index.ts";
 import type { NoAnswer } from "#/ask/index.ts";
 import { warnOnce } from "#/notices.ts";
+import { CI_BEHAVIOR } from "#/options/index.ts";
 
 import type { AskingPolicy } from "./environment.ts";
 import type { Match } from "./match.ts";
@@ -81,7 +82,7 @@ export const reportFailures = (
   );
   for (const same of Rec.values(bySameReason)) {
     const first = Arr.headNonEmpty(same);
-    if (policy === "fail" && !isOutOfBudget(first.noAnswer)) {
+    if (policy === CI_BEHAVIOR.fail && !isOutOfBudget(first.noAnswer)) {
       failInCi(first, same);
     } else {
       warnAbout(filename, first);
