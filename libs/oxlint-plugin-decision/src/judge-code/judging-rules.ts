@@ -1,20 +1,20 @@
 import type { CreateOnceRule, VisitorWithHooks } from "@oxlint/plugins";
 import { Array as Arr, Function as Fn, Record as Rec, pipe } from "effect";
 
-import { DEFAULT_TARGET, ruleOptionsSchema } from "#/options/index.ts";
+import { ruleOptionsSchema } from "#/options/index.ts";
 
 import { isSwitchedOff, unsetEnvOf } from "./environment.ts";
 import { fileBatch } from "./file-batch.ts";
-import type { DecisionRule, ResolvedOptions, SyntaxNode } from "./match.ts";
+import type { CheckedRule, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { MESSAGES } from "./messages.ts";
 import { TARGET_NODE_TYPES, matchedNodes } from "./nodes.ts";
 
 type FileBatch = ReturnType<typeof fileBatch>;
 
 const visitorFor =
-  (batch: FileBatch, rule: DecisionRule): CreateOnceRule["createOnce"] =>
+  (batch: FileBatch, rule: CheckedRule): CreateOnceRule["createOnce"] =>
   (context): VisitorWithHooks => {
-    const { env = [], target = DEFAULT_TARGET } = rule;
+    const { env = [], target } = rule;
     if (isSwitchedOff() || Arr.isReadonlyArrayNonEmpty(unsetEnvOf(env))) {
       return {};
     }
@@ -44,7 +44,7 @@ const visitorFor =
 /** @hime5 oxlint-plugin-decision.judging-rules.judging */
 interface Judging {
   readonly name: string;
-  readonly rules: readonly DecisionRule[];
+  readonly rules: readonly CheckedRule[];
   readonly optionsFor: (settings: unknown) => ResolvedOptions;
 }
 

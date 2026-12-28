@@ -6,7 +6,7 @@ export type ResolvedOptions = ReturnType<ReturnType<typeof optionsFrom>>;
 
 export type ResolvedRule = ReturnType<ResolvedOptions["ruleFor"]>;
 
-export type DecisionRule = Parameters<ResolvedOptions["ruleFor"]>[0];
+export type CheckedRule = Parameters<ResolvedOptions["ruleFor"]>[0];
 
 export type ModelRef = ResolvedRule["models"][number];
 

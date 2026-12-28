@@ -98,24 +98,31 @@ const RuleSchema = Schema.Struct({
 
 export type DecisionRule = typeof RuleSchema.Type;
 
-/** @hime5 oxlint-plugin-decision.rule.match-only */
-export const MATCH_ONLY: typeof RuleContextSchema.Type = { scope: SourceScopeSchema.enums.node };
+/** @hime5 oxlint-plugin-decision.rule.checked-rule */
+export interface CheckedRule extends DecisionRule {
+  readonly target: NonNullable<DecisionRule["target"]>;
+  readonly context: NonNullable<DecisionRule["context"]>;
+}
 
-/** @hime5 oxlint-plugin-decision.rule.default-target */
-export const DEFAULT_TARGET = TargetSchema.enums.statement;
+/** @hime5 oxlint-plugin-decision.rule.defaults */
+const DEFAULTS = {
+  target: TargetSchema.enums.statement,
+  context: { scope: SourceScopeSchema.enums.node },
+} as const;
 
 export const defineDecisionRule = <const Rule extends DecisionRule>(rule: Rule): Rule => rule;
 
 const decodeRule = Schema.decodeUnknownResult(RuleSchema, STRICT);
 
-const showsTheWholeFile = ({ target, context = MATCH_ONLY }: DecisionRule): boolean =>
+const showsTheWholeFile = ({ target, context }: CheckedRule): boolean =>
   target === TargetSchema.enums.file || context.scope === SourceScopeSchema.enums.file;
 
-const checkedRule = (rule: DecisionRule): DecisionRule => {
+const checkedRule = (written: DecisionRule): CheckedRule => {
   const { letTheModelReadTheWholeFile: isAllowed = false } = checked(
-    decodeRule(rule),
-    `rule "${rule.id}"`,
+    decodeRule(written),
+    `rule "${written.id}"`,
   );
+  const rule = { ...DEFAULTS, ...written };
   if (showsTheWholeFile(rule) && !isAllowed) {
     throw optionsError(
       `rule "${rule.id}" shows the model the whole file, which needs letTheModelReadTheWholeFile: true`,
@@ -131,7 +138,7 @@ const repeatedIdOf = (rules: readonly DecisionRule[]): Option.Option<string> =>
     Option.map(([id]) => id),
   );
 
-export const checkedRules = (rules: readonly DecisionRule[]): readonly DecisionRule[] => {
+export const checkedRules = (rules: readonly DecisionRule[]): readonly CheckedRule[] => {
   if (!Arr.isReadonlyArrayNonEmpty(rules)) {
     throw optionsError("rules must list at least one rule");
   }

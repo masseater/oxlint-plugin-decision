@@ -3,7 +3,7 @@ import { MutableRef, Option } from "effect";
 
 import { judgeFile } from "./judge-file.ts";
 import type { Part } from "./judge-file.ts";
-import type { DecisionRule, Match, ResolvedOptions, SyntaxNode } from "./match.ts";
+import type { CheckedRule, Match, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { isSelected, reportLocOf } from "./nodes.ts";
 import { sourceOf } from "./snippet.ts";
 
@@ -24,8 +24,8 @@ const CLOSED: BatchState = { kind: "closed" };
 
 /** @hime5 oxlint-plugin-decision.file-batch.file-batch */
 interface FileBatch {
-  readonly join: (rule: DecisionRule, reporter: Context) => void;
-  readonly collect: (rule: DecisionRule, node: SyntaxNode) => void;
+  readonly join: (rule: CheckedRule, reporter: Context) => void;
+  readonly collect: (rule: CheckedRule, node: SyntaxNode) => void;
   readonly finish: () => void;
   readonly drop: () => void;
 }

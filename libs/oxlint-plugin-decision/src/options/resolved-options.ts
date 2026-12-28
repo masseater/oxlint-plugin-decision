@@ -6,8 +6,7 @@ import type { ModelRef } from "#/providers/index.ts";
 
 import { cutoffOf } from "./cutoff.ts";
 import { ruleOptionsIn } from "./rule-options.ts";
-import { DEFAULT_TARGET, MATCH_ONLY } from "./rule.ts";
-import type { DecisionRule } from "./rule.ts";
+import type { CheckedRule } from "./rule.ts";
 import { settingsIn } from "./settings.ts";
 import type { Settings } from "./settings.ts";
 
@@ -18,9 +17,10 @@ interface ResolvedLocation {
 }
 
 /** @hime5 oxlint-plugin-decision.resolved-options.resolved-rule */
-interface ResolvedRule extends Pick<DecisionRule, "id" | "message" | "question" | "select"> {
-  readonly target: NonNullable<DecisionRule["target"]>;
-  readonly context: NonNullable<DecisionRule["context"]>;
+interface ResolvedRule extends Pick<
+  CheckedRule,
+  "context" | "id" | "message" | "question" | "select" | "target"
+> {
   readonly cutoff: number;
   readonly location: Option.Option<ResolvedLocation>;
   readonly models: readonly ModelRef[];
@@ -28,7 +28,7 @@ interface ResolvedRule extends Pick<DecisionRule, "id" | "message" | "question" 
 
 /** @hime5 oxlint-plugin-decision.resolved-options.resolved-options */
 interface ResolvedOptions extends Required<Omit<Settings, "model">> {
-  readonly ruleFor: (rule: DecisionRule, ruleOptions?: unknown) => ResolvedRule;
+  readonly ruleFor: (rule: CheckedRule, ruleOptions?: unknown) => ResolvedRule;
 }
 
 type ModelSpec = NonNullable<Settings["model"]>;
@@ -36,10 +36,8 @@ type ModelSpec = NonNullable<Settings["model"]>;
 const modelRefsOf = (spec: ModelSpec): readonly ModelRef[] =>
   pipe(Arr.dedupe(Arr.ensure(spec)), Arr.map(modelRefOf), Arr.getSomes);
 
-const resolvedRule = (rule: DecisionRule, model: ModelSpec): ResolvedRule => ({
+const resolvedRule = (rule: CheckedRule, model: ModelSpec): ResolvedRule => ({
   ...Struct.omit(rule, ["cutoffOffset", "env", "letTheModelReadTheWholeFile", "model"]),
-  target: rule.target ?? DEFAULT_TARGET,
-  context: rule.context ?? MATCH_ONLY,
   cutoff: cutoffOf(rule.cutoffOffset),
   location: Option.map(
     Option.fromUndefinedOr(rule.location),
