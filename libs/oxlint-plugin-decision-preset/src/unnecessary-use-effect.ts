@@ -23,7 +23,7 @@ const callsEffectHook = (node: SyntaxNode): boolean => {
   return Option.exists(calleeNameOf(node.callee), (name) => EFFECT_HOOKS.has(name));
 };
 
-/** @hime5 oxlint-plugin-decision-preset.rule.unnecessary-use-effect */
+/** @hime5 oxlint-plugin-decision-preset.unnecessary-use-effect.rule */
 export const unnecessaryUseEffect = defineDecisionRule({
   id: "unnecessary-use-effect",
   target: "call",

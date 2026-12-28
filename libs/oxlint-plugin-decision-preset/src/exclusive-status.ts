@@ -2,7 +2,7 @@ import { defineDecisionRule } from "@r_masseater/oxlint-plugin-decision";
 
 import { mayHoldFlags } from "./flags.ts";
 
-/** @hime5 oxlint-plugin-decision-preset.rule.exclusive-status */
+/** @hime5 oxlint-plugin-decision-preset.exclusive-status.rule */
 export const exclusiveStatus = defineDecisionRule({
   id: "exclusive-status",
   target: "statement",
