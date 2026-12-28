@@ -46,6 +46,7 @@ interface Project extends PluginUse {
 interface How {
   readonly env: Readonly<Record<string, string>>;
   readonly format?: "unix" | "json" | "default";
+  readonly flags?: readonly string[];
 }
 
 /** @hime5 oxlint-trial.project.named-rules */
@@ -179,11 +180,11 @@ export const makeProject = ({ files, ...use }: Project): ReturnType<typeof makeF
 
 export const startLint = (
   cwd: string,
-  { env, format = "unix" }: How,
+  { env, format = "unix", flags = [] }: How,
 ): ReturnType<typeof startOxlint> =>
   startOxlint({
     cwd,
-    args: ["--threads=1", `--format=${format}`, "-c", CONFIG_FILE, "."],
+    args: ["--threads=1", `--format=${format}`, "-c", CONFIG_FILE, ...flags, "."],
     env,
   });
 
@@ -200,9 +201,10 @@ export const lintOnce = ({
   files,
   env,
   format = "unix",
+  flags = [],
   ...use
 }: Project & How): ReturnType<typeof lint> =>
   makeProject({ files, ...use }).pipe(
-    Effect.flatMap((cwd) => lint(cwd, { env, format })),
+    Effect.flatMap((cwd) => lint(cwd, { env, format, flags })),
     Effect.scoped,
   );

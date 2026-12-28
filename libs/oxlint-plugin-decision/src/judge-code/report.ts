@@ -1,4 +1,4 @@
-import type { Location } from "@oxlint/plugins";
+import type { Context, Location } from "@oxlint/plugins";
 import { relativeTo } from "@r_masseater/quinvaro";
 import { Array as Arr, Option, String as Str, pipe } from "effect";
 
@@ -17,8 +17,7 @@ const DECIMALS = 2;
 
 /** @hime5 oxlint-plugin-decision.report.file-run */
 interface FileRun {
-  readonly cwd: string;
-  readonly filename: string;
+  readonly file: string;
   readonly explain: ResolvedOptions["explain"];
   readonly policy: AskingPolicy;
   readonly asking: Asking;
@@ -59,14 +58,14 @@ const failureOf = (
   );
 };
 
-const fileIn = ({ cwd, filename }: FileRun): string =>
+export const fileIn = ({ cwd, filename }: Context): string =>
   Option.match(relativeTo(cwd)(filename), {
     onNone: () => filename,
     onSome: ({ length }) => Str.takeRight(filename, length),
   });
 
 export const reportModels = (run: FileRun, models: readonly ModelMatches[]): void => {
-  const file = fileIn(run);
+  const { file } = run;
   const started = performance.now();
   const judged = judgeMatches(run.asking, models);
   const places = placesOf(run.asking, pipe(judged, Arr.filter(isViolation)));

@@ -11,9 +11,9 @@ import { installPreset, lint, makeFolder } from "@r_masseater/oxlint-trial/proje
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, choose, lineWith, yes } from "@r_masseater/oxlint-trial/replies";
 import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Record as Rec, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
 
-import { presetRules } from "./index.ts";
+import { exclusiveStatus, presetRules } from "./index.ts";
 
 /** @hime5 oxlint-plugin-decision-preset.test.skill-tasks.package-name */
 const PACKAGE_NAME = "@r_masseater/oxlint-plugin-decision-preset";
@@ -103,10 +103,51 @@ const reportsBoth = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision-preset.test.skill-tasks.own-plugin */
+const OWN_PLUGIN = `import { createDecisionPlugin } from "@r_masseater/oxlint-plugin-decision";
+import { exclusiveStatus, unnecessaryUseEffect } from "${PACKAGE_NAME}";
+
+export default createDecisionPlugin({
+  name: "team",
+  rules: [exclusiveStatus, { ...unnecessaryUseEffect, message: "This effect is not needed." }],
+});
+`;
+
+const worksInOwnPlugin = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider(findsBoth);
+  const config = {
+    categories: { correctness: "off" },
+    jsPlugins: ["./plugin.mjs"],
+    ignorePatterns: ["plugin.mjs", "oxlint.config.ts"],
+    rules: { "team/exclusive-status": "error", "team/unnecessary-use-effect": "error" },
+  };
+  const cwd = yield* makeFolder({
+    "oxlint.config.ts": `export default ${toJson(config)};\n`,
+    "plugin.mjs": OWN_PLUGIN,
+    "a.tsx": VIEW,
+  });
+  yield* installPreset(cwd);
+  const run = yield* lint(cwd, { env });
+  const told = pipe(
+    findingLines(run),
+    Arr.map((line) => Str.replace(/^.*\(0\.95 >= 0\.90\): /u, "")(line)),
+  );
+  deepStrictEqual(
+    told,
+    [
+      `${exclusiveStatus.message} [Error/team(exclusive-status)]`,
+      "This effect is not needed. [Error/team(unnecessary-use-effect)]",
+    ],
+    outputOf(run),
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("the apply-decision-preset task", (it) => {
   it.effect("turns on every rule of the plugin entry in oxlint", acceptsSolution);
 
   it.effect("reports what breaks the rules, with their messages", reportsBoth);
+
+  it.effect("puts the rules into another plugin with a message of its own", worksInOwnPlugin);
 
   it.effect.each(MISTAKES)("is not solved with $name", refusesMistake);
 });

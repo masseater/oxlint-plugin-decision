@@ -334,6 +334,35 @@ const longFirst = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.dense-chars */
+const DENSE_CHARS = 10_000;
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.dense-first */
+const DENSE_FIRST = `log("${Str.repeat(DENSE_CHARS)("長")}");\nlog("${Str.repeat(DENSE_CHARS)("--")}");\n`;
+
+const denseFirst = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider((received) => {
+    if (
+      pipe(
+        received.asked,
+        Arr.some(({ snippet }) => Str.includes("長")(snippet)),
+      )
+    ) {
+      return refusesAsTooLong(received);
+    }
+    return findsLogs(received);
+  });
+  const run = yield* lintOnce({ files: { "a.js": DENSE_FIRST }, setup: ABOUT_THE_FILE, env });
+  deepStrictEqual(
+    {
+      places: placesIn(run),
+      tooLong: pipe(findingLines(run), Arr.filter(isTooLong), Arr.map(placeIn)),
+    },
+    { places: ["a.js:1:1", "a.js:2:1"], tooLong: ["a.js:1:1"] },
+    outputOf(run),
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) => {
   it.effect("that never answers takes no time from the next one", silentModel);
 
@@ -346,6 +375,8 @@ layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) =
   it.effect.each(LONG_FILES)("that finds a request with a long file too long: it $name", longFile);
 
   it.effect("that finds one long call too long answers about the calls after it", longFirst);
+
+  it.effect("that finds one dense call too long answers about the longer one", denseFirst);
 });
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.throwing-files */

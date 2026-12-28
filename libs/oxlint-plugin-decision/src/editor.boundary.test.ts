@@ -84,10 +84,23 @@ const afterTheWorkerDies = Effect.fn(function* test() {
   deepStrictEqual({ first, late, next }, { first: [REPORT], late: [], next: [REPORT] });
 });
 
+const answeredLate = Effect.fn(function* test() {
+  const reply = yield* inTurn(
+    [(received): ReturnType<Replier> => Effect.delay(saysYes(received), "4 seconds")],
+    () => Effect.never,
+  );
+  const { open, asked } = yield* editorWith(reply, { setup: { timeoutMs: 3000 } });
+  const late = yield* open("a.js", "log(1);\n");
+  const next = yield* open("b.js", "log(1);\nlog(2);\n");
+  deepStrictEqual({ late, next, asked: yield* asked }, { late: [], next: [REPORT], asked: 3 });
+});
+
 layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
   it.effect("answers are saved in the project of the open file", inTheProject);
 
   it.effect.each(DELETED)("answers are asked for and saved anew once $name is deleted", askedAnew);
+
+  it.effect("an answer that came late is used in the file linted meanwhile", answeredLate);
 
   it.effect("the next file is answered after the worker ran out of memory", afterTheWorkerDies);
 });

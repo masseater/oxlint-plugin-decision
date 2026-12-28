@@ -84,7 +84,7 @@ Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, an
 
 When the `CI` environment variable is set, the plugin asks no model and every rule passes, unless `createDecisionPlugin` or `settings.<plugin name>` in `oxlint.config.ts` sets `ci`:
 
-- `ci: "fail"` asks in CI, and fails the run when the credentials are missing or a question gets no answer. An answer that says the credit or budget is spent only warns.
+- `ci: "fail"` asks in CI, and fails the run when the credentials are missing or a question gets no answer, with the reason on stderr too. An answer that says the credit or budget is spent only warns.
 - `ci: "skip"` asks in CI, and only warns about those questions, as every run outside CI does. The code they ask about passes.
 
 To run a rule only where an environment variable is set, give it `env: ["NAME"]`. To ask no model for any rule, set `OXLINT_PLUGIN_DECISION` to `off`, `no`, `false` or `0`.
@@ -103,11 +103,11 @@ The default is `cloudflare/@cf/cloudflare/clef-flash`. The part after `openroute
 
 These variables are optional.
 
-| Variable                                                              | Effect                                                                                                                               |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare go through, `default` when it is not set |
-| `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                          |
-| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another HTTP endpoint that serves the same API, without a user name or password in the URL. Redirects are not followed               |
+| Variable                                                              | Effect                                                                                                                                  |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare go through, `default` when it is not set    |
+| `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                             |
+| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another HTTP endpoint that serves the same API, without a user name, password, query or fragment in the URL. Redirects are not followed |
 
 Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
 

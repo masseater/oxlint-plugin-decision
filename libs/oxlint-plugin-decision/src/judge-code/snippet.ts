@@ -109,6 +109,10 @@ const leads = (node: SyntaxNode, parent: SyntaxNode): boolean =>
     Match.when({ type: "VariableDeclarator" }, ({ init }) => init === node),
     Match.when({ type: "AssignmentExpression" }, ({ right }) => right === node),
     Match.when(
+      { type: Match.is("AccessorProperty", "PropertyDefinition") },
+      ({ value }) => value === node,
+    ),
+    Match.when(
       {
         type: Match.is(
           ...TYPED_TYPES,
@@ -153,13 +157,28 @@ const topAttached = (comments: readonly Comment[], first: Token): Option.Option<
   );
 };
 
-const topCommentAbove = ({ sourceCode }: Context, first: Token): Option.Option<Comment> => {
-  const codeEndsAt = Option.match(Option.fromNullishOr(sourceCode.getTokenBefore(first)), {
+const codeEndBefore = ({ sourceCode }: Context, token: Token): number =>
+  Option.match(Option.fromNullishOr(sourceCode.getTokenBefore(token)), {
     onNone: () => NO_LINE,
     onSome: ({ loc }) => loc.end.line,
   });
+
+const withGuard = (reporter: Context, first: Token): Token =>
+  Option.fromNullishOr(reporter.sourceCode.getTokenBefore(first)).pipe(
+    Option.filter(
+      (before) =>
+        before.value === ";" &&
+        before.end === first.start &&
+        codeEndBefore(reporter, before) < before.loc.start.line,
+    ),
+    Option.getOrElse(() => first),
+  );
+
+const topCommentAbove = (reporter: Context, token: Token): Option.Option<Comment> => {
+  const first = withGuard(reporter, token);
+  const codeEndsAt = codeEndBefore(reporter, first);
   const own = pipe(
-    sourceCode.getCommentsBefore(first),
+    reporter.sourceCode.getCommentsBefore(first),
     Arr.filter(
       ({ type, loc }) =>
         type !== "Shebang" &&

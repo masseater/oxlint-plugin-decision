@@ -116,17 +116,33 @@ const restOf = (destination: Destination): Option.Option<Rest> => {
   );
 };
 
+const unlessResting = <Value, Failure, Needs>(
+  destination: Destination,
+  sending: Effect.Effect<Value, Failure, Needs>,
+): Effect.Effect<Value, Failure | Rest, Needs> =>
+  Effect.suspend(() =>
+    Option.match(restOf(destination), {
+      onNone: (): Effect.Effect<Value, Failure | Rest, Needs> => sending,
+      onSome: Effect.fail,
+    }),
+  );
+
 const send = ({
   keep,
   request,
   bytes,
   ...destination
-}: RequestToSend): Effect.Effect<DecisionResponse, SendFailure, Services> =>
-  InFlight.pipe(
-    Effect.flatMap(({ start }) =>
-      sendRequest(destination, request).pipe(Effect.tap(keep), start(bytes)),
+}: RequestToSend): Effect.Effect<DecisionResponse, Rest | SendFailure, Services> => {
+  const sending = sendRequest(destination, request).pipe(Effect.tap(keep));
+  return unlessResting(
+    destination,
+    InFlight.pipe(
+      Effect.flatMap(({ start }) => unlessResting(destination, sending).pipe(start(bytes))),
     ),
   );
+};
+
+const isRest = (failure: Rest | SendFailure): failure is Rest => "until" in failure;
 
 const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
   toSend: RequestToSend,
@@ -165,11 +181,15 @@ const sendUntilAnswered = (
     }
     return Effect.fail<NoAnswer>({ kind: "failed", cause });
   };
-  return Effect.suspend(() =>
-    Option.match(restOf(toSend), {
-      onNone: () =>
-        send(toSend).pipe(Effect.matchEffect({ onFailure: again, onSuccess: Effect.succeed })),
-      onSome: afterRest,
+  return send(toSend).pipe(
+    Effect.matchEffect({
+      onSuccess: Effect.succeed,
+      onFailure: (failure) => {
+        if (isRest(failure)) {
+          return afterRest(failure);
+        }
+        return again(failure);
+      },
     }),
   );
 };

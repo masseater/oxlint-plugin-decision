@@ -84,7 +84,7 @@ After some failures the plugin stops asking for a while. The questions of the fi
 
 A file that is linted twice counts as two files in a row only when its text changed in between, and the script blocks of one `.vue`, `.svelte` or `.astro` file count one by one.
 
-Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent. The warning comes once for each model and reason and names the first file, such as `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: typesafe/jev-latest: timeout (first in src/a.ts)`. The explain output lists every match without an answer.
+Outside CI and with `ci: "skip"`, a failure only warns; with `ci: "fail"` in CI it fails the run, except when the provider says the credit or budget is spent. The warning comes once for each model and reason and names the first file, such as `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: typesafe/jev-latest: timeout (first in src/a.ts)`, or with `so the run fails` when it fails the run. The explain output lists every match without an answer.
 
 ### A false positive: reported with a high probability
 

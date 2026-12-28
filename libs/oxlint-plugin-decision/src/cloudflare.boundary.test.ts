@@ -72,6 +72,14 @@ const sendsTheGatewayRequest = Effect.fn(function* test() {
   deepStrictEqual(sent, [DEFAULT_REQUEST]);
 });
 
+const takesBlankForUnset = Effect.fn(function* test() {
+  const sent = yield* requestWith({
+    CLOUDFLARE_AI_GATEWAY_ID: " ",
+    CLOUDFLARE_AI_GATEWAY_COLLECT_LOG: " \n",
+  });
+  deepStrictEqual(sent, [DEFAULT_REQUEST]);
+});
+
 const enablesLogCollection = Effect.fn(function* test() {
   const sent = yield* requestWith({ CLOUDFLARE_AI_GATEWAY_COLLECT_LOG: "true" });
   deepStrictEqual(sent, [{ ...DEFAULT_REQUEST, collectLog: "true" }]);
@@ -171,6 +179,8 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   it.effect("reports a yes answer", reportsYes);
 
   it.effect("asks the Workers AI decision model directly", sendsTheGatewayRequest);
+
+  it.effect("takes a blank setting for one that is not set", takesBlankForUnset);
 
   it.effect("sends the token without the space around it", trimsTheToken);
 

@@ -15,6 +15,8 @@ import { Troubles } from "#/troubles.ts";
 
 import { claim, ownerOf, saveAnswers } from "./claims.ts";
 import type { Claimed } from "./claims.ts";
+import { savedFor } from "./database.ts";
+import type { SavedAnswers } from "./database.ts";
 import { makePendingAnswers } from "./pending-answers.ts";
 import type { Pending, PendingAnswers, SettledAsks } from "./pending-answers.ts";
 import { closeShelf, makeShelf, wakeShelf, withShelf } from "./shelf.ts";
@@ -26,10 +28,14 @@ const LONGEST_WAIT_MS = 1000;
 /** @hime5 oxlint-plugin-decision.answer-store.share-of-hold */
 const SHARE_OF_HOLD = 0.25;
 
-/** @hime5 oxlint-plugin-decision.answer-store.claim-request */
-interface ClaimRequest {
+/** @hime5 oxlint-plugin-decision.answer-store.look-request */
+interface LookRequest {
   readonly cwd: string;
   readonly asks: readonly KeyedAsk[];
+}
+
+/** @hime5 oxlint-plugin-decision.answer-store.claim-request */
+interface ClaimRequest extends LookRequest {
   readonly holdMs: number;
 }
 
@@ -89,21 +95,23 @@ const writingAll =
       );
     });
 
-const withoutShelf = (pending: PendingAnswers, asks: readonly KeyedAsk[]): Claimed => {
-  const saved = pipe(
+const answersIn = (pending: PendingAnswers, asks: readonly KeyedAsk[]): SavedAnswers =>
+  pipe(
     asks,
     Arr.map(({ key }) => Option.map(pending.answerFor(key), (answer) => [key, answer] as const)),
     Arr.getSomes,
     Rec.fromEntries,
   );
-  return {
-    saved,
-    mine: pipe(
-      asks,
-      Arr.filter(({ key }) => !Rec.has(saved, key)),
-    ),
-    others: [],
-  };
+
+const missingIn = (saved: SavedAnswers, asks: readonly KeyedAsk[]): readonly KeyedAsk[] =>
+  pipe(
+    asks,
+    Arr.filter(({ key }) => !Rec.has(saved, key)),
+  );
+
+const withoutShelf = (pending: PendingAnswers, asks: readonly KeyedAsk[]): Claimed => {
+  const saved = answersIn(pending, asks);
+  return { saved, mine: missingIn(saved, asks), others: [] };
 };
 
 const claimIn =
@@ -117,6 +125,27 @@ const claimIn =
       }).pipe(
         Effect.flatMap(noted),
         Effect.map(Option.getOrElse(() => withoutShelf(pending, asks))),
+      );
+    });
+
+const lookIn =
+  ({ answersAt }: Keeper) =>
+  ({ cwd, asks }: LookRequest): Effect.Effect<SavedAnswers, never, StoreServices | Troubles> =>
+    Effect.suspend(() => {
+      const { shelf, pending } = answersAt(cwd);
+      const known = answersIn(pending, asks);
+      const missing = missingIn(known, asks);
+      if (Arr.isReadonlyArrayEmpty(missing)) {
+        return Effect.succeed(known);
+      }
+      return withShelf(shelf, {
+        work: (sql) => savedFor(sql, missing),
+        patienceMs: LONGEST_WAIT_MS,
+      }).pipe(
+        Effect.flatMap(noted),
+        Effect.map(Option.getOrElse(() => ({}))),
+        Effect.map((saved) => ({ ...known, ...saved })),
+        Effect.uninterruptible,
       );
     });
 
@@ -146,6 +175,7 @@ export class AnswerStore extends Context.Service<
   AnswerStore,
   {
     readonly claim: (request: ClaimRequest) => Effect.Effect<Claimed>;
+    readonly look: (request: LookRequest) => Effect.Effect<SavedAnswers>;
     readonly save: (request: SaveRequest) => Effect.Effect<void>;
   }
 >()("@r_masseater/oxlint-plugin-decision/saved-answers/answer-store/AnswerStore") {}
@@ -174,6 +204,8 @@ export const answerStoreLayer = Layer.effect(
     return {
       claim: (request): Effect.Effect<Claimed> =>
         Effect.provideContext(claimIn(keeper)(request), services),
+      look: (request): Effect.Effect<SavedAnswers> =>
+        Effect.provideContext(lookIn(keeper)(request), services),
       save: ({ cwd, ...settled }): Effect.Effect<void> =>
         Effect.suspend(() => {
           const folder = keeper.answersAt(cwd);

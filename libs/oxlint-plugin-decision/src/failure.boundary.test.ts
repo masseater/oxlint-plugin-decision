@@ -26,6 +26,10 @@ const REASON = "http 401: bad key";
 const PASSES =
   "oxlint-plugin-decision: the decision model did not answer about some code, so it passes";
 
+/** @hime5 oxlint-plugin-decision.test.failure.fails */
+const FAILS =
+  "oxlint-plugin-decision: the decision model did not answer about some code, so the run fails: ";
+
 /** @hime5 oxlint-plugin-decision.test.failure.jev-passes */
 const JEV_PASSES = `${PASSES}: typesafe/jev-latest`;
 
@@ -128,12 +132,76 @@ const failsInCi = Effect.fn(function* test({ provider, reason }: (typeof NO_ANSW
     env: { ...env, CI: "true" },
   });
   const [finding = "", ...others] = findingLines(run);
+  deepStrictEqual({ exit: run.exit, others }, { exit: "failed", others: [] }, outputOf(run));
+  assertInclude(finding, `${reason}; 1 questions about this file have no answer`);
+  const [before, ...warnings] = Str.split(FAILS)(run.stderr);
+  deepStrictEqual({ before, warnings: warnings.length }, { before: "", warnings: 1 }, run.stderr);
+  assertInclude(run.stderr, `${reason} (first in log.js)`);
+});
+
+/** @hime5 oxlint-plugin-decision.test.failure.hidden */
+const HIDDEN = [
+  {
+    name: "a comment on the first match",
+    source: "// oxlint-disable-next-line decision/any-call\nlog(1);\nlog(2);\n",
+    reply: refusesTheKey,
+    said: `${FAILS}typesafe/jev-latest: ${REASON}`,
+  },
+  {
+    name: "--quiet",
+    source: "log(1);\n",
+    flags: ["--quiet"],
+    reply: refusesTheKey,
+    said: `${FAILS}typesafe/jev-latest: ${REASON}`,
+  },
+  {
+    name: "--quiet when the key is missing",
+    source: "log(1);\n",
+    flags: ["--quiet"],
+    env: { TYPESAFE_API_KEY: "" },
+    reply: answering(yes),
+    said: `${FAILS}TYPESAFE_API_KEY is not set`,
+  },
+  {
+    name: "a comment on the violation that is not located",
+    source: "// oxlint-disable-next-line decision/any-call\nlog(\n  1,\n);\n",
+    reply: answering(({ type }) => {
+      if (type === "choice") {
+        return { type: "refusal" };
+      }
+      return yes();
+    }),
+    said: "oxlint-plugin-decision: the decision model did not answer where a violation is, so the run fails: typesafe/jev-latest: refused to answer",
+  },
+] as const;
+
+const saysWhatIsHidden = Effect.fn(function* test({
+  source,
+  reply,
+  said,
+  ...how
+}: Readonly<
+  Pick<Parameters<typeof lintOnce>[0], "flags"> & {
+    readonly name: string;
+    readonly source: string;
+    readonly reply: ReturnType<typeof answering>;
+    readonly said: string;
+    readonly env?: Readonly<Record<string, string>>;
+  }
+>) {
+  const { env } = yield* fakeProvider(reply);
+  const run = yield* lintOnce({
+    ...how,
+    files: { "log.js": source },
+    setup: { ci: "fail", rules: [{ ...CALL_RULE, location: { question: "Which line?" } }] },
+    rules: { "decision/any-call": "warn" },
+    env: { ...env, ...how.env, CI: "true" },
+  });
   deepStrictEqual(
-    { exit: run.exit, others, stderr: run.stderr },
-    { exit: "failed", others: [], stderr: "" },
+    { exit: run.exit, findings: findingLines(run), stderr: run.stderr },
+    { exit: "failed", findings: [], stderr: `${said} (first in log.js)\n` },
     outputOf(run),
   );
-  assertInclude(finding, `${reason}; 1 questions about this file have no answer`);
 });
 
 const countsByReason = Effect.fn(function* test() {
@@ -265,17 +333,18 @@ const explainsTheFailure = Effect.fn(function* test() {
   assertInclude(run.stderr, '"reported":false');
 });
 
+layer(nodeServices, { excludeTestServices: true })("CI when ci is fail", (it) => {
+  it.effect.each(NO_ANSWERS)("fails when the provider $name", failsInCi);
+
+  it.effect("fails once for each reason", countsByReason);
+
+  it.effect.each(HIDDEN)("says why it fails when $name hides it", saysWhatIsHidden);
+});
+
 layer(nodeServices, { excludeTestServices: true })("a failed decision request", (it) => {
   it.effect("warns once for all files and lets the run pass", warnsOnceAndPasses);
 
   it.effect("asks nothing more after two files in a row got no answer in time", stopsAsking);
-
-  it.effect.each(NO_ANSWERS)(
-    "fails the run in CI when ci is fail and the provider $name",
-    failsInCi,
-  );
-
-  it.effect("fails the run in CI once for each reason", countsByReason);
 
   it.effect.each(SPENT)("only warns in CI when http $status says $message", warnsInCiWhenSpent);
 

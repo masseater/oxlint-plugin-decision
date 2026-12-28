@@ -356,6 +356,23 @@ const ABOVE: readonly Commented[] = [
     ],
   },
   {
+    name: "a comment above a class field that starts with a call",
+    source:
+      "// Sells.\nclass Shop {\n  // Opens.\n  private readonly door = open(Door);\n  // Counts.\n  accessor total = count();\n  // Closes.\n  shut = [close()];\n}",
+    target: "call",
+    sent: [
+      "// Opens.\n  private readonly door = open(Door)",
+      "// Counts.\n  accessor total = count()",
+    ],
+  },
+  {
+    name: "a comment above a semicolon that guards the start of a line",
+    source:
+      "// Runs.\n;(() => {})()\nopen()\n// Goes.\n;[1, 2].forEach(go)\nclose(); // Ends.\n;[3].map(go)",
+    target: "statement",
+    sent: ["// Runs.\n;(() => {})()", "// Goes.\n;[1, 2].forEach(go)"],
+  },
+  {
     name: "a comment between the start of a statement and its call",
     source:
       "const one =\n  // Opens.\n  open();\nfunction two() {\n  return (\n    // Closes.\n    close()\n  );\n}\nif (three) throw /* Fails. */ fail();",
