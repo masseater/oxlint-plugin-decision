@@ -14,6 +14,9 @@ const PINNED_JEV = /^jev-\d+\.\d+\.\d+$/u;
 /** @hime5 oxlint-plugin-decision.typesafe.jev-aliases */
 const JevAlias = Schema.Literals(["jev-latest", "jev-preview"]);
 
+/** @hime5 oxlint-plugin-decision.typesafe.window-tokens */
+const WINDOW_TOKENS = 64_000;
+
 /** @hime5 oxlint-plugin-decision.typesafe.provider */
 export const typesafe = {
   name: "typesafe",
@@ -30,6 +33,7 @@ export const typesafe = {
     Arr.join(", "),
   ),
   endpoint: baseUrlFrom({ env: "TYPESAFE_BASE_URL", fallback: "https://api.typesafe.ai" }),
+  windowTokens: () => WINDOW_TOKENS,
   wires: fileWires,
   call: bareCall({ tokenEnv: API_KEY, path: "/v1/systemone" }),
 } as const satisfies DecisionProvider;

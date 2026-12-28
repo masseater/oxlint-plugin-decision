@@ -1,10 +1,19 @@
 import type { Location } from "@oxlint/plugins";
-import { Array as Arr, Number as Num, Option, Record as Rec, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  Boolean as Bool,
+  Number as Num,
+  Option,
+  Record as Rec,
+  String as Str,
+  pipe,
+} from "effect";
 
 import { probabilitiesOf, rangeChosen } from "#/ask/index.ts";
 import type { Answer } from "#/ask/index.ts";
 
 import type { LineRanges } from "./asks.ts";
+import type { Source } from "./match.ts";
 import { numberedLines } from "./numbered-lines.ts";
 
 export type LineRange = LineRanges[number];
@@ -12,8 +21,14 @@ export type LineRange = LineRanges[number];
 /** @hime5 oxlint-plugin-decision.location.choice-option-limit */
 const CHOICE_OPTION_LIMIT = 254;
 
+/** @hime5 oxlint-plugin-decision.location.line-start */
+const LINE_START = 0;
+
+/** @hime5 oxlint-plugin-decision.location.first-line */
+const FIRST_LINE = 1;
+
 /** @hime5 oxlint-plugin-decision.location.every-line */
-export const EVERY_LINE: LineRange = { start: 1, end: Number.POSITIVE_INFINITY };
+export const EVERY_LINE: LineRange = { start: FIRST_LINE, end: Number.POSITIVE_INFINITY };
 
 export const rangesWithin = (snippet: string, { start, end }: LineRange): LineRanges => {
   const lines = pipe(
@@ -47,14 +62,23 @@ export const selectedRange = (
   );
 };
 
-export const locationOfLine = (snippet: string, line: number): Location => {
+export const locationOfLine = (
+  { snippet, start }: Pick<Source, "snippet" | "start">,
+  line: number,
+): Location => {
   const text = pipe(
     numberedLines(snippet),
     Arr.findFirst((one) => one.line === line),
     Option.match({ onNone: () => "", onSome: (one) => one.text }),
   );
+  const isFirst = line === FIRST_LINE;
+  const before = Bool.match(isFirst, { onTrue: () => start.column, onFalse: () => LINE_START });
+  const placed = (column: number): Location["start"] => ({
+    line: start.line + line - FIRST_LINE,
+    column: before + column,
+  });
   return {
-    start: { line, column: text.length - Str.trimStart(text).length },
-    end: { line, column: Str.trimEnd(text).length },
+    start: placed(text.length - Str.trimStart(text).length),
+    end: placed(Str.trimEnd(text).length),
   };
 };

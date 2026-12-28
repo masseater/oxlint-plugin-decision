@@ -6,7 +6,7 @@ import type { ModelRef } from "#/providers/index.ts";
 
 import { cutoffOf } from "./cutoff.ts";
 import { ruleOptionsIn } from "./rule-options.ts";
-import { MATCH_ONLY } from "./rule.ts";
+import { DEFAULT_TARGET, MATCH_ONLY } from "./rule.ts";
 import type { DecisionRule } from "./rule.ts";
 import { settingsIn } from "./settings.ts";
 import type { Settings } from "./settings.ts";
@@ -18,10 +18,8 @@ interface ResolvedLocation {
 }
 
 /** @hime5 oxlint-plugin-decision.resolved-options.resolved-rule */
-interface ResolvedRule extends Pick<
-  DecisionRule,
-  "id" | "message" | "question" | "select" | "target"
-> {
+interface ResolvedRule extends Pick<DecisionRule, "id" | "message" | "question" | "select"> {
+  readonly target: NonNullable<DecisionRule["target"]>;
   readonly context: NonNullable<DecisionRule["context"]>;
   readonly cutoff: number;
   readonly location: Option.Option<ResolvedLocation>;
@@ -39,7 +37,8 @@ const modelRefsOf = (spec: ModelSpec): readonly ModelRef[] =>
   pipe(Arr.dedupe(Arr.ensure(spec)), Arr.map(modelRefOf), Arr.getSomes);
 
 const resolvedRule = (rule: DecisionRule, model: ModelSpec): ResolvedRule => ({
-  ...Struct.omit(rule, ["cutoffOffset", "env", "model"]),
+  ...Struct.omit(rule, ["cutoffOffset", "env", "letTheModelReadTheWholeFile", "model"]),
+  target: rule.target ?? DEFAULT_TARGET,
   context: rule.context ?? MATCH_ONLY,
   cutoff: cutoffOf(rule.cutoffOffset),
   location: Option.map(

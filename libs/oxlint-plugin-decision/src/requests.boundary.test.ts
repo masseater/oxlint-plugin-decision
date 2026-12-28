@@ -16,7 +16,13 @@ const SOURCE = "log(1);\nlog(2);\n";
 /** @hime5 oxlint-plugin-decision.test.requests.rules */
 const RULES = [
   LOG_RULE,
-  { ...LOG_RULE, id: "leaks", question: "Does this call leak?", context: { scope: "file" } },
+  {
+    ...LOG_RULE,
+    id: "leaks",
+    question: "Does this call leak?",
+    letTheModelReadTheWholeFile: true,
+    context: { scope: "file" },
+  },
 ];
 
 /** @hime5 oxlint-plugin-decision.test.requests.context-note */

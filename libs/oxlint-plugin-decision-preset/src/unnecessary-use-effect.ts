@@ -1,7 +1,7 @@
 import { defineDecisionRule } from "@r_masseater/oxlint-plugin-decision";
 import { Option } from "effect";
 
-type SyntaxNode = Parameters<NonNullable<Parameters<typeof defineDecisionRule>[0]["select"]>>[0];
+import type { SyntaxNode } from "./candidate.ts";
 
 /** @hime5 oxlint-plugin-decision-preset.unnecessary-use-effect.effect-hooks */
 const EFFECT_HOOKS: ReadonlySet<string> = new Set(["useEffect", "useLayoutEffect"]);

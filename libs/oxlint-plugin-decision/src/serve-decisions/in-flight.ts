@@ -9,15 +9,15 @@ import { AnswerStore } from "#/saved-answers/index.ts";
  */
 export type SendServices = AnswerStore | Effect.Services<ReturnType<typeof sendRequest>>;
 
-/** @hime5 oxlint-plugin-decision.in-flight.most-chars */
-const MOST_CHARS = 16_000_000;
+/** @hime5 oxlint-plugin-decision.in-flight.most-bytes */
+const MOST_BYTES = 16_000_000;
 
 /** @internal */
 export class InFlight extends Context.Service<
   InFlight,
   {
     readonly start: (
-      chars: number,
+      bytes: number,
     ) => <Value, Failure>(
       sending: Effect.Effect<Value, Failure, SendServices>,
     ) => Effect.Effect<Value, Failure, SendServices>;
@@ -30,10 +30,10 @@ export const inFlightLayer = Layer.effect(
   Effect.gen(function* make() {
     yield* AnswerStore;
     const scope = yield* Effect.scope;
-    const room = yield* Semaphore.make(MOST_CHARS);
+    const room = yield* Semaphore.make(MOST_BYTES);
     return {
       start:
-        (chars) =>
+        (bytes) =>
         <Value, Failure>(
           sending: Effect.Effect<Value, Failure, SendServices>,
         ): Effect.Effect<Value, Failure, SendServices> =>
@@ -41,7 +41,7 @@ export const inFlightLayer = Layer.effect(
             Effect.forkIn(scope),
             Effect.flatMap(Fiber.join),
             Effect.flatten,
-            room.withPermits(Math.min(chars, MOST_CHARS)),
+            room.withPermits(Math.min(bytes, MOST_BYTES)),
           ),
     };
   }),

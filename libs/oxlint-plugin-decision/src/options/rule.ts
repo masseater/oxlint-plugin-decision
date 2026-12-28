@@ -41,6 +41,7 @@ const TargetSchema = Schema.Enum({
   function: "function",
   call: "call",
   jsx: "jsx",
+  statement: "statement",
   file: "file",
 } as const);
 
@@ -83,7 +84,8 @@ const isSelect = (input: unknown): input is Select => Predicate.isFunction(input
 /** @hime5 oxlint-plugin-decision.rule.rule */
 const RuleSchema = Schema.Struct({
   id: RuleId,
-  target: TargetSchema,
+  target: Schema.optionalKey(TargetSchema),
+  letTheModelReadTheWholeFile: Schema.optionalKey(Schema.Literal(true)),
   question: Schema.NonEmptyString,
   cutoffOffset: Schema.optionalKey(CutoffOffset),
   env: Schema.NonEmptyString.pipe(Schema.Array, Schema.optionalKey),
@@ -99,14 +101,25 @@ export type DecisionRule = typeof RuleSchema.Type;
 /** @hime5 oxlint-plugin-decision.rule.match-only */
 export const MATCH_ONLY: typeof RuleContextSchema.Type = { scope: SourceScopeSchema.enums.node };
 
+/** @hime5 oxlint-plugin-decision.rule.default-target */
+export const DEFAULT_TARGET = TargetSchema.enums.statement;
+
 export const defineDecisionRule = <const Rule extends DecisionRule>(rule: Rule): Rule => rule;
 
 const decodeRule = Schema.decodeUnknownResult(RuleSchema, STRICT);
 
+const showsTheWholeFile = ({ target, context = MATCH_ONLY }: DecisionRule): boolean =>
+  target === TargetSchema.enums.file || context.scope === SourceScopeSchema.enums.file;
+
 const checkedRule = (rule: DecisionRule): DecisionRule => {
-  const { target, location } = checked(decodeRule(rule), `rule "${rule.id}"`);
-  if (Predicate.isNotUndefined(location) && target !== TargetSchema.enums.file) {
-    throw optionsError("location is supported only for file rules");
+  const { letTheModelReadTheWholeFile: isAllowed = false } = checked(
+    decodeRule(rule),
+    `rule "${rule.id}"`,
+  );
+  if (showsTheWholeFile(rule) && !isAllowed) {
+    throw optionsError(
+      `rule "${rule.id}" shows the model the whole file, which needs letTheModelReadTheWholeFile: true`,
+    );
   }
   return rule;
 };

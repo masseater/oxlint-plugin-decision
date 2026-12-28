@@ -96,7 +96,7 @@ const AROUND_LINES = "L2| function handler() {\nL3|   console.log(user.email, us
 
 const contextSent = Effect.fn(function* contextSent(context: object, source: string) {
   const { env, requests } = yield* fakeProvider(saysYes);
-  const setup = { rules: [{ ...CALL_RULE, context }] };
+  const setup = { rules: [{ ...CALL_RULE, letTheModelReadTheWholeFile: true, context }] };
   yield* lintOnce({ files: { "log.js": source }, setup, env });
   const received = yield* requests;
   return pipe(

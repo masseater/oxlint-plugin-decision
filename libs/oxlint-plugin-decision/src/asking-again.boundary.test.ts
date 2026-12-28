@@ -1,7 +1,7 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, assertTrue, deepStrictEqual } from "@effect/vitest/utils";
-import { placesIn } from "@r_masseater/oxlint-trial/findings";
+import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
@@ -63,7 +63,7 @@ const withoutAnAnswer = Effect.fn(function* test() {
   const reply = yield* inTurn([overloaded], () => Effect.never);
   const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 2000 });
   deepStrictEqual(seen, { findings: 0, requests: 2 });
-  assertInclude(run.stderr, "without an answer: http 503: overloaded");
+  assertInclude(run.stderr, "did not answer about some code, so it passes: http 503: overloaded");
 });
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.one-second */
@@ -95,17 +95,17 @@ const notAtOnce = Effect.fn(function* test() {
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.final */
 const FINAL = [
-  { name: "refuses the key", status: 401, message: "bad key" },
-  { name: "says the credit is spent", status: 402, message: "no credit left" },
-  { name: "refuses the request", status: 400, message: "bad request" },
-  { name: "finds the request too long", status: 413, message: "large" },
+  { name: "refuses the key", status: 401, message: "bad key", findings: 0 },
+  { name: "says the credit is spent", status: 402, message: "no credit left", findings: 0 },
+  { name: "refuses the request", status: 400, message: "bad request", findings: 0 },
+  { name: "finds the request too long", status: 413, message: "large", findings: 1 },
 ] as const;
 
-const givesUp = Effect.fn(function* test({ status, message }: (typeof FINAL)[number]) {
+const givesUp = Effect.fn(function* test({ status, message, findings }: (typeof FINAL)[number]) {
   const reply = replying({ status, json: { errors: [{ message }] }, headers: NO_WAIT });
   const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 2500 });
-  deepStrictEqual(seen, { findings: 0, requests: 1 });
-  assertInclude(run.stderr, `http ${String(status)}: ${message}`);
+  deepStrictEqual(seen, { findings, requests: 1 });
+  assertInclude(outputOf(run), `http ${String(status)}: ${message}`);
 });
 
 layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {

@@ -5,7 +5,7 @@ import { findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, replying, yes } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Option, Record as Rec, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
 
 import { CALL_RULE } from "./call-rule.test.fixture.ts";
 import { defineDecisionRule } from "./index.ts";
@@ -18,6 +18,10 @@ const FILES = { "log.js": "console.log(user.email, user.phone);\n" };
 
 /** @hime5 oxlint-plugin-decision.test.failure.reason */
 const REASON = "http 401: bad key";
+
+/** @hime5 oxlint-plugin-decision.test.failure.passes */
+const PASSES =
+  "oxlint-plugin-decision: the decision model did not answer about some code, so it passes";
 
 const refusesTheKey = replying({ status: 401, json: { detail: { message: "bad key" } } });
 
@@ -65,17 +69,12 @@ const warnsOnceAndPasses = Effect.fn(function* test() {
   strictEqual(run.exit, "passed", outputOf(run));
   deepStrictEqual(findingLines(run), []);
   const isAbout = Str.includes(REASON);
-  const warnings = pipe(Str.split(run.stderr, "\n"), Arr.filter(isAbout));
-  deepStrictEqual(
-    { count: warnings.length, last: Arr.last(warnings) },
-    {
-      count: 2,
-      last: Option.some(
-        `oxlint-plugin-decision: 2 files have questions without an answer: ${REASON}`,
-      ),
-    },
-    run.stderr,
+  const warnings = pipe(
+    Str.split(run.stderr, "\n"),
+    Arr.filter(isAbout),
+    Arr.map((line) => Str.replace(/ \(first in \S+\.js\)$/u, "")(line)),
   );
+  deepStrictEqual(warnings, [`${PASSES}: ${REASON}`], run.stderr);
 });
 
 const stopsAsking = Effect.fn(function* test() {
@@ -88,10 +87,7 @@ const stopsAsking = Effect.fn(function* test() {
   const run = yield* lintOnce({ files, setup: { timeoutMs: 1000, rules: [CALL_RULE] }, env });
   const { length } = yield* requests;
   deepStrictEqual({ exit: run.exit, asked: length }, { exit: "passed", asked: 2 }, outputOf(run));
-  assertInclude(
-    run.stderr,
-    "oxlint-plugin-decision: 5 files have questions without an answer: timeout",
-  );
+  assertInclude(run.stderr, `${PASSES}: timeout`);
 });
 
 const failsInCi = Effect.fn(function* test() {
@@ -137,7 +133,7 @@ const explainsTheFailure = Effect.fn(function* test() {
 });
 
 layer(nodeServices, { excludeTestServices: true })("a failed decision request", (it) => {
-  it.effect("warns once for every file and lets the run pass", warnsOnceAndPasses);
+  it.effect("warns once for all files and lets the run pass", warnsOnceAndPasses);
 
   it.effect("asks nothing more after two files in a row got no answer in time", stopsAsking);
 

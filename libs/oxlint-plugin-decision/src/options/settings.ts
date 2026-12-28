@@ -22,7 +22,6 @@ const ExplainFormatSchema = Schema.Enum({ text: "text", json: "json" } as const)
 const SettingsSchema = Schema.Struct({
   ci: Schema.optionalKey(CiBehaviorSchema),
   timeoutMs: Schema.optionalKey(Limit),
-  maxSnippetChars: Schema.optionalKey(Limit),
   model: Schema.optionalKey(ModelSpecSchema),
   explain: Schema.optionalKey(Schema.Union([Schema.Boolean, ExplainFormatSchema])),
 });
@@ -33,7 +32,6 @@ export type Settings = typeof SettingsSchema.Type;
 const DEFAULTS = {
   ci: CiBehaviorSchema.enums.off,
   timeoutMs: 10_000,
-  maxSnippetChars: 4000,
   model: "cloudflare/@cf/cloudflare/clef-flash",
   explain: false,
 } as const satisfies Required<Settings>;

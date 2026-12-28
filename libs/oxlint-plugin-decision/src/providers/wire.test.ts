@@ -1,4 +1,4 @@
-import { groupsOf } from "@r_masseater/quinvaro";
+import { groupsOf, toJson } from "@r_masseater/quinvaro";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Number as Num, Option, Record as Rec, String as Str, pipe } from "effect";
@@ -23,23 +23,23 @@ const START = 0;
 /** @hime5 oxlint-plugin-decision.test.wire.fixed-seeds */
 const FIXED_SEEDS: readonly number[] = [ONE];
 
-/** @hime5 oxlint-plugin-decision.test.wire.model */
-const MODEL = "jev-latest";
+/** @hime5 oxlint-plugin-decision.test.wire.window */
+const WINDOW = { model: "jev-latest", tokens: 40_000 };
 
 /** @hime5 oxlint-plugin-decision.test.wire.most-asks */
 const MOST_ASKS = 150;
 
 /** @hime5 oxlint-plugin-decision.test.wire.limits */
-const LIMITS = { questions: 64, stateChars: 80_000, requestChars: 160_000 } as const;
+const LIMITS = { questions: 64, bytes: 80_000 } as const;
 
-/** @hime5 oxlint-plugin-decision.test.wire.wrapping-chars */
-const WRAPPING_CHARS = 10_000;
+/** @hime5 oxlint-plugin-decision.test.wire.wrapping-bytes */
+const WRAPPING_BYTES = 10_000;
 
 /** @hime5 oxlint-plugin-decision.test.wire.sizes */
 const SIZES = { letter: 1, block: 700, file: 30_000, long: 90_000 };
 
 /** @hime5 oxlint-plugin-decision.test.wire.letters */
-const LETTERS: readonly string[] = ["a", "b", "c", "d"];
+const LETTERS: readonly string[] = ["a", "b", "c", "あ"];
 
 /** @hime5 oxlint-plugin-decision.test.wire.long-question */
 const LONG_QUESTION = 4000;
@@ -77,7 +77,8 @@ interface Sent {
   readonly contexts: readonly string[];
   readonly reads: readonly string[];
   readonly answers: readonly string[];
-  readonly questionChars: number;
+  readonly questionBytes: number;
+  readonly fits: boolean;
 }
 
 const askOf = ({ snippet, around, question, located }: PlannedAsk): Ask => ({
@@ -132,7 +133,9 @@ const readBy =
     return `verdict ${question} ${snippet} ${context}`;
   };
 
-const sentIn = ({ request, asked }: Wire): Sent => {
+const bytesOf = (text: string): number => new TextEncoder().encode(text).length;
+
+const sentIn = ({ request, asked, fits }: Wire): Sent => {
   const { snippets, contexts = {} } = request.state;
   const ids = Rec.keys(request.questions);
   return {
@@ -143,15 +146,13 @@ const sentIn = ({ request, asked }: Wire): Sent => {
       ids,
       Arr.map((id) => Option.match(Rec.get(asked, id), { onNone: () => id, onSome: labelOf })),
     ),
-    questionChars: pipe(
-      Rec.values(request.questions),
-      Arr.map(({ instructions }) => instructions.length),
-      Num.sumAll,
-    ),
+    questionBytes: bytesOf(toJson(request.questions)),
+    fits,
   };
 };
 
-const charsOf = (name: string): number => Number(Str.slice(ONE)(name));
+const textBytesOf = (name: string): number =>
+  bytesOf(Str.slice(START, ONE)(name)) * Number(Str.slice(ONE)(name));
 
 const together = (requests: readonly Sent[]): Sent => ({
   snippets: Arr.dedupe(
@@ -174,53 +175,47 @@ const together = (requests: readonly Sent[]): Sent => ({
     requests,
     Arr.flatMap(({ answers }) => answers),
   ),
-  questionChars: Num.sumAll(
+  questionBytes: Num.sumAll(
     pipe(
       requests,
-      Arr.map(({ questionChars }) => questionChars),
+      Arr.map(({ questionBytes }) => questionBytes),
     ),
+  ),
+  fits: pipe(
+    requests,
+    Arr.every(({ fits }) => fits),
   ),
 });
 
-const isTooLongAlone = (name: string): boolean => charsOf(name) > LIMITS.stateChars;
-
-const countedContexts = ({ contexts }: Sent): readonly string[] => {
-  if (contexts.length === ONE && pipe(contexts, Arr.every(isTooLongAlone))) {
-    return [];
-  }
-  return contexts;
-};
-
-const stateCharsOf = (sent: Sent): number =>
-  Num.sumAll(pipe([...sent.snippets, ...countedContexts(sent)], Arr.map(charsOf)));
-
 const isWithinLimits = (sent: Sent, slack: number): boolean => {
-  const stateChars = stateCharsOf(sent);
+  const stateBytes = pipe([...sent.snippets, ...sent.contexts], Arr.map(textBytesOf), Num.sumAll);
   return (
-    sent.reads.length <= LIMITS.questions &&
-    stateChars <= LIMITS.stateChars &&
-    stateChars + sent.questionChars <= LIMITS.requestChars - slack
+    sent.reads.length <= LIMITS.questions && stateBytes + sent.questionBytes <= LIMITS.bytes + slack
   );
 };
 
 const repeatsText = ({ snippets, contexts }: Sent): boolean =>
   Arr.dedupe(snippets).length < snippets.length || Arr.dedupe(contexts).length < contexts.length;
 
-const isOverfull = (sent: Sent): boolean => sent.reads.length > ONE && !isWithinLimits(sent, START);
+const isOverfull = (sent: Sent): boolean =>
+  sent.reads.length > ONE && !isWithinLimits(sent, WRAPPING_BYTES);
+
+const isMisjudged = (sent: Sent): boolean => {
+  if (sent.fits) {
+    return !isWithinLimits(sent, WRAPPING_BYTES);
+  }
+  return isWithinLimits(sent, -WRAPPING_BYTES);
+};
 
 const isNeedless =
   (perSnippet: boolean) =>
   ([one, next]: readonly [Sent, Sent]): boolean => {
     const both = together([one, next]);
-    if (perSnippet) {
-      return (
-        both.snippets.length === ONE &&
-        both.contexts.length <= ONE &&
-        one.contexts.length === next.contexts.length &&
-        both.reads.length <= LIMITS.questions
-      );
-    }
-    return isWithinLimits(both, WRAPPING_CHARS);
+    const isApart =
+      both.snippets.length > ONE ||
+      both.contexts.length > ONE ||
+      one.contexts.length !== next.contexts.length;
+    return !(perSnippet && isApart) && isWithinLimits(both, -WRAPPING_BYTES);
   };
 
 const isMixed = ({ snippets, contexts }: Sent): boolean =>
@@ -229,9 +224,9 @@ const isMixed = ({ snippets, contexts }: Sent): boolean =>
 const wiresOf = ({ asks, perSnippet }: Plan): readonly Wire[] => {
   const all = pipe(asks, Arr.map(askOf));
   if (perSnippet) {
-    return snippetWires(MODEL, all);
+    return snippetWires(WINDOW, all);
   }
-  return fileWires(MODEL, all);
+  return fileWires(WINDOW, all);
 };
 
 const valueAt = (observations: readonly Observation[], checkpoint: string): unknown =>
@@ -264,9 +259,10 @@ oracleProperty<Plan, readonly string[]>({
   owns: ["src/providers/wire.ts#snippetWires", "src/providers/wire.ts#fileWires"],
   law: {
     statement:
-      "Every question is sent once, next to the snippet and the context it asks about, and its answer is read back for that question. A request never repeats a snippet or a context. A request for one snippet carries no other snippet or context and holds at most 64 questions. A request for a file holds at most 64 questions, 80,000 characters of source and 160,000 characters in all unless it holds a single question, and does not count its only context if that alone is longer than 80,000 characters. No request is sent that these limits do not need.",
+      "Every question is sent once, next to the snippet and the context it asks about, and its answer is read back for that question. A request never repeats a snippet or a context. A request for one snippet carries no other snippet or context. A request holds at most 64 questions and, unless it holds a single one, no more bytes than twice the tokens the model can read. A single question that is longer than that is marked as one that does not fit. No request is sent that these limits do not need.",
     authority: "libs/oxlint-plugin-decision/README.md",
-    limits: "Up to 150 questions about sources of up to 90,000 characters.",
+    limits:
+      "Up to 150 questions about sources of up to 270,000 bytes. The size of a request is checked to within 10,000 bytes.",
   },
   histories: {
     arbitrary: record({
@@ -289,7 +285,8 @@ oracleProperty<Plan, readonly string[]>({
     observe("reads", Arr.sort(all.reads, Str.Order));
     observe("answers", Arr.sort(all.answers, Str.Order));
     observe("repeats", pipe(requests, Arr.some(repeatsText)));
-    observe("overfull", !perSnippet && pipe(requests, Arr.some(isOverfull)));
+    observe("overfull", pipe(requests, Arr.some(isOverfull)));
+    observe("misjudged", pipe(requests, Arr.some(isMisjudged)));
     observe("mixed", perSnippet && pipe(requests, Arr.some(isMixed)));
     const needless = pipe(
       Arr.zip(requests, Arr.drop(requests, ONE)),
@@ -302,6 +299,7 @@ oracleProperty<Plan, readonly string[]>({
     differs("answers", "every answer", valueAt(observations, "answers"), asked) ??
     differs("repeats", "each text once", valueAt(observations, "repeats"), false) ??
     differs("overfull", "a request within the limits", valueAt(observations, "overfull"), false) ??
+    differs("misjudged", "what fits", valueAt(observations, "misjudged"), false) ??
     differs("mixed", "only its own snippet", valueAt(observations, "mixed"), false) ??
     differs("needless", "no needless request", valueAt(observations, "needless"), false) ??
     pass,

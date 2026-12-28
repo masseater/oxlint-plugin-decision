@@ -16,10 +16,11 @@ const RULES = [
   {
     id: "leaks",
     target: "file",
+    letTheModelReadTheWholeFile: true,
     question: "Does this file leak?",
     location: { question: "Select the leak." },
   },
-  { ...LOG_RULE, context: { scope: "file" } },
+  { ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } },
 ];
 
 const answersMost = answering((asked) => {

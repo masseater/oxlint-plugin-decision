@@ -11,7 +11,7 @@ This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugi
 
 ## Core Concepts
 
-- **Rule**: a question about a function, a call, a JSX element or a whole file, where yes means a problem. Every match is sent to the model with the question.
+- **Rule**: a question about a top-level statement, a function, a call or a JSX element, where yes means a problem. Every match is sent to the model with the question, always in full. A rule can show the model a whole file only when it sets `letTheModelReadTheWholeFile: true`.
 - **Cutoff**: the probability of yes at which a match is reported. It is 0.9 unless the rule moves it with a signed `cutoffOffset`.
 
 ## Install
@@ -68,7 +68,7 @@ export default defineConfig({
 });
 ```
 
-Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request, up to 64 questions in a request. Jev gets all questions about a file together, in requests of up to 64 questions, 80,000 characters of source and 160,000 characters in all. A `context` that is longer than 80,000 characters by itself does not count towards these when every question with a `context` in the request shares it.
+Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request, up to 64 questions in a request. Jev gets the questions about different code of a file together too. A request holds no more than the model can read at once, counted as 2 bytes a token: 49,152 bytes for `clef-flash` and between 128,000 and 131,072 bytes for the other models. Code that does not fit even with a single question is reported, whatever `ci` says, until it is split.
 
 Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, and the same question about the same code is not asked again, wherever in the project that code is.
 
@@ -77,7 +77,7 @@ Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, an
 When the `CI` environment variable is set, the plugin asks no model and every rule passes, unless `createDecisionPlugin` or `settings.<plugin name>` in `oxlint.config.ts` sets `ci`:
 
 - `ci: "fail"` asks in CI, and fails the run when the credentials are missing or a question gets no answer. An answer that says the credit or budget is spent only warns.
-- `ci: "skip"` asks in CI, and only warns about those questions.
+- `ci: "skip"` asks in CI, and only warns about those questions, as every run outside CI does. The code they ask about passes.
 
 To run a rule only where an environment variable is set, give it `env: ["NAME"]`. To ask no model for any rule, set `OXLINT_PLUGIN_DECISION=off`.
 

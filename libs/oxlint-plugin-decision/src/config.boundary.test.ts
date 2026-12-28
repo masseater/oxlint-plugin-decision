@@ -27,7 +27,7 @@ const registersRules = Effect.fn(function* test() {
           question: "Does this call write personal data to a log?",
           cutoffOffset: -0.1,
         },
-        { id: "off-rule", target: "file", question: "Is this a file?", cutoffOffset: -0.1 },
+        { id: "off-rule", target: "jsx", question: "Is this an element?", cutoffOffset: -0.1 },
       ],
     },
     settings: { team: { model: "typesafe/jev-latest", ci: "fail" } },
@@ -58,8 +58,9 @@ const goodRule = defineDecisionRule({
   cutoffOffset: -0.1,
 });
 
-/** @hime5 oxlint-plugin-decision.test.config.good-file-rule */
-const goodFileRule = { ...goodRule, target: "file" };
+/** @hime5 oxlint-plugin-decision.test.config.whole-file */
+const WHOLE_FILE =
+  'rule "a" shows the model the whole file, which needs letTheModelReadTheWholeFile: true';
 
 /** @hime5 oxlint-plugin-decision.test.config.decision-models-only */
 const DECISION_MODELS_ONLY = "model must be a decision model";
@@ -70,13 +71,23 @@ const BAD_ID = "id must be lowercase words joined by hyphens";
 /** @hime5 oxlint-plugin-decision.test.config.bad-configs */
 const badConfigs: readonly (readonly [string, object, string])[] = [
   [
-    "location is configured for a non-file rule",
-    { rules: [{ ...goodRule, location: { question: "Where?", cutoffOffset: -0.1 } }] },
-    "location is supported only for file rules",
+    "a rule asks about the whole file without the option for it",
+    { rules: [{ ...goodRule, target: "file" }] },
+    WHOLE_FILE,
+  ],
+  [
+    "a rule shows the whole file around a match without the option for it",
+    { rules: [{ ...goodRule, context: { scope: "file" } }] },
+    WHOLE_FILE,
+  ],
+  [
+    "a rule turns the option for the whole file off",
+    { rules: [{ ...goodRule, letTheModelReadTheWholeFile: false }] },
+    'at ["letTheModelReadTheWholeFile"]',
   ],
   [
     "a location cutoffOffset is below -0.4",
-    { rules: [{ ...goodFileRule, location: { question: "Where?", cutoffOffset: -0.41 } }] },
+    { rules: [{ ...goodRule, location: { question: "Where?", cutoffOffset: -0.41 } }] },
     'at ["location"]["cutoffOffset"]',
   ],
   [
@@ -86,7 +97,7 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   ],
   [
     "a location cutoffOffset is above 0.1",
-    { rules: [{ ...goodFileRule, location: { question: "Where?", cutoffOffset: 0.11 } }] },
+    { rules: [{ ...goodRule, location: { question: "Where?", cutoffOffset: 0.11 } }] },
     "cutoffOffset must be between -0.4 and 0.1, which keeps the cutoff from 0.9 between 0.5 and 1",
   ],
   [
@@ -101,7 +112,7 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   ],
   [
     "two rules share an id",
-    { rules: [goodRule, { ...goodRule, target: "file", question: "Other?" }] },
+    { rules: [goodRule, { ...goodRule, target: "jsx", question: "Other?" }] },
     'oxlint-plugin-decision: rule id "a" is used more than once',
   ],
   [
@@ -137,12 +148,12 @@ const badConfigs: readonly (readonly [string, object, string])[] = [
   ["a rule asks no model", { rules: [{ ...goodRule, model: [] }] }, 'at ["model"]'],
   [
     "a location question is empty",
-    { rules: [{ ...goodFileRule, location: { question: "" } }] },
+    { rules: [{ ...goodRule, location: { question: "" } }] },
     'at ["location"]["question"]',
   ],
   [
     "a location has an unknown field",
-    { rules: [{ ...goodFileRule, location: { question: "Where?", line: 1 } }] },
+    { rules: [{ ...goodRule, location: { question: "Where?", line: 1 } }] },
     'at ["location"]["line"]',
   ],
   [

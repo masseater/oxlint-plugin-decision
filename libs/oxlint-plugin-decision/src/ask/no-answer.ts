@@ -19,6 +19,7 @@ interface UnusableAnswer {
 interface Causes {
   readonly busy: RefusedRequest;
   readonly crash: Told;
+  readonly "exceeds-window": UnusableAnswer;
   readonly "invalid-answer": UnusableAnswer;
   readonly "invalid-response": Told;
   readonly network: Told;
@@ -62,9 +63,13 @@ export const noAnswerReason = ({ cause }: NoAnswer): string =>
       rejected: httpReason,
       "too-long": httpReason,
       unauthorized: httpReason,
+      "exceeds-window": ({ model }) => `${model} cannot read this much code at once`,
       refusal: ({ model }) => `${model} refused to answer`,
       "invalid-answer": ({ model }) => `${model} gave no valid answer`,
     }),
   );
+
+export const isTooLong = ({ cause }: NoAnswer): boolean =>
+  cause.kind === "exceeds-window" || cause.kind === "too-long";
 
 export const isOutOfBudget = ({ cause }: NoAnswer): boolean => cause.kind === "out-of-budget";

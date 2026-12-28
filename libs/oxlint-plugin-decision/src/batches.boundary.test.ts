@@ -29,51 +29,45 @@ const CLEF = { ...SMALL, model: "cloudflare/@cf/cloudflare/clef-flash" };
 const CASES = [
   { ...JEV, name: "64 questions of a file", calls: 64, sent: "64" },
   { ...JEV, name: "65 questions of a file", calls: 65, sent: "64 1" },
-  { ...JEV, name: "80,000 characters of code", calls: 2, callChars: 40_000, sent: "2" },
-  { ...JEV, name: "80,002 characters of code", calls: 2, callChars: 40_001, sent: "1 1" },
+  { ...JEV, name: "126,000 bytes of code", calls: 2, callChars: 63_000, sent: "2" },
+  { ...JEV, name: "130,000 bytes of code", calls: 2, callChars: 65_000, sent: "1 1" },
   {
     ...JEV,
-    name: "80,000 characters of code and of the source around it",
+    name: "100,000 bytes of code and of the source around it",
     calls: 2,
-    callChars: 30_000,
+    callChars: 50_000,
     context: { scope: "lines", before: 0, after: 0 },
     sent: "1 1",
   },
-  { ...JEV, name: "one call of 80,001 characters", callChars: 80_001, sent: "1" },
+  { ...JEV, name: "no call of 128,001 bytes", callChars: 128_001, sent: "" },
   {
     ...JEV,
-    name: "65 questions of a file that is sent whole and has more than 80,000 characters",
+    name: "65 questions next to a file of 100,000 bytes",
     calls: 65,
-    restChars: 80_000,
+    restChars: 100_000,
     context: { scope: "file" },
     sent: "64 1",
   },
   {
     ...JEV,
-    name: "80,000 characters of code next to a file of more than 80,000 characters",
-    calls: 3,
-    callChars: 40_000,
-    context: { scope: "file" },
-    sent: "2 1",
-  },
-  {
-    ...JEV,
-    name: "a little less than 160,000 characters of code and questions",
-    callChars: 38_000,
+    name: "120,000 bytes of code and questions",
+    callChars: 30_000,
     rules: 2,
-    questionChars: 60_000,
+    questionChars: 45_000,
     sent: "2",
   },
   {
     ...JEV,
-    name: "a little more than 160,000 characters of code and questions",
-    callChars: 41_000,
+    name: "140,000 bytes of code and questions",
+    callChars: 30_000,
     rules: 2,
-    questionChars: 60_000,
+    questionChars: 55_000,
     sent: "1 1",
   },
   { ...CLEF, name: "64 questions about one call", rules: 64, sent: "64" },
   { ...CLEF, name: "65 questions about one call", rules: 65, sent: "64 1" },
+  { ...CLEF, name: "one call of 48,000 bytes", callChars: 48_000, sent: "1" },
+  { ...CLEF, name: "no call of 49,153 bytes", callChars: 49_153, sent: "" },
 ] as const;
 
 const callOf = (index: number, chars: number): string => {
@@ -91,10 +85,11 @@ const inBatches = Effect.fn(function* test(one: (typeof CASES)[number]) {
   const rules = Arr.makeBy(one.rules, (index) => ({
     ...LOG_RULE,
     id: `rule-${String(index)}`,
+    letTheModelReadTheWholeFile: true,
     context: one.context,
     question: Str.padEnd(one.questionChars, "?")(`Rule ${String(index)}`),
   }));
-  const setup = { model: one.model, maxSnippetChars: 100_000, timeoutMs: 60_000, rules };
+  const setup = { model: one.model, timeoutMs: 60_000, rules };
   const run = yield* lintOnce({ files: { "a.js": source }, setup, env });
   const received = yield* requests;
   const sizes = pipe(
@@ -134,7 +129,7 @@ const atTheSameTime = Effect.fn(function* test() {
 /** @hime5 oxlint-plugin-decision.test.batches.large */
 const LARGE = [
   { model: JEV.model, calls: 4000, callChars: 25 },
-  { model: CLEF.model, calls: 2000, callChars: 25 },
+  { model: CLEF.model, calls: 1500, callChars: 25 },
 ] as const;
 
 const inLittleMemory = Effect.fn(function* test({
@@ -146,9 +141,8 @@ const inLittleMemory = Effect.fn(function* test({
   const lines = Arr.makeBy(calls, (index) => `${callOf(index, callChars)};\n`);
   const setup = {
     model,
-    maxSnippetChars: 200_000,
     timeoutMs: 60_000,
-    rules: [{ ...LOG_RULE, context: { scope: "file" } }],
+    rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } }],
   };
   const run = yield* lintOnce({
     files: { "a.js": pipe(lines, Arr.join("")) },

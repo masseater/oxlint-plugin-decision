@@ -88,6 +88,7 @@ const EVERY_QUESTION = {
     {
       id: "logs",
       target: "file",
+      letTheModelReadTheWholeFile: true,
       question: "Does this file log?",
       location: { question: "Select the line that logs." },
     },

@@ -113,6 +113,60 @@ const withComment = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.selection.statements */
+const STATEMENTS = `"use strict";
+import { one } from "./one.js";
+import type { Two } from "./two.js";
+export * from "./three.js";
+export { one };
+;
+export const four = () => 4;
+class Five {}
+interface Six { readonly six: 6 }
+export type Seven = 7;
+enum Eight { One }
+namespace Nine { export const nine = 9; }
+export default function ten() {}
+if (one) { four(); }
+`;
+
+/** @hime5 oxlint-plugin-decision.test.selection.asked-statements */
+const ASKED_STATEMENTS: readonly string[] = [
+  "class Five {}",
+  "enum Eight { One }",
+  "export const four = () => 4;",
+  "export default function ten() {}",
+  "export type Seven = 7;",
+  "if (one) { four(); }",
+  "interface Six { readonly six: 6 }",
+  "namespace Nine { export const nine = 9; }",
+];
+
+/** @hime5 oxlint-plugin-decision.test.selection.statement-rule */
+const STATEMENT_RULE = { id: "any-statement", question: "Does this code log?" };
+
+const byStatement = Effect.fn(function* test() {
+  const { run, snippets } = yield* snippetsSent("statements.ts", STATEMENTS, STATEMENT_RULE);
+  strictEqual(run.exit, "passed", outputOf(run));
+  deepStrictEqual(snippets, ASKED_STATEMENTS);
+});
+
+const byStatementName = Effect.fn(function* test() {
+  const rule = defineDecisionRule({
+    ...STATEMENT_RULE,
+    select: (_node, { name = "" }): boolean =>
+      ["four", "Five", "Six", "Seven", "Eight", "Nine", "ten"].includes(name),
+  });
+  const { snippets } = yield* snippetsSent("statements.ts", STATEMENTS, rule);
+  deepStrictEqual(
+    snippets,
+    pipe(
+      ASKED_STATEMENTS,
+      Arr.filter((code) => code !== "if (one) { four(); }"),
+    ),
+  );
+});
+
 const refusesNonFunction = Effect.fn(function* test() {
   const run = yield* lintOnce({
     files: { "pass.js": "ok();\n" },
@@ -130,6 +184,10 @@ layer(nodeServices, { excludeTestServices: true })("choosing what to ask about",
   it.effect("asks only about calls the selector picks from the AST", byCallee);
 
   it.effect("asks only about elements the selector picks by tag", byElement);
+
+  it.effect("asks about each statement of the file without a target", byStatement);
+
+  it.effect("tells the selector the name that a statement declares", byStatementName);
 
   it.effect("sends the comment above a match and skips matches without one", withComment);
 

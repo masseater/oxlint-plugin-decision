@@ -2,7 +2,7 @@ import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { explanationsIn } from "@r_masseater/oxlint-trial/explanations";
-import { findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
+import { outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, yes } from "@r_masseater/oxlint-trial/replies";
@@ -18,7 +18,6 @@ const IN_CODE = {
   name: "team",
   ci: "off",
   model: "typesafe/jev-1.14.0",
-  maxSnippetChars: 4000,
   explain: false,
   rules: [LOG_RULE],
 };
@@ -27,7 +26,6 @@ const IN_CODE = {
 const OF_THE_PROJECT = {
   ci: "skip",
   model: "typesafe/jev-latest",
-  maxSnippetChars: 5,
   explain: "json",
 };
 
@@ -49,7 +47,7 @@ const overridesTheCode = Effect.fn(function* test() {
   const asked = yield* askedWith({ team: OF_THE_PROJECT }, "true");
   deepStrictEqual(asked, {
     explained: 1,
-    sent: [{ model: "jev-latest", state: { snippets: { s0: "log(1/* ...truncated */" } } }],
+    sent: [{ model: "jev-latest", state: { snippets: { s0: "log(12345)" } } }],
   });
 });
 
@@ -80,12 +78,6 @@ const REFUSED = [
     settings: { timeoutMs: "1000" },
     reason: "Expected number",
     place: 'at ["timeoutMs"]',
-  },
-  {
-    name: "no character of a snippet",
-    settings: { maxSnippetChars: 0 },
-    reason: "Expected a value greater than or equal to 1",
-    place: 'at ["maxSnippetChars"]',
   },
   {
     name: "an unknown ci",
@@ -129,51 +121,10 @@ const refuses = Effect.fn(function* test({ settings, reason, place }: (typeof RE
   assertInclude(outputOf(run), place);
 });
 
-/** @hime5 oxlint-plugin-decision.test.settings.cuts */
-const CUTS = [
-  { name: "to its first character", chars: 1, source: "log(1)", sent: "l/* ...truncated */" },
-  { name: "that is one longer", chars: 5, source: "log(1)", sent: "log(1/* ...truncated */" },
-  { name: "that is as long, not at all,", chars: 6, source: "log(1)", sent: "log(1)" },
-  {
-    name: "before an emoji that would be split",
-    chars: 6,
-    source: 'log("🐱")',
-    sent: 'log("/* ...truncated */',
-  },
-  {
-    name: "after an emoji that fits",
-    chars: 7,
-    source: 'log("🐱")',
-    sent: 'log("🐱/* ...truncated */',
-  },
-] as const;
-
-const cutsTheSnippet = Effect.fn(function* test({ chars, source, sent }: (typeof CUTS)[number]) {
-  const { env, asked } = yield* fakeProvider(answering(yes));
-  const run = yield* lintOnce({
-    files: { "a.js": source },
-    setup: { ...IN_CODE, maxSnippetChars: chars },
-    env,
-  });
-  const questions = yield* asked;
-  deepStrictEqual(
-    {
-      reported: findingLines(run).length,
-      snippets: pipe(
-        questions,
-        Arr.map(({ snippet }) => snippet),
-      ),
-    },
-    { reported: 1, snippets: [sent] },
-  );
-});
-
 layer(nodeServices, { excludeTestServices: true })("the settings of a project", (it) => {
   it.effect("override the options in the plugin file", overridesTheCode);
 
   it.effect("are read only under the name of the plugin", leavesOthersAlone);
 
   it.effect.each(REFUSED)("stop the run when they have $name", refuses);
-
-  it.effect.each(CUTS)("cut a snippet $name by maxSnippetChars", cutsTheSnippet);
 });

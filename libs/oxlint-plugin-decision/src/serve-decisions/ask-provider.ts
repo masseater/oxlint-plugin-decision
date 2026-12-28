@@ -2,7 +2,7 @@ import { Array as Arr, Duration, Effect, MutableRef, Option, Random, pipe } from
 
 import type { NoAnswer } from "#/ask/index.ts";
 import { nowMs } from "#/now-ms.ts";
-import { sendRequest, stateCharsOf } from "#/providers/index.ts";
+import { sendRequest } from "#/providers/index.ts";
 import type { Troubles } from "#/troubles.ts";
 
 import { InFlight } from "./in-flight.ts";
@@ -43,6 +43,7 @@ type Destination = Parameters<typeof sendRequest>[0];
 export interface RequestToSend extends Destination {
   readonly deadline: number;
   readonly request: Parameters<typeof sendRequest>[1];
+  readonly bytes: number;
   readonly keep: (response: DecisionResponse) => Effect.Effect<void, never, SendServices>;
 }
 
@@ -93,11 +94,12 @@ const pauseAfter = (endpoint: string, failure: SendFailure): void => {
 const send = ({
   keep,
   request,
+  bytes,
   ...destination
 }: RequestToSend): Effect.Effect<DecisionResponse, SendFailure, Services> =>
   InFlight.pipe(
     Effect.flatMap(({ start }) =>
-      sendRequest(destination, request).pipe(Effect.tap(keep), start(stateCharsOf(request.state))),
+      sendRequest(destination, request).pipe(Effect.tap(keep), start(bytes)),
     ),
   );
 

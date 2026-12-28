@@ -37,9 +37,6 @@ const MOST_MS = 90_000;
 /** @hime5 oxlint-plugin-decision.test.resolved-options.default-timeout-ms */
 const DEFAULT_TIMEOUT_MS = 10_000;
 
-/** @hime5 oxlint-plugin-decision.test.resolved-options.default-snippet-chars */
-const DEFAULT_SNIPPET_CHARS = 4000;
-
 /** @hime5 oxlint-plugin-decision.test.resolved-options.decision-models */
 const DECISION_MODELS: readonly string[] = [
   "cloudflare/@cf/cloudflare/clef-flash",
@@ -66,7 +63,6 @@ const OTHER_MODELS: readonly string[] = [
 /** @hime5 oxlint-plugin-decision.test.resolved-options.written */
 interface Written {
   readonly timeoutMs?: number;
-  readonly maxSnippetChars?: number;
   readonly model?: readonly string[];
 }
 
@@ -86,7 +82,6 @@ interface Plan {
 /** @hime5 oxlint-plugin-decision.test.resolved-options.expected */
 interface Expected {
   readonly timeoutMs: number;
-  readonly maxSnippetChars: number;
   readonly rules: readonly (readonly [id: string, models: readonly string[]])[];
 }
 
@@ -105,10 +100,9 @@ const ruleOf = (rule: WrittenRule): DecisionRule => ({
 const resolvedBy = ({ code, settings, rules }: Plan): Expected => {
   const checked = checkedRules(pipe(rules, Arr.map(ruleOf)));
   const optionsFor = optionsFrom(codeSettings(untyped(code)));
-  const { timeoutMs, maxSnippetChars, ruleFor } = optionsFor(settings);
+  const { timeoutMs, ruleFor } = optionsFor(settings);
   return {
     timeoutMs,
-    maxSnippetChars,
     rules: pipe(
       checked,
       Arr.map((rule) => {
@@ -167,7 +161,7 @@ const countArbitrary = integer({ min: ONE, max: MOST_MS });
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.written-arbitrary */
 const writtenArbitrary = record(
-  { timeoutMs: countArbitrary, maxSnippetChars: countArbitrary, model: modelsArbitrary },
+  { timeoutMs: countArbitrary, model: modelsArbitrary },
   { requiredKeys: [] },
 );
 
@@ -206,7 +200,6 @@ oracleProperty<Plan, Expected | typeof REFUSED>({
     const shared = settings.model ?? code.model ?? DEFAULT_MODELS;
     return {
       timeoutMs: settings.timeoutMs ?? code.timeoutMs ?? DEFAULT_TIMEOUT_MS,
-      maxSnippetChars: settings.maxSnippetChars ?? code.maxSnippetChars ?? DEFAULT_SNIPPET_CHARS,
       rules: pipe(
         rules,
         Arr.map(({ id, model }) => [id, onceEach(model ?? shared)] as const),

@@ -7,14 +7,8 @@ import type { Ask } from "#/ask/index.ts";
 /** @hime5 oxlint-plugin-decision.wire.max-questions */
 const MAX_QUESTIONS = 64;
 
-/** @hime5 oxlint-plugin-decision.wire.max-state-chars */
-const MAX_STATE_CHARS = 80_000;
-
-/** @hime5 oxlint-plugin-decision.wire.max-request-chars */
-const MAX_REQUEST_CHARS = 160_000;
-
-/** @hime5 oxlint-plugin-decision.wire.one */
-const ONE = 1;
+/** @hime5 oxlint-plugin-decision.wire.fewest-bytes-per-token */
+const FEWEST_BYTES_PER_TOKEN = 2;
 
 /** @hime5 oxlint-plugin-decision.wire.no-context */
 const NO_CONTEXT = "-";
@@ -32,6 +26,8 @@ export interface WireRequest {
 export interface Wire<Asked extends Ask = Ask> {
   readonly request: WireRequest;
   readonly asked: Readonly<Record<string, Asked>>;
+  readonly bytes: number;
+  readonly fits: boolean;
 }
 
 /** @hime5 oxlint-plugin-decision.wire.refs-by-text */
@@ -112,7 +108,10 @@ const namedAsks = <Asked extends Ask>(
   );
 };
 
-const wireOf = <Asked extends Ask>(model: string, asks: readonly Asked[]): Wire<Asked> => {
+const wireOf = <Asked extends Ask>(
+  model: string,
+  asks: readonly Asked[],
+): Pick<Wire<Asked>, "asked" | "request"> => {
   const sources = sourcesOf(asks);
   const named = namedAsks(asks, sources);
   return {
@@ -138,87 +137,50 @@ const wireOf = <Asked extends Ask>(model: string, asks: readonly Asked[]): Wire<
 
 interface Load<Asked extends Ask> {
   readonly asks: readonly Asked[];
-  readonly snippets: ReadonlySet<string>;
-  readonly contexts: ReadonlySet<string>;
-  readonly snippetChars: number;
-  readonly contextChars: number;
-  readonly questionChars: number;
+  readonly texts: ReadonlySet<string>;
+  readonly bytes: number;
 }
 
-const freshIn = (known: ReadonlySet<string>, texts: readonly string[]): readonly string[] =>
-  pipe(
-    texts,
-    Arr.filter((text) => !known.has(text)),
-  );
-
-const charsIn = (texts: readonly string[]): number =>
-  pipe(
-    texts,
-    Arr.map((text) => text.length),
-    Num.sumAll,
-  );
-
-const isLongText = ({ length }: string): boolean => length > MAX_STATE_CHARS;
-
-const isOneLongText = (texts: ReadonlySet<string>): boolean =>
-  texts.size === ONE && pipe([...texts], Arr.every(isLongText));
-
-export const sharesLongContext = (asks: readonly Ask[]): boolean =>
-  isOneLongText(new Set(contextsIn(asks)));
-
-export const stateCharsOf = ({ snippets, contexts = {} }: WireRequest["state"]): number =>
-  charsIn(Rec.values(snippets)) + charsIn(Rec.values(contexts));
+const bytesIn = (value: unknown): number => new TextEncoder().encode(toJson(value)).length;
 
 const loadWith = <Asked extends Ask>(load: Load<Asked>, ask: Asked): Load<Asked> => {
-  const snippets = freshIn(load.snippets, [ask.snippet]);
-  const contexts = freshIn(load.contexts, contextsIn([ask]));
+  const fresh = pipe(
+    [
+      `snippet ${ask.snippet}`,
+      ...pipe(
+        contextsIn([ask]),
+        Arr.map((text) => `context ${text}`),
+      ),
+    ],
+    Arr.filter((text) => !load.texts.has(text)),
+  );
   return {
     asks: Arr.append(load.asks, ask),
-    snippets: new Set([...load.snippets, ...snippets]),
-    contexts: new Set([...load.contexts, ...contexts]),
-    snippetChars: load.snippetChars + charsIn(snippets),
-    contextChars: load.contextChars + charsIn(contexts),
-    questionChars: load.questionChars + toJson(questionAt(ask)).length,
+    texts: new Set([...load.texts, ...fresh]),
+    bytes: Num.sumAll([load.bytes, bytesIn(questionAt(ask)), ...pipe(fresh, Arr.map(bytesIn))]),
   };
 };
 
-const splittableStateChars = ({ contexts, snippetChars, contextChars }: Load<Ask>): number => {
-  if (isOneLongText(contexts)) {
-    return snippetChars;
-  }
-  return snippetChars + contextChars;
-};
+const isOverfull = (load: Load<Ask>, maxBytes: number): boolean =>
+  load.asks.length > MAX_QUESTIONS || load.bytes > maxBytes;
 
-const isOverfull = (load: Load<Ask>): boolean => {
-  const stateChars = splittableStateChars(load);
-  return (
-    load.asks.length > MAX_QUESTIONS ||
-    stateChars > MAX_STATE_CHARS ||
-    stateChars + load.questionChars > MAX_REQUEST_CHARS
-  );
-};
-
-const packed = <Asked extends Ask>(asks: readonly Asked[]): readonly (readonly Asked[])[] => {
-  const empty: Load<Asked> = {
-    asks: [],
-    snippets: new Set(),
-    contexts: new Set(),
-    snippetChars: 0,
-    contextChars: 0,
-    questionChars: 0,
-  };
-  const full: (readonly Asked[])[] = [];
+const packed = <Asked extends Ask>(
+  asks: readonly Asked[],
+  maxBytes: number,
+): readonly Load<Asked>[] => {
+  const empty: Load<Asked> = { asks: [], texts: new Set(), bytes: 0 };
+  const full: Load<Asked>[] = [];
   let load = empty;
   for (const ask of asks) {
     const next = loadWith(load, ask);
-    if (isOverfull(next) && Arr.isReadonlyArrayNonEmpty(load.asks)) {
-      full.push(load.asks);
+    if (isOverfull(next, maxBytes) && Arr.isReadonlyArrayNonEmpty(load.asks)) {
+      full.push(load);
       load = loadWith(empty, ask);
     } else {
       load = next;
     }
   }
-  return pipe([...full, load.asks], Arr.filter(Arr.isReadonlyArrayNonEmpty));
+  return [...full, load];
 };
 
 const bySnippet = <Asked extends Ask>(asks: readonly Asked[]): readonly (readonly Asked[])[] => {
@@ -231,27 +193,38 @@ const bySnippet = <Asked extends Ask>(asks: readonly Asked[]): readonly (readonl
   );
 };
 
-/** @hime5 oxlint-plugin-decision.wire.batches */
-type Batches = <Asked extends Ask>(
+/** @hime5 oxlint-plugin-decision.wire.groups */
+type Groups = <Asked extends Ask>(
   sameSnippet: readonly (readonly Asked[])[],
 ) => readonly (readonly Asked[])[];
 
+/** @hime5 oxlint-plugin-decision.wire.model-window */
+export interface ModelWindow {
+  readonly model: string;
+  readonly tokens: number;
+}
+
 /** @hime5 oxlint-plugin-decision.wire.wires-of */
-type WiresOf = <Asked extends Ask>(model: string, asks: readonly Asked[]) => readonly Wire<Asked>[];
+type WiresOf = <Asked extends Ask>(
+  window: ModelWindow,
+  asks: readonly Asked[],
+) => readonly Wire<Asked>[];
 
 const wiresIn =
-  (batches: Batches): WiresOf =>
-  (model, asks) =>
-    pipe(
-      batches(bySnippet(asks)),
-      Arr.map((some) => wireOf(model, some)),
+  (groups: Groups): WiresOf =>
+  ({ model, tokens }, asks) => {
+    const maxBytes = tokens * FEWEST_BYTES_PER_TOKEN;
+    return pipe(
+      groups(bySnippet(asks)),
+      Arr.flatMap((some) => packed(some, maxBytes)),
+      Arr.map((load) => ({
+        ...wireOf(model, load.asks),
+        bytes: load.bytes,
+        fits: load.bytes <= maxBytes,
+      })),
     );
+  };
 
-export const fileWires = wiresIn((sameSnippet) => packed(Arr.flatten(sameSnippet)));
+export const fileWires = wiresIn((sameSnippet) => [Arr.flatten(sameSnippet)]);
 
-export const snippetWires = wiresIn((sameSnippet) =>
-  pipe(
-    sameSnippet,
-    Arr.flatMap((some) => Arr.chunksOf(some, MAX_QUESTIONS)),
-  ),
-);
+export const snippetWires = wiresIn((sameSnippet) => sameSnippet);

@@ -33,10 +33,10 @@ const BODIES = [
 ] as const;
 
 const warningsIn = ({ stderr }: { readonly stderr: string }): string =>
-  Str.replaceAll(/ \(\S+a\.js\)$/gmu, " (a.js)")(stderr);
+  Str.replaceAll(/ \(first in \S+a\.js\)$/gmu, " (first in a.js)")(stderr);
 
 const warningsAbout = (reason: string): string =>
-  `oxlint-plugin-decision: ${reason} (a.js)\noxlint-plugin-decision: 1 file has questions without an answer: ${reason}\n`;
+  `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: ${reason} (first in a.js)\n`;
 
 const quotes = Effect.fn(function* test({ status, json, reason }: (typeof BODIES)[number]) {
   const { env, requests } = yield* fakeProvider(replying({ status, json }));
@@ -187,12 +187,18 @@ const gaveUp = Effect.fn(function* test(failure: TooLong) {
   const { length } = yield* requests;
   deepStrictEqual(
     { findings: findingLines(run), requests: length, warnings: warningsIn(run) },
-    { findings: [], requests: 1, warnings: warningsAbout(failure.reason) },
+    {
+      findings: [
+        `a.js:1:1: [logs] ${failure.reason}; split it into parts that the model can read [Error/decision(logs)]`,
+      ],
+      requests: 1,
+      warnings: "",
+    },
   );
 });
 
 layer(nodeServices, { excludeTestServices: true })("a request that is too long by", (it) => {
   it.effect.each(TOO_LONG)("$name is sent in halves", halves);
 
-  it.effect.each(TOO_LONG)("$name fails when it holds one question", gaveUp);
+  it.effect.each(TOO_LONG)("$name is reported when it holds one question", gaveUp);
 });

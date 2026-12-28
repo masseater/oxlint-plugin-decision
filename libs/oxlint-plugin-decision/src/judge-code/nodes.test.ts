@@ -6,7 +6,7 @@ import { constantFrom, nat, record } from "fast-check";
 import { RuleTester } from "oxlint/plugins-dev";
 
 import type { ResolvedRule, SyntaxNode } from "./match.ts";
-import { TARGET_NODE_TYPES, reportLocOf, snippetNodeFor, textOf } from "./nodes.ts";
+import { TARGET_NODE_TYPES, matchedNodes, reportLocOf, snippetNodeFor, textOf } from "./nodes.ts";
 
 type Target = ResolvedRule["target"];
 
@@ -36,6 +36,7 @@ const BLOCKS = {
   function: ["function held() {", "}"],
   call: ["run(", "1,", ")"],
   jsx: ["<p>", "text", "</p>;"],
+  statement: ["const held = [", "1,", "];"],
   file: ["run();", "// end"],
 } as const satisfies Readonly<Record<Target, readonly string[]>>;
 
@@ -153,6 +154,7 @@ const underlinedOf = (plan: Placed): Location => {
   const [first] = BLOCKS[target];
   switch (target) {
     case "function":
+    case "statement":
     case "jsx": {
       return spanOf(line, column, first.length);
     }
@@ -199,7 +201,7 @@ oracleProperty<Placed, Location>({
   owns: ["src/judge-code/nodes.ts#reportLocOf"],
   law: {
     statement:
-      "A finding underlines the first line of a function, line 1 of a file, the opening tag of a JSX element and the whole of a call.",
+      "A finding underlines the first line of a function or a statement, line 1 of a file, the opening tag of a JSX element and the whole of a call.",
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "Lines that end with one of the line terminators of JavaScript.",
   },
@@ -215,10 +217,13 @@ oracleProperty<Placed, Location>({
   },
   model: underlinedOf,
   driver: (plan, observe) => {
-    const [loc] = readNodes(codeOf(plan), TARGET_NODE_TYPES[plan.target], (context, node) =>
-      reportLocOf(context, node, plan.target),
+    const [locs] = readNodes(codeOf(plan), TARGET_NODE_TYPES[plan.target], (context, node) =>
+      pipe(
+        matchedNodes(plan.target, node),
+        Arr.map((matched) => reportLocOf(context, matched, plan.target)),
+      ),
     );
-    observe("loc", loc);
+    observe("loc", pipe(locs ?? [], Arr.head, Option.getOrUndefined));
   },
   check: (_plan, observations, loc) =>
     differs("loc", "underlined text", valueAt(observations, "loc"), loc) ?? pass,

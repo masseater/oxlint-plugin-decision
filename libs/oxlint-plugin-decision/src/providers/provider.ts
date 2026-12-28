@@ -25,6 +25,7 @@ export interface DecisionProvider {
   readonly models: Schema.Codec<string>;
   readonly modelsText: string;
   readonly endpoint: Config.Config<string>;
+  readonly windowTokens: (model: string) => number;
   readonly wires: typeof fileWires;
   readonly call: (
     route: Route,

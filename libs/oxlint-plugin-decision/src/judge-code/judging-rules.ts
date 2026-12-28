@@ -1,25 +1,27 @@
 import type { CreateOnceRule, VisitorWithHooks } from "@oxlint/plugins";
 import { Array as Arr, Function as Fn, Record as Rec, pipe } from "effect";
 
-import { ruleOptionsSchema } from "#/options/index.ts";
+import { DEFAULT_TARGET, ruleOptionsSchema } from "#/options/index.ts";
 
 import { isSwitchedOff, unsetEnvOf } from "./environment.ts";
 import { fileBatch } from "./file-batch.ts";
 import type { DecisionRule, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { MESSAGES } from "./messages.ts";
-import { TARGET_NODE_TYPES } from "./nodes.ts";
+import { TARGET_NODE_TYPES, matchedNodes } from "./nodes.ts";
 
 type FileBatch = ReturnType<typeof fileBatch>;
 
 const visitorFor =
   (batch: FileBatch, rule: DecisionRule): CreateOnceRule["createOnce"] =>
   (context): VisitorWithHooks => {
-    const { env = [], target } = rule;
+    const { env = [], target = DEFAULT_TARGET } = rule;
     if (isSwitchedOff() || Arr.isReadonlyArrayNonEmpty(unsetEnvOf(env))) {
       return {};
     }
     const collect = (node: SyntaxNode): void => {
-      batch.collect(rule, node);
+      for (const matched of matchedNodes(target, node)) {
+        batch.collect(rule, matched);
+      }
     };
     const nodeTypes: readonly string[] = TARGET_NODE_TYPES[target];
     const collecting = pipe(

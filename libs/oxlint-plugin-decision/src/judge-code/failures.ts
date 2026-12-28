@@ -1,17 +1,16 @@
 import type { Context, Location } from "@oxlint/plugins";
-import { Array as Arr, Record as Rec } from "effect";
+import { Array as Arr, Record as Rec, pipe } from "effect";
 
-import { isOutOfBudget, noAnswerReason } from "#/ask/index.ts";
+import { isOutOfBudget, isTooLong, noAnswerReason } from "#/ask/index.ts";
 import type { NoAnswer } from "#/ask/index.ts";
 import { warnOnce } from "#/notices.ts";
 
 import type { Match } from "./match.ts";
 import type { MESSAGES } from "./messages.ts";
-import { countUnansweredFile } from "./unanswered-files.ts";
 
 /** @hime5 oxlint-plugin-decision.failures.failure */
 export interface Failure {
-  readonly messageId: Exclude<keyof typeof MESSAGES, "yes">;
+  readonly messageId: Exclude<keyof typeof MESSAGES, "tooLong" | "yes">;
   readonly match: Match;
   readonly noAnswer: NoAnswer;
 }
@@ -45,20 +44,39 @@ const failInCi = ({ messageId, match, noAnswer }: Failure, same: readonly Failur
   }
 };
 
+/** @hime5 oxlint-plugin-decision.failures.warnings */
+const WARNINGS = {
+  unanswered: "the decision model did not answer about some code, so it passes",
+  unlocated:
+    "the decision model did not answer where a violation is, so it is reported where the code starts",
+} as const satisfies Readonly<Record<Failure["messageId"], string>>;
+
 const warnAbout = (filename: string, { messageId, noAnswer }: Failure): void => {
-  const reason = noAnswerReason(noAnswer);
-  warnOnce(reason, `${reason} (${filename})`);
-  if (messageId === "unanswered") {
-    countUnansweredFile(reason, filename);
-  }
+  const warning = `${WARNINGS[messageId]}: ${noAnswerReason(noAnswer)}`;
+  warnOnce(warning, `${warning} (first in ${filename})`);
+};
+
+const reportTooLong = ({ match, noAnswer }: Failure): void => {
+  const { reporter, loc, rule } = match;
+  const data = { id: rule.id, reason: noAnswerReason(noAnswer) };
+  reporter.report({ loc, messageId: "tooLong", data });
 };
 
 export const reportFailures = (
   { fails, filename }: JudgedFile,
   failures: readonly Failure[],
 ): void => {
-  const bySameReason = Arr.groupBy(
+  for (const failure of pipe(
     failures,
+    Arr.filter(({ noAnswer }) => isTooLong(noAnswer)),
+  )) {
+    reportTooLong(failure);
+  }
+  const bySameReason = Arr.groupBy(
+    pipe(
+      failures,
+      Arr.filter(({ noAnswer }) => !isTooLong(noAnswer)),
+    ),
     ({ messageId, noAnswer }) => `${messageId} ${noAnswerReason(noAnswer)}`,
   );
   for (const same of Rec.values(bySameReason)) {

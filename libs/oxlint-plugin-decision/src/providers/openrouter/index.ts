@@ -14,6 +14,9 @@ const VENDOR_MODEL = /^~?[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._:-]*$/u;
 /** @hime5 oxlint-plugin-decision.openrouter.jev-model */
 const JEV = /^~?typesafe\/jev-/u;
 
+/** @hime5 oxlint-plugin-decision.openrouter.window-tokens */
+const WINDOW_TOKENS = 64_000;
+
 /** @hime5 oxlint-plugin-decision.openrouter.provider */
 export const openrouter = {
   name: "openrouter",
@@ -26,11 +29,12 @@ export const openrouter = {
     env: "OPENROUTER_BASE_URL",
     fallback: "https://openrouter.ai/api/v1",
   }),
-  wires: (model, asks) => {
-    if (JEV.test(model)) {
-      return fileWires(model, asks);
+  windowTokens: () => WINDOW_TOKENS,
+  wires: (window, asks) => {
+    if (JEV.test(window.model)) {
+      return fileWires(window, asks);
     }
-    return snippetWires(model, asks);
+    return snippetWires(window, asks);
   },
   call: bareCall({ tokenEnv: API_KEY, path: "/decisions" }),
 } as const satisfies DecisionProvider;

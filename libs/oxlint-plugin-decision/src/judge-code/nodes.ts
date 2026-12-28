@@ -1,5 +1,5 @@
 import type { Context, Location } from "@oxlint/plugins";
-import { Match, Option, String as Str } from "effect";
+import { Array as Arr, Match, Option, Predicate, String as Str, pipe } from "effect";
 
 import type { ResolvedRule, SyntaxNode } from "./match.ts";
 
@@ -16,8 +16,37 @@ export const TARGET_NODE_TYPES = {
   function: FUNCTION_TYPES,
   call: ["CallExpression"],
   jsx: ["JSXElement"],
+  statement: ["Program"],
   file: ["Program"],
 } as const satisfies Readonly<Record<Target, readonly SyntaxNode["type"][]>>;
+
+const holdsCode = (statement: SyntaxNode): boolean =>
+  Match.value(statement).pipe(
+    Match.when({ type: "ExportNamedDeclaration" }, ({ declaration }) =>
+      Predicate.isNotNull(declaration),
+    ),
+    Match.when({ type: "ExpressionStatement" }, (expression) => !("directive" in expression)),
+    Match.when(
+      {
+        type: Match.is(
+          "EmptyStatement",
+          "ExportAllDeclaration",
+          "ImportDeclaration",
+          "TSImportEqualsDeclaration",
+          "TSNamespaceExportDeclaration",
+        ),
+      },
+      () => false,
+    ),
+    Match.orElse(() => true),
+  );
+
+export const matchedNodes = (target: Target, node: SyntaxNode): readonly SyntaxNode[] => {
+  if (target === "statement" && node.type === "Program") {
+    return pipe(node.body, Arr.filter(holdsCode));
+  }
+  return [node];
+};
 
 /** @hime5 oxlint-plugin-decision.nodes.holder */
 interface Holder {
@@ -47,6 +76,26 @@ const nameNodeOf = (node: SyntaxNode): Option.Option<SyntaxNode> =>
       Option.some(call.callee),
     ),
     Match.when({ type: "JSXElement" }, (element) => Option.some(element.openingElement.name)),
+    Match.when(
+      { type: Match.is("ExportNamedDeclaration", "ExportDefaultDeclaration") },
+      ({ declaration }) => Option.flatMap(Option.fromNullishOr(declaration), nameNodeOf),
+    ),
+    Match.when({ type: "VariableDeclaration" }, ({ declarations }) =>
+      Option.map(Arr.head(declarations), ({ id }) => id),
+    ),
+    Match.when(
+      {
+        type: Match.is(
+          "ClassDeclaration",
+          "ClassExpression",
+          "TSEnumDeclaration",
+          "TSInterfaceDeclaration",
+          "TSModuleDeclaration",
+          "TSTypeAliasDeclaration",
+        ),
+      },
+      ({ id }) => Option.fromNullishOr(id),
+    ),
     Match.orElse(() => Option.none<SyntaxNode>()),
   );
 
@@ -98,6 +147,7 @@ const UNDERLINES: Readonly<Record<Target, Underline>> = {
     }
     return node.loc;
   },
+  statement: ({ loc }, text) => firstLineOf(text, loc.start),
   file: (_node, text) => firstLineOf(text, { line: 1, column: 0 }),
 };
 

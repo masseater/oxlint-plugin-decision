@@ -109,28 +109,28 @@ const CASES = [
     sent: IN_FUNCTION,
   },
   {
-    name: "the whole file outside every function",
+    name: "the statement outside every function",
     source: OUTSIDE,
     context: { scope: "enclosing", kind: "function" },
-    sent: OUTSIDE,
+    sent: "log(1);",
   },
   {
-    name: "the whole file outside every class",
+    name: "the statement outside every class",
     source: OUTSIDE,
     context: { scope: "enclosing", kind: "class" },
-    sent: OUTSIDE,
+    sent: "log(1);",
   },
   {
-    name: "the whole file outside every block",
+    name: "the statement outside every block",
     source: OUTSIDE,
     context: { scope: "enclosing", kind: "block" },
-    sent: OUTSIDE,
+    sent: "log(1);",
   },
 ] as const;
 
 const statesFor = Effect.fn(function* statesFor(source: string, rule: object) {
   const { env, requests } = yield* fakeProvider(answering(no));
-  const setup = { maxSnippetChars: 20_000, rules: [{ ...LOG_RULE, ...rule }] };
+  const setup = { rules: [{ ...LOG_RULE, ...rule }] };
   const run = yield* lintOnce({ files: { "a.js": source }, setup, env });
   const received = yield* requests;
   const states = pipe(

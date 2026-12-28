@@ -5,7 +5,7 @@ description: Use when a project that lints with Oxlint or `vp lint` of Vite+ wan
 
 # apply-decision-preset
 
-`@r_masseater/oxlint-plugin-decision-preset` holds rules for the decision plugin that fit most projects. Each rule is a question a decision model answers about a file or a call. The package root exports the rule objects; the subpath `/plugin` is a ready-made Oxlint plugin named `decision-preset`.
+`@r_masseater/oxlint-plugin-decision-preset` holds rules for the decision plugin that fit most projects. Each rule is a question a decision model answers about a statement or a call. The package root exports the rule objects; the subpath `/plugin` is a ready-made Oxlint plugin named `decision-preset`.
 
 ## Setup
 
@@ -29,7 +29,7 @@ export default defineConfig({
 });
 ```
 
-Result: `oxlint` reports `decision-preset(exclusive-status)` on a file that keeps one state in `isLoading`, `isError` and `data` together, and `decision-preset(unnecessary-use-effect)` on a `useEffect` that only copies a prop into state.
+Result: `oxlint` reports `decision-preset(exclusive-status)` on code that keeps one state in `isLoading`, `isError` and `data` together, and `decision-preset(unnecessary-use-effect)` on a `useEffect` that only copies a prop into state.
 
 ## Core Patterns
 

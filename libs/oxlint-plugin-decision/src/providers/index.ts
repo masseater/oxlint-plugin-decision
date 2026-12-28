@@ -7,4 +7,3 @@ export {
   providerNamed,
 } from "./decision-model.ts";
 export { sendRequest } from "./send-request.ts";
-export { sharesLongContext, stateCharsOf } from "./wire.ts";

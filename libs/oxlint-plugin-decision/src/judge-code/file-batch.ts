@@ -5,7 +5,7 @@ import { judgeFile } from "./judge-file.ts";
 import type { Part } from "./judge-file.ts";
 import type { DecisionRule, Match, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { isSelected, reportLocOf } from "./nodes.ts";
-import { sourceOf, truncateSnippet } from "./snippet.ts";
+import { sourceOf } from "./snippet.ts";
 
 /** @hime5 oxlint-plugin-decision.file-batch.open-batch */
 interface OpenBatch {
@@ -30,19 +30,13 @@ interface FileBatch {
   readonly drop: () => void;
 }
 
-const matchOf = (
-  { reporter, rule }: Part,
-  node: SyntaxNode,
-  maxSnippetChars: number,
-): Option.Option<Match> =>
+const matchOf = ({ reporter, rule }: Part, node: SyntaxNode): Option.Option<Match> =>
   sourceOf(reporter, node, rule.context).pipe(
     Option.map((source) => ({
       ...source,
-      snippet: truncateSnippet(source.snippet, maxSnippetChars),
       rule,
       reporter,
       loc: reportLocOf(reporter, node, rule.target),
-      location: rule.location.pipe(Option.filter(() => source.snippet.length <= maxSnippetChars)),
     })),
   );
 
@@ -76,7 +70,7 @@ export const fileBatch = (
       if (batch.kind === "open") {
         const found = Option.fromUndefinedOr(batch.parts.get(rule.id)).pipe(
           Option.filter((part) => isSelected(part.reporter, node, part.rule)),
-          Option.flatMap((part) => matchOf(part, node, batch.options.maxSnippetChars)),
+          Option.flatMap((part) => matchOf(part, node)),
         );
         batch.matches.push(...Option.toArray(found));
       }

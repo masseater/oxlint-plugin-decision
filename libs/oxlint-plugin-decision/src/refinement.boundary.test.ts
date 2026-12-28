@@ -75,7 +75,7 @@ const refines = Effect.fn(function* test() {
     Arr.map(({ state }) => state),
     Arr.dedupe,
   );
-  deepStrictEqual({ states: states.length }, { states: 1 });
+  deepStrictEqual({ states: states.length }, { states: 2 });
   const second = yield* lintFile;
   deepStrictEqual(second.findings, first.findings);
   deepStrictEqual(second.seen, first.seen);
@@ -177,7 +177,12 @@ const sharesTheTime = Effect.fn(function* test() {
   });
   const { run, seen } = yield* lintFile;
   deepStrictEqual(seen, { line: 1, reported: 1, requests: 2 });
-  assertTrue(/^oxlint-plugin-decision: timeout \(\S+\)\n$/u.test(run.stderr), run.stderr);
+  assertTrue(
+    /^oxlint-plugin-decision: the decision model did not answer where [^:]+: timeout \(first in \S+\)\n$/u.test(
+      run.stderr,
+    ),
+    run.stderr,
+  );
 });
 
 /** @hime5 oxlint-plugin-decision.test.refinement.missing-once */

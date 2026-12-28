@@ -15,6 +15,7 @@ export type SyntaxNode = Parameters<NonNullable<ResolvedRule["select"]>>[0];
 /** @hime5 oxlint-plugin-decision.match.source */
 export interface Source {
   readonly snippet: string;
+  readonly start: Location["start"];
   readonly context?: string;
 }
 
@@ -23,5 +24,4 @@ export interface Match extends Source {
   readonly rule: ResolvedRule;
   readonly reporter: Context;
   readonly loc: Location;
-  readonly location: ResolvedRule["location"];
 }

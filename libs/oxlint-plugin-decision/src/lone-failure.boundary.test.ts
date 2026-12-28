@@ -1,7 +1,7 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
-import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
+import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lint, lintOnce, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { yes, answering, replying, yesIf } from "@r_masseater/oxlint-trial/replies";
@@ -255,17 +255,21 @@ const LONG_FILE = pipe(
 );
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.about-the-file */
-const ABOUT_THE_FILE = { rules: [{ ...LOG_RULE, context: { scope: "file" } }] };
+const ABOUT_THE_FILE = {
+  rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } }],
+};
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.long-files */
 const LONG_FILES = [
-  { name: "is given up when no part of it fits", fits: 0, findings: 0, requests: 2 },
-  { name: "is asked about in parts that fit", fits: 20, findings: 40, requests: 4 },
+  { name: "is reported when no part of it fits", fits: 0, tooLong: 40, requests: 2 },
+  { name: "is asked about in parts that fit", fits: 20, tooLong: 0, requests: 4 },
 ] as const;
+
+const isTooLong = Str.includes("split it into parts");
 
 const longFile = Effect.fn(function* test({
   fits,
-  findings,
+  tooLong: unread,
   requests: sent,
 }: (typeof LONG_FILES)[number]) {
   const { env, requests } = yield* fakeProvider((received) => {
@@ -277,8 +281,12 @@ const longFile = Effect.fn(function* test({
   const run = yield* lintOnce({ files: { "a.js": LONG_FILE }, setup: ABOUT_THE_FILE, env });
   const { length } = yield* requests;
   deepStrictEqual(
-    { findings: placesIn(run).length, requests: length },
-    { findings, requests: sent },
+    {
+      findings: placesIn(run).length,
+      tooLong: pipe(findingLines(run), Arr.filter(isTooLong)).length,
+      requests: length,
+    },
+    { findings: CALLS_IN_LONG_FILE, tooLong: unread, requests: sent },
     outputOf(run),
   );
 });

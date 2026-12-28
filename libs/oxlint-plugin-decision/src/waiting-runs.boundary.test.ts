@@ -71,7 +71,7 @@ const hurriedRun = Effect.fn(function* test() {
   const { run, seen } = yield* lintProject;
   yield* waiting.kill;
   deepStrictEqual(seen, { findings: 2, asked: 3 });
-  assertInclude(run.stderr, "3 files have questions without an answer: timeout");
+  assertInclude(run.stderr, "did not answer about some code, so it passes: timeout");
 });
 
 const sharedAnswer = Effect.fn(function* test() {

@@ -1,12 +1,12 @@
 import { reasonOf } from "@r_masseater/quinvaro";
-import { Array as Arr, Cause, Effect, Record as Rec, Result, pipe } from "effect";
+import { Array as Arr, Cause, Effect, Predicate, Record as Rec, Result, pipe } from "effect";
 
-import { answerTo } from "#/ask/index.ts";
+import { answerTo, isTooLong } from "#/ask/index.ts";
 import type { KeyedAsk, NoAnswer } from "#/ask/index.ts";
 import { savedOnes, unanswered } from "#/call-worker/index.ts";
 import type { JobsCall, SettledByKey, WorkerReply } from "#/call-worker/index.ts";
 import { nowMs } from "#/now-ms.ts";
-import { providerNamed, sharesLongContext } from "#/providers/index.ts";
+import { providerNamed } from "#/providers/index.ts";
 import { AnswerStore } from "#/saved-answers/index.ts";
 import type { SavedAnswers } from "#/saved-answers/index.ts";
 import { Troubles } from "#/troubles.ts";
@@ -31,7 +31,7 @@ type Settled = SettledByKey[string];
 type AskedById = Readonly<Record<string, KeyedAsk>>;
 
 /** @hime5 oxlint-plugin-decision.settle-jobs.model-asking */
-interface ModelAsking extends Omit<RequestToSend, "keep" | "request"> {
+interface ModelAsking extends Omit<RequestToSend, "bytes" | "keep" | "request"> {
   readonly model: string;
   readonly holdMs: number;
 }
@@ -81,11 +81,17 @@ const keepIn =
       yield* store.save({ cwd, answers: answersIn(settled), done: Rec.keys(settled) });
     });
 
-const isTooLong = ({ kind, cause }: NoAnswer): boolean =>
-  kind === "failed" && cause.kind === "too-long";
-
 const isRefusedAsTooLong = (settled: Settled): boolean =>
   settled.kind !== "answered" && isTooLong(settled);
+
+const sharesContext = (asks: readonly KeyedAsk[]): boolean => {
+  const [context, ...others] = pipe(
+    asks,
+    Arr.map((ask) => ask.context),
+    Arr.dedupe,
+  );
+  return Predicate.isNotUndefined(context) && Arr.isReadonlyArrayEmpty(others);
+};
 
 const inHalves = (asks: readonly KeyedAsk[], askAgain: Settle): Settling =>
   together(Arr.chunksOf(asks, Math.ceil(asks.length / HALVES)), askAgain);
@@ -108,7 +114,7 @@ const giveUp =
     if (!isTooLong(noAnswer) || Arr.isReadonlyArrayEmpty(others)) {
       return giveBack(asking, asks, noAnswer);
     }
-    if (!sharesLongContext(asks)) {
+    if (!sharesContext(asks)) {
       return inHalves(asks, askAgain);
     }
     return Effect.gen(function* tryOne() {
@@ -122,9 +128,15 @@ const giveUp =
 
 const askAll = (asking: ModelAsking, asks: readonly KeyedAsk[]): Settling => {
   const askAgain: Settle = (some) => askAll(asking, some);
-  const wires = providerNamed(asking.provider).wires(asking.model, asks);
-  return together(wires, ({ request, asked }) => {
-    const toSend = { ...asking, request, keep: keepIn(asking, asked) };
+  const { model, provider } = asking;
+  const { windowTokens, wires } = providerNamed(provider);
+  return together(wires({ model, tokens: windowTokens(model) }, asks), (wire) => {
+    const { request, asked, bytes, fits } = wire;
+    if (!fits) {
+      const cause = { kind: "exceeds-window", model } as const;
+      return giveBack(asking, Rec.values(asked), { kind: "failed", cause });
+    }
+    const toSend = { ...asking, request, bytes, keep: keepIn(asking, asked) };
     return Effect.matchEffect(askProvider(toSend), {
       onSuccess: (response) => Effect.succeed(settledBy(asked, response)),
       onFailure: giveUp(asking, Rec.values(asked), askAgain),

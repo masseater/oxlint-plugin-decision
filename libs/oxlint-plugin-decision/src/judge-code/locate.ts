@@ -27,7 +27,7 @@ type Places = ReadonlyMap<Judged, Place>;
 /** @hime5 oxlint-plugin-decision.locate.search */
 interface Search {
   readonly violation: Violation;
-  readonly location: Option.Option.Value<Match["location"]>;
+  readonly location: Option.Option.Value<Match["rule"]["location"]>;
   readonly within: LineRange;
   readonly asked: readonly SettledAsk[];
 }
@@ -42,7 +42,7 @@ interface SearchStep extends Search {
 type Found = readonly [Judged, Place];
 
 const searchFor = (violation: Violation): Option.Option<Search> =>
-  violation.match.location.pipe(
+  violation.match.rule.location.pipe(
     Option.map((location) => ({ violation, location, within: EVERY_LINE, asked: [] })),
   );
 
@@ -91,7 +91,7 @@ const spotOf = (
     onNone: () => placeAt(match.loc),
     onSome: (within) => {
       if (within.start === within.end) {
-        return placeAt(locationOfLine(match.snippet, within.start));
+        return placeAt(locationOfLine(match, within.start));
       }
       return Result.fail(within);
     },

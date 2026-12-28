@@ -1,5 +1,14 @@
 import { baseName, toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Config, Effect, Option, Schema, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  Config,
+  Effect,
+  Option,
+  Record as Rec,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
 
 import { AppContexts } from "#/providers/app-context.ts";
 import { baseUrlFrom } from "#/providers/base-url.ts";
@@ -32,6 +41,14 @@ const ClefModel = Schema.Literals([
   "@cf/cloudflare/clef-flash",
   "@cf/cloudflare/clef-omni",
 ]);
+
+/** @hime5 oxlint-plugin-decision.cloudflare.window-tokens */
+const WINDOW_TOKENS = {
+  "@cf/cloudflare/clef": 65_536,
+  "@cf/cloudflare/clef-2": 65_536,
+  "@cf/cloudflare/clef-flash": 24_576,
+  "@cf/cloudflare/clef-omni": 64_000,
+} as const satisfies Readonly<Record<typeof ClefModel.Type, number>>;
 
 const modelsText = ([first, ...others]: typeof ClefModel.literals): string => {
   const names = pipe(
@@ -74,6 +91,11 @@ export const cloudflare = {
     }),
     account: Config.NonEmptyString(ACCOUNT_ID),
   }).pipe(Config.map(({ api, account }) => `${api}/accounts/${Str.trim(account)}`)),
+  windowTokens: (model) =>
+    Option.getOrElse(
+      Rec.get<string, number>(WINDOW_TOKENS, model),
+      () => WINDOW_TOKENS["@cf/cloudflare/clef-flash"],
+    ),
   wires: snippetWires,
   call: Effect.fn(function* callWorkersAi({ endpoint, cwd }, model) {
     const { token, gateway, collectLog } = yield* settings;

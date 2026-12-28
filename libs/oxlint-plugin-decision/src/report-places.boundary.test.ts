@@ -30,6 +30,12 @@ const TARGETS = [
     marked: '<Card\n  title="Hi"\n>',
   },
   {
+    name: "the first line of a statement",
+    target: "statement",
+    text: 'import "ok";\nexport const names = [\n  "Hi",\n];\n',
+    marked: "export const names = [",
+  },
+  {
     name: "the start of a file with an empty first line",
     target: "file",
     text: "\nconst one = 1;\n",
@@ -47,7 +53,7 @@ const marksItsPlace = Effect.fn(function* test({ target, text, marked }: (typeof
   const { env } = yield* fakeProvider(answering(yes));
   const run = yield* lintOnce({
     files: { "a.jsx": text },
-    setup: { rules: [{ ...LOG_RULE, target }] },
+    setup: { rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, target }] },
     env,
     format: "json",
   });
