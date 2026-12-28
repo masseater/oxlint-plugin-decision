@@ -1,6 +1,6 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
-import { Array as Arr, Option, pipe } from "effect";
+import { Array as Arr, Option, Predicate, Record as Rec, pipe } from "effect";
 import { array, boolean, constant, constantFrom, nat, oneof, record } from "fast-check";
 
 import { noAnswerReason } from "#/ask/index.ts";
@@ -97,13 +97,79 @@ const restsFor = (
   );
 };
 
-const expectedFor = (files: readonly File[]): readonly string[] =>
-  Arr.reduce(timed(files), { asked: [], outcomes: [] }, ({ asked, outcomes }: Seen, file): Seen =>
+const seenIn = (files: readonly TimedFile[]): Seen =>
+  Arr.reduce(files, { asked: [], outcomes: [] }, ({ asked, outcomes }: Seen, file): Seen =>
     Option.match(restsFor(asked, file), {
       onNone: () => ({ asked: [...asked, file], outcomes: [...outcomes, ASKED] }),
       onSome: (reason) => ({ asked, outcomes: [...outcomes, reason] }),
     }),
-  ).outcomes;
+  );
+
+const expectedFor = (files: readonly File[]): readonly string[] => seenIn(timed(files)).outcomes;
+
+/** @hime5 oxlint-plugin-decision.test.late-rests.states */
+const STATES = {
+  resting: "asked nothing after two late files",
+  over: "asked at the moment a rest ends",
+  again: "asked nothing after one more late file",
+} as const;
+
+/** @hime5 oxlint-plugin-decision.test.late-rests.one-ms */
+const ONE_MS = 1;
+
+const stateOf = (
+  files: readonly TimedFile[],
+  file: TimedFile,
+  index: number,
+): readonly string[] => {
+  const { asked } = seenIn(Arr.take(files, index));
+  const isResting = (now: number): boolean => Option.isSome(restsFor(asked, { ...file, now }));
+  if (!isResting(file.now)) {
+    return pipe(
+      Option.liftPredicate(STATES.over, () => isResting(file.now - ONE_MS)),
+      Option.toArray,
+    );
+  }
+  const [last, ...earlier] = pipe(
+    asked,
+    Arr.filter(({ endpoint }) => endpoint === file.endpoint),
+    Arr.reverse,
+  );
+  const restedBefore =
+    Predicate.isNotUndefined(last) &&
+    Option.isSome(restsFor(Arr.reverse(earlier), { ...last, now: last.now - REST_MS }));
+  return [
+    STATES.resting,
+    ...Option.toArray(Option.liftPredicate(STATES.again, () => restedBefore)),
+  ];
+};
+
+const statesIn = (files: readonly File[]): readonly string[] => {
+  const all = timed(files);
+  return pipe(
+    all,
+    Arr.flatMap((file, index) => stateOf(all, file, index)),
+  );
+};
+
+/** @hime5 oxlint-plugin-decision.test.late-rests.two-late */
+const TWO_LATE: readonly File[] = [
+  { endpoint: "one", afterMs: START, late: true },
+  { endpoint: "one", afterMs: START, late: true },
+];
+
+/** @hime5 oxlint-plugin-decision.test.late-rests.at-once */
+const AT_ONCE: File = { endpoint: "one", afterMs: START, late: false };
+
+/** @hime5 oxlint-plugin-decision.test.late-rests.after-the-rest */
+const AFTER_THE_REST: File = { ...AT_ONCE, afterMs: REST_MS };
+
+const thenFiles =
+  (last: readonly File[]) =>
+  (files: readonly File[]): readonly File[] => [
+    ...Arr.take(files, MOST_FILES - last.length),
+    ...last,
+  ];
 
 const valueAt = (observations: readonly Observation[], checkpoint: string): unknown =>
   pipe(
@@ -131,9 +197,28 @@ oracleProperty<readonly File[], readonly string[]>({
   },
   histories: {
     arbitrary: array(fileArbitrary, { maxLength: MOST_FILES, size: "max" }),
+    states: Rec.values(STATES),
+    constructed: [
+      {
+        name: STATES.resting,
+        enters: [STATES.resting],
+        build: thenFiles([AFTER_THE_REST, ...TWO_LATE, AT_ONCE]),
+      },
+      {
+        name: STATES.over,
+        enters: [STATES.over],
+        build: thenFiles([AFTER_THE_REST, ...TWO_LATE, AFTER_THE_REST]),
+      },
+      {
+        name: STATES.again,
+        enters: [STATES.again],
+        build: thenFiles([AFTER_THE_REST, ...TWO_LATE, { ...AFTER_THE_REST, late: true }, AT_ONCE]),
+      },
+    ],
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
   },
+  reached: statesIn,
   model: expectedFor,
   driver: (files, observe) => {
     const rests = makeLateRests();

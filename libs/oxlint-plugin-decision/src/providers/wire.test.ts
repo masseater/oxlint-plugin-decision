@@ -2,7 +2,7 @@ import { groupsOf, toJson } from "@r_masseater/quinvaro";
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Number as Num, Option, Record as Rec, String as Str, pipe } from "effect";
-import { array, boolean, constantFrom, record } from "fast-check";
+import { array, boolean, constant, constantFrom, oneof, record } from "fast-check";
 
 import type { Ask, questionAt } from "#/ask/index.ts";
 
@@ -57,10 +57,16 @@ const SNIPPET_REF = /(?:snippet "|numbered source in state\.snippets\.)(?<ref>\w
 /** @hime5 oxlint-plugin-decision.test.wire.context-ref */
 const CONTEXT_REF = /state\.contexts\.(?<ref>\w+)/u;
 
+/** @hime5 oxlint-plugin-decision.test.wire.planned-text */
+interface PlannedText {
+  readonly letter: string;
+  readonly size: number;
+}
+
 /** @hime5 oxlint-plugin-decision.test.wire.planned-ask */
 interface PlannedAsk {
-  readonly snippet: string;
-  readonly around?: string;
+  readonly snippet: PlannedText;
+  readonly around?: PlannedText;
   readonly question: string;
   readonly located: boolean;
 }
@@ -81,11 +87,13 @@ interface Sent {
   readonly fits: boolean;
 }
 
+const textOf = ({ letter, size }: PlannedText): string => Str.repeat(size)(letter);
+
 const askOf = ({ snippet, around, question, located }: PlannedAsk): Ask => ({
-  snippet,
+  snippet: textOf(snippet),
   ...pipe(
     Option.fromUndefinedOr(around),
-    Option.match({ onNone: () => ({}), onSome: (context) => ({ context }) }),
+    Option.match({ onNone: () => ({}), onSome: (text) => ({ context: textOf(text) }) }),
   ),
   about: Option.match(Option.liftPredicate(located, Boolean), {
     onNone: () => ({ kind: "verdict", question }) as const,
@@ -235,6 +243,111 @@ const wiresOf = ({ asks, perSnippet }: Plan): readonly Wire[] => {
   return fileWires(WINDOW, all);
 };
 
+/** @hime5 oxlint-plugin-decision.test.wire.states */
+const STATES = {
+  fullFile: "64 short questions about a file",
+  overfullFile: "more than 64 short questions about a file",
+  fullSnippet: "64 short questions about a snippet",
+  overfullSnippet: "more than 64 short questions about a snippet",
+  bytes: "a few questions with too much code for one request",
+  alone: "a question that is too long alone",
+  nothing: "no question",
+} as const;
+
+const plannedTextsOf = ({ snippet, around }: PlannedAsk): readonly PlannedText[] => [
+  snippet,
+  ...Option.toArray(Option.fromUndefinedOr(around)),
+];
+
+const isShort = (ask: PlannedAsk): boolean =>
+  ask.question.length < LONG_QUESTION &&
+  pipe(
+    plannedTextsOf(ask),
+    Arr.every(({ size }) => size === SIZES.letter),
+  );
+
+const plannedBytesOf = (asks: readonly PlannedAsk[]): number => {
+  const names = pipe(
+    asks,
+    Arr.flatMap(plannedTextsOf),
+    Arr.map((text) => nameOf(textOf(text))),
+  );
+  return Num.sumAll(pipe(Arr.dedupe(names), Arr.map(textBytesOf)));
+};
+
+const isTooLong = (ask: PlannedAsk): boolean => plannedBytesOf([ask]) > LIMITS.bytes;
+
+const groupsIn = ({ asks, perSnippet }: Plan): readonly (readonly PlannedAsk[])[] => {
+  if (perSnippet) {
+    const groups = Arr.groupBy(asks, (ask) =>
+      pipe(
+        plannedTextsOf(ask),
+        Arr.map(({ letter, size }) => `${letter}${String(size)}`),
+        Arr.join(" "),
+      ),
+    );
+    return Rec.values(groups);
+  }
+  return [asks];
+};
+
+const statesIn = (plan: Plan): readonly string[] => {
+  const { asks, perSnippet } = plan;
+  const short = pipe(groupsIn(plan), Arr.filter(Arr.every(isShort)));
+  const hasFull = pipe(
+    short,
+    Arr.some(({ length }) => length === LIMITS.questions),
+  );
+  const hasOverfull = pipe(
+    short,
+    Arr.some(({ length }) => length > LIMITS.questions),
+  );
+  const hasTooLong = pipe(asks, Arr.some(isTooLong));
+  const entered = {
+    [STATES.fullFile]: hasFull && !perSnippet,
+    [STATES.overfullFile]: hasOverfull && !perSnippet,
+    [STATES.fullSnippet]: hasFull && perSnippet,
+    [STATES.overfullSnippet]: hasOverfull && perSnippet,
+    [STATES.bytes]:
+      !perSnippet &&
+      !hasTooLong &&
+      asks.length <= LIMITS.questions &&
+      plannedBytesOf(asks) > LIMITS.bytes,
+    [STATES.alone]: hasTooLong,
+    [STATES.nothing]: Arr.isReadonlyArrayEmpty(asks),
+  };
+  return Rec.keys(pipe(entered, Rec.filter(Boolean)));
+};
+
+const shortAsks =
+  (count: number, perSnippet: boolean) =>
+  ({ asks }: Plan): Plan => ({
+    perSnippet,
+    asks: Arr.makeBy(count, (index) => ({
+      snippet: { letter: "a", size: SIZES.letter },
+      question: "Is it risky?",
+      located: Option.exists(Arr.get(asks, index), ({ located }) => located),
+    })),
+  });
+
+const fileAsksAbout = (texts: readonly PlannedText[]): Plan => ({
+  perSnippet: false,
+  asks: pipe(
+    texts,
+    Arr.map((snippet) => ({ snippet, question: "Is it risky?", located: false })),
+  ),
+});
+
+/** @hime5 oxlint-plugin-decision.test.wire.about-files */
+const aboutFiles = fileAsksAbout([
+  { letter: "a", size: SIZES.file },
+  { letter: "b", size: SIZES.file },
+  { letter: "c", size: SIZES.file },
+]);
+
+/** @hime5 oxlint-plugin-decision.test.wire.about-long-file */
+const aboutLongFile = fileAsksAbout([{ letter: "a", size: SIZES.long }]);
+
 const valueAt = (observations: readonly Observation[], checkpoint: string): unknown =>
   pipe(
     observations,
@@ -247,7 +360,13 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
 const textArbitrary = record({
   letter: constantFrom(...LETTERS),
   size: constantFrom(...Rec.values(SIZES)),
-}).map(({ letter, size }) => Str.repeat(size)(letter));
+});
+
+/** @hime5 oxlint-plugin-decision.test.wire.short-text-arbitrary */
+const shortTextArbitrary = record({
+  letter: constantFrom(...LETTERS),
+  size: constant(SIZES.letter),
+});
 
 /** @hime5 oxlint-plugin-decision.test.wire.ask-arbitrary */
 const askArbitrary = record(
@@ -258,6 +377,23 @@ const askArbitrary = record(
     located: boolean(),
   },
   { requiredKeys: ["snippet", "question", "located"] },
+);
+
+/** @hime5 oxlint-plugin-decision.test.wire.short-ask-arbitrary */
+const shortAskArbitrary = record(
+  {
+    snippet: shortTextArbitrary,
+    around: shortTextArbitrary,
+    question: constantFrom("Is it risky?", "Is it slow?"),
+    located: boolean(),
+  },
+  { requiredKeys: ["snippet", "question", "located"] },
+);
+
+/** @hime5 oxlint-plugin-decision.test.wire.asks-arbitrary */
+const asksArbitrary = oneof(
+  array(askArbitrary, { maxLength: MOST_ASKS, size: "max" }),
+  array(shortAskArbitrary, { maxLength: MOST_ASKS, size: "max" }),
 );
 
 oracleProperty<Plan, readonly string[]>({
@@ -272,12 +408,51 @@ oracleProperty<Plan, readonly string[]>({
   },
   histories: {
     arbitrary: record({
-      asks: array(askArbitrary, { maxLength: MOST_ASKS, size: "max" }),
+      asks: asksArbitrary,
       perSnippet: boolean(),
     }),
+    states: Rec.values(STATES),
+    constructed: [
+      {
+        name: STATES.fullFile,
+        enters: [STATES.fullFile],
+        build: shortAsks(LIMITS.questions, false),
+      },
+      {
+        name: STATES.overfullFile,
+        enters: [STATES.overfullFile],
+        build: shortAsks(LIMITS.questions + ONE, false),
+      },
+      {
+        name: STATES.fullSnippet,
+        enters: [STATES.fullSnippet],
+        build: shortAsks(LIMITS.questions, true),
+      },
+      {
+        name: STATES.overfullSnippet,
+        enters: [STATES.overfullSnippet],
+        build: shortAsks(LIMITS.questions + ONE, true),
+      },
+      {
+        name: STATES.bytes,
+        enters: [STATES.bytes],
+        build: (): Plan => aboutFiles,
+      },
+      {
+        name: STATES.alone,
+        enters: [STATES.alone],
+        build: ({ perSnippet }): Plan => ({ ...aboutLongFile, perSnippet }),
+      },
+      {
+        name: STATES.nothing,
+        enters: [STATES.nothing],
+        build: ({ perSnippet }): Plan => ({ asks: [], perSnippet }),
+      },
+    ],
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
   },
+  reached: statesIn,
   model: ({ asks }) => {
     const labels = pipe(
       asks,

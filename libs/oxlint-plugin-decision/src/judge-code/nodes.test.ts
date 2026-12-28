@@ -29,7 +29,18 @@ const MOST_LINES = 6;
 const MOST_COLUMNS = 40;
 
 /** @hime5 oxlint-plugin-decision.test.nodes.line-terminators */
-const LINE_TERMINATORS: readonly string[] = ["\n", "\r", "\r\n", "\u2028", "\u2029"];
+const LINE_TERMINATORS = {
+  "line feed": "\n",
+  "carriage return": "\r",
+  "carriage return and line feed": "\r\n",
+  "line separator": "\u2028",
+  "paragraph separator": "\u2029",
+} as const;
+
+type Terminator = keyof typeof LINE_TERMINATORS;
+
+/** @hime5 oxlint-plugin-decision.test.nodes.terminators */
+const TERMINATORS = Struct.keys(LINE_TERMINATORS);
 
 /** @hime5 oxlint-plugin-decision.test.nodes.blocks */
 const BLOCKS = {
@@ -48,7 +59,7 @@ interface Placed {
   readonly target: Target;
   readonly before: number;
   readonly column: number;
-  readonly terminator: string;
+  readonly terminator: Terminator;
 }
 
 /** @hime5 oxlint-plugin-decision.test.nodes.held */
@@ -144,8 +155,9 @@ const spanOf = (line: number, column: number, width: number): Location => ({
 });
 
 const codeOf = ({ target, before, column, terminator }: Placed): string => {
-  const block = pipe(BLOCKS[target], Arr.join(terminator));
-  return `${Str.repeat(before)(`// before${terminator}`)}${Str.repeat(column)(" ")}${block}`;
+  const ending = LINE_TERMINATORS[terminator];
+  const block = pipe(BLOCKS[target], Arr.join(ending));
+  return `${Str.repeat(before)(`// before${ending}`)}${Str.repeat(column)(" ")}${block}`;
 };
 
 const underlinedOf = (plan: Placed): Location => {
@@ -159,7 +171,7 @@ const underlinedOf = (plan: Placed): Location => {
       return spanOf(line, column, first.length);
     }
     case "file": {
-      const [top] = Str.split(codeOf(plan), plan.terminator);
+      const [top] = Str.split(codeOf(plan), LINE_TERMINATORS[plan.terminator]);
       return spanOf(ONE, START, top.length);
     }
     case "call": {
@@ -188,6 +200,10 @@ const sentWith = ({ open, name, value, close }: Held): string => {
   );
 };
 
+const belowState = (target: Target): string => `a ${target} below other lines`;
+
+const endState = (terminator: Terminator): string => `lines that end with a ${terminator}`;
+
 const valueAt = (observations: readonly Observation[], checkpoint: string): unknown =>
   pipe(
     observations,
@@ -210,11 +226,37 @@ oracleProperty<Placed, Location>({
       target: constantFrom(...TARGETS),
       before: nat({ max: MOST_LINES }),
       column: nat({ max: MOST_COLUMNS }),
-      terminator: constantFrom(...LINE_TERMINATORS),
+      terminator: constantFrom(...TERMINATORS),
     }),
+    states: [...pipe(TARGETS, Arr.map(belowState)), ...pipe(TERMINATORS, Arr.map(endState))],
+    constructed: [
+      ...pipe(
+        TARGETS,
+        Arr.map((target) => ({
+          name: belowState(target),
+          enters: [belowState(target)],
+          build: (placed: Placed): Placed => ({ ...placed, target, before: MOST_LINES }),
+        })),
+      ),
+      ...pipe(
+        TERMINATORS,
+        Arr.map((terminator) => ({
+          name: endState(terminator),
+          enters: [endState(terminator)],
+          build: (placed: Placed): Placed => ({ ...placed, terminator }),
+        })),
+      ),
+    ],
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
   },
+  reached: ({ target, before, terminator }) => [
+    ...pipe(
+      Option.liftPredicate(belowState(target), () => before > START),
+      Option.toArray,
+    ),
+    endState(terminator),
+  ],
   model: underlinedOf,
   driver: (plan, observe) => {
     const [locs] = readNodes(codeOf(plan), TARGET_NODE_TYPES[plan.target], (context, node) =>
@@ -238,11 +280,7 @@ oracleProperty<Held, string>({
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "The holders and the nodes listed in this file.",
   },
-  histories: {
-    arbitrary: constantFrom(...NAMED_FUNCTIONS, ...UNNAMED),
-    runs: RUNS,
-    fixedSeeds: FIXED_SEEDS,
-  },
+  histories: [...NAMED_FUNCTIONS, ...UNNAMED],
   model: (held) => {
     if (NAMED_FUNCTIONS.includes(held)) {
       return `${held.name}${held.value}`;

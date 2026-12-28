@@ -1,7 +1,7 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
-import { Array as Arr, Option, pipe } from "effect";
-import { array, boolean, constantFrom, nat, record } from "fast-check";
+import { Array as Arr, Option, Record as Rec, pipe } from "effect";
+import { array, boolean, constant, constantFrom, nat, oneof, record } from "fast-check";
 
 import { noAnswerReason } from "#/ask/index.ts";
 
@@ -59,6 +59,9 @@ const timed = (steps: readonly Step[]): readonly TimedStep[] => {
   );
 };
 
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.asked */
+const ASKED = "asked";
+
 const isResting = ({ endpoint, now }: TimedStep, earlier: TimedStep): boolean => {
   const wanted = Option.getOrElse(
     Option.fromUndefinedOr(earlier.retryAfterMs),
@@ -74,8 +77,65 @@ const restedBy = (steps: readonly TimedStep[], step: TimedStep, index: number): 
     Arr.filter(({ shutOut, endpoint }) => shutOut && endpoint === step.endpoint),
     Arr.last,
     Option.filter((earlier) => isResting(step, earlier)),
-    Option.match({ onNone: () => "asked", onSome: ({ reason }) => reason }),
+    Option.match({ onNone: () => ASKED, onSome: ({ reason }) => reason }),
   );
+
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.states */
+const STATES = {
+  over: "asked at the moment a rest ends",
+  cut: "asked a minute after a wait that is longer",
+} as const;
+
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.one-ms */
+const ONE_MS = 1;
+
+const statesIn = (steps: readonly Step[]): readonly string[] => {
+  const all = timed(steps);
+  const ended = pipe(
+    all,
+    Arr.filter(
+      (step, index) =>
+        restedBy(all, step, index) === ASKED &&
+        restedBy(all, { ...step, now: step.now - ONE_MS }, index) !== ASKED,
+    ),
+  );
+  const cut = pipe(
+    ended,
+    Arr.filter(({ endpoint, now }) =>
+      pipe(
+        all,
+        Arr.some(
+          ({ retryAfterMs = START, ...earlier }) =>
+            earlier.endpoint === endpoint &&
+            earlier.shutOut &&
+            retryAfterMs > LONGEST_REST_MS &&
+            earlier.now + LONGEST_REST_MS === now,
+        ),
+      ),
+    ),
+  );
+  return [
+    ...pipe(
+      ended,
+      Arr.map(() => STATES.over),
+    ),
+    ...pipe(
+      cut,
+      Arr.map(() => STATES.cut),
+    ),
+  ];
+};
+
+/** @hime5 oxlint-plugin-decision.test.shut-out-rests.steps-of-one-rest */
+const STEPS_OF_ONE_REST = 2;
+
+const thenAskedAfter =
+  (retryAfterMs: number, afterMs: number) =>
+  (steps: readonly Step[]): readonly Step[] => [
+    ...Arr.take(steps, MOST_STEPS - STEPS_OF_ONE_REST),
+    { endpoint: "one", afterMs: START, shutOut: true, retryAfterMs },
+    { endpoint: "one", afterMs, shutOut: false },
+  ];
 
 const expectedFor = (steps: readonly Step[]): readonly string[] => {
   const all = timed(steps);
@@ -97,7 +157,7 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
 const stepArbitrary = record(
   {
     endpoint: constantFrom(...ENDPOINTS),
-    afterMs: nat({ max: LONGEST_GAP_MS }),
+    afterMs: oneof(nat({ max: LONGEST_GAP_MS }), constant(LONGEST_REST_MS)),
     shutOut: boolean(),
     retryAfterMs: nat({ max: LONGEST_RETRY_MS }),
   },
@@ -115,9 +175,23 @@ oracleProperty<readonly Step[], readonly string[]>({
   },
   histories: {
     arbitrary: array(stepArbitrary, { maxLength: MOST_STEPS, size: "max" }),
+    states: Rec.values(STATES),
+    constructed: [
+      {
+        name: STATES.over,
+        enters: [STATES.over],
+        build: thenAskedAfter(LONGEST_GAP_MS, LONGEST_GAP_MS),
+      },
+      {
+        name: STATES.cut,
+        enters: [STATES.cut],
+        build: thenAskedAfter(LONGEST_RETRY_MS, LONGEST_REST_MS),
+      },
+    ],
     runs: RUNS,
     fixedSeeds: FIXED_SEEDS,
   },
+  reached: statesIn,
   model: expectedFor,
   driver: (steps, observe) => {
     const rests = makeShutOutRests();
@@ -134,7 +208,7 @@ oracleProperty<readonly Step[], readonly string[]>({
         return pipe(
           resting,
           Option.map((cause) => noAnswerReason({ kind: "failed", cause })),
-          Option.getOrElse(() => "asked"),
+          Option.getOrElse(() => ASKED),
         );
       }),
     );

@@ -1,21 +1,14 @@
 import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import type { Observation } from "@tanstack/oracles";
 import { Array as Arr, Option, pipe } from "effect";
-import { integer } from "fast-check";
 
 import { cutoffOf } from "./cutoff.ts";
 
-/** @hime5 oxlint-plugin-decision.test.cutoff.runs */
-const RUNS = 200;
+/** @hime5 oxlint-plugin-decision.test.cutoff.lowest */
+const LOWEST = -40;
 
-/** @hime5 oxlint-plugin-decision.test.cutoff.first-seed */
-const FIRST_SEED = 1;
-
-/** @hime5 oxlint-plugin-decision.test.cutoff.fixed-seeds */
-const FIXED_SEEDS: readonly number[] = [FIRST_SEED];
-
-/** @hime5 oxlint-plugin-decision.test.cutoff.offsets */
-const OFFSETS = { min: -40, max: 10 };
+/** @hime5 oxlint-plugin-decision.test.cutoff.highest */
+const HIGHEST = 10;
 
 /** @hime5 oxlint-plugin-decision.test.cutoff.hundredths */
 const HUNDREDTHS = 100;
@@ -40,7 +33,7 @@ oracleProperty<number, number>({
     authority: "libs/oxlint-plugin-decision/skills/write-decision-rules/SKILL.md",
     limits: "Offsets written with up to two decimals.",
   },
-  histories: { arbitrary: integer(OFFSETS), runs: RUNS, fixedSeeds: FIXED_SEEDS },
+  histories: Arr.range(LOWEST, HIGHEST),
   model: (offset) => (BASE + offset) / HUNDREDTHS,
   driver: (offset, observe) => {
     observe("cutoff", cutoffOf(offset / HUNDREDTHS));
