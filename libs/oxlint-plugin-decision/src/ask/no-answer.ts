@@ -5,8 +5,8 @@ interface Told {
   readonly message: string;
 }
 
-/** @hime5 oxlint-plugin-decision.no-answer.refused-request */
-interface RefusedRequest extends Told {
+/** @hime5 oxlint-plugin-decision.no-answer.http-failure */
+interface HttpFailure extends Told {
   readonly status: number;
 }
 
@@ -22,18 +22,18 @@ interface UnsentRequest {
 
 /** @hime5 oxlint-plugin-decision.no-answer.causes */
 interface Causes {
-  readonly busy: RefusedRequest;
+  readonly busy: HttpFailure;
   readonly crash: Told;
   readonly "exceeds-window": UnsentRequest;
   readonly "invalid-answer": UnusableAnswer;
   readonly "invalid-response": Told;
   readonly network: Told;
-  readonly "out-of-budget": RefusedRequest;
+  readonly "out-of-budget": HttpFailure;
   readonly refusal: UnusableAnswer;
-  readonly rejected: RefusedRequest;
+  readonly rejected: HttpFailure;
   readonly timeout: unknown;
-  readonly "too-long": RefusedRequest;
-  readonly unauthorized: RefusedRequest;
+  readonly "too-long": HttpFailure;
+  readonly unauthorized: HttpFailure;
   readonly unconfigured: Told;
   readonly "worker-failure": Told;
 }
@@ -49,7 +49,7 @@ export interface NoAnswer {
   readonly cause: NoAnswerCause;
 }
 
-const httpReason = ({ status, message }: RefusedRequest): string =>
+const httpReason = ({ status, message }: HttpFailure): string =>
   `http ${String(status)}: ${message}`;
 
 const messageOf = ({ message }: Told): string => message;

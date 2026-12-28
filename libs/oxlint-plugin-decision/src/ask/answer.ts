@@ -25,8 +25,8 @@ const RefusalAnswer = Schema.Struct({ type: Schema.Literal("refusal") });
 
 export type Answer = typeof AnswerSchema.Type;
 
-/** @hime5 oxlint-plugin-decision.answer.reply */
-interface Reply {
+/** @hime5 oxlint-plugin-decision.answer.unchecked-answer */
+interface UncheckedAnswer {
   readonly model: string;
   readonly value: unknown;
 }
@@ -53,7 +53,7 @@ const isAnswerTo = (ask: Ask, answer: Answer): boolean => {
 
 export const answerTo = (
   ask: Ask,
-  { model, value }: Reply,
+  { model, value }: UncheckedAnswer,
 ): Result.Result<Answer, NoAnswerCause> => {
   if (isRefusal(value)) {
     return Result.fail({ kind: "refusal", model });

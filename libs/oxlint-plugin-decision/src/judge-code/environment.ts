@@ -33,15 +33,10 @@ export const unsetEnvOf = (names: readonly string[]): readonly string[] =>
     Arr.filter((name) => Option.isNone(envOf(name))),
   );
 
-export const isSwitchedOff = (): boolean => {
-  const isOff = Option.contains(envOf(SWITCH_ENV), OffWord.enums.off);
-  if (isOff) {
-    warnOnce(
-      "switched-off",
-      `${SWITCH_ENV} is ${OffWord.enums.off}, so no decision model is asked.`,
-    );
-  }
-  return isOff;
+export const isSwitchedOff = (): boolean => Option.contains(envOf(SWITCH_ENV), OffWord.enums.off);
+
+export const warnSwitchedOff = (): void => {
+  warnOnce("switched-off", `${SWITCH_ENV} is ${OffWord.enums.off}, so no decision model is asked.`);
 };
 
 export type AskingPolicy = Exclude<ResolvedOptions["ci"], "off">;

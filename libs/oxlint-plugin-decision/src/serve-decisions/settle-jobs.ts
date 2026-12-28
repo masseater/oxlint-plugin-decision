@@ -183,8 +183,8 @@ const crashed =
 
 const settleJob =
   (limits: Pick<ModelAsking, "cwd" | "deadline" | "holdMs">) =>
-  ({ asks, ...asked }: Job): Settling =>
-    settleAll({ ...limits, ...asked }, asks).pipe(
+  ({ asks, ...destination }: Job): Settling =>
+    settleAll({ ...limits, ...destination }, asks).pipe(
       Effect.catchCause((cause) => cause.pipe(crashed(asks), Effect.succeed)),
     );
 
