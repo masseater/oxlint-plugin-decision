@@ -60,6 +60,7 @@ import { defineConfig } from "oxlint";
 
 export default defineConfig({
   jsPlugins: ["./decision-plugin.mjs"],
+  ignorePatterns: ["decision-plugin.mjs", "oxlint.config.ts"],
   rules: {
     "team/no-pii-in-logs": "error",
     "team/name-matches-behavior": "warn",
@@ -67,7 +68,9 @@ export default defineConfig({
 });
 ```
 
-Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request. Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, and the same question about the same code is not asked again, wherever in the project that code is.
+Rules that ask about the same code with the same `context` share a request, so another one adds a question and no request, up to 64 questions in a request. Jev gets all questions about a file together, in requests of up to 64 questions, 80,000 characters of source and 160,000 characters in all. A `context` that is longer than 80,000 characters by itself does not count towards these when every question with a `context` in the request shares it.
+
+Answers are saved in `node_modules/.cache/oxlint-plugin-decision/answers.db`, and the same question about the same code is not asked again, wherever in the project that code is.
 
 ## Run the rules in CI
 
@@ -97,6 +100,8 @@ These variables are optional.
 | `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare go through, `default` when it is not set |
 | `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                          |
 | `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another endpoint that serves the same API                                                                                            |
+
+Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
 
 ## Agent skills
 
