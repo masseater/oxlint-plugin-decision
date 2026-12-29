@@ -75,6 +75,9 @@ const WINDOW_TOKENS = {
   "@cf/cloudflare/clef-omni": 64_000,
 } as const satisfies Readonly<Record<typeof ClefModel.Type, number>>;
 
+const windowOf = (model: string): number =>
+  Option.getOrThrow(Rec.get<string, number>(WINDOW_TOKENS, model));
+
 const modelsText = (models: typeof ClefModel.literals): string => {
   const names = pipe(
     models,
@@ -113,8 +116,7 @@ export const cloudflare = {
     }),
     account,
   }).pipe(Config.map((at) => `${at.api}/accounts/${at.account}`)),
-  wires: (model, asks) =>
-    snippetWires(Option.getOrThrow(Rec.get<string, number>(WINDOW_TOKENS, model)), asks),
+  wires: (model, asks) => snippetWires(windowOf(model), asks),
   call: Effect.fn(function* callWorkersAi({ endpoint, cwd }, model) {
     const { token, gateway, collectLog } = yield* settings;
     const url = yield* requestUrl({ env: BASE_URL, url: `${endpoint}/ai/run/${model}` });
@@ -129,7 +131,7 @@ export const cloudflare = {
         "cf-aig-collect-log": String(collectLog),
         "cf-aig-metadata": asciiJson({ tool: TOOL_NAME, ...caller }),
       },
-      reply: "enveloped",
+      reply: { kind: "enveloped", windowTokens: windowOf(model) },
     };
   }),
 } as const satisfies DecisionProvider;

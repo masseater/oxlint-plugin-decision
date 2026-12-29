@@ -13,7 +13,7 @@ const FOLDER = `node_modules/.cache/${TOOL_NAME}`;
 const FILE = "answers.db";
 
 /** @hime5 oxlint-plugin-decision.database.layout */
-const LAYOUT = 9;
+const LAYOUT = 10;
 
 export const folderIn = (cwd: string): string => `${cwd}/${FOLDER}`;
 

@@ -1,13 +1,25 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
-import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
-import { lintOnce } from "@r_masseater/oxlint-trial/project";
+import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
+import { lint, lintOnce, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Latch, Number as Num, Order, String as Str, pipe } from "effect";
+import { answering, inTurn, no, replying, yes } from "@r_masseater/oxlint-trial/replies";
+import {
+  Array as Arr,
+  Boolean as Bool,
+  Effect,
+  Latch,
+  Number as Num,
+  Order,
+  Record as Rec,
+  String as Str,
+  pipe,
+} from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
+
+type Replier = ReturnType<typeof answering>;
 
 /** @hime5 oxlint-plugin-decision.test.request-sizes.small */
 const SMALL = {
@@ -141,6 +153,60 @@ const sendsWhatFits = Effect.fn(function* test({ model, bytes }: (typeof MOST_BY
   );
   deepStrictEqual({ sent, places: placesIn(run) }, { sent: [fits], places: PLACES }, run.stderr);
   assertInclude(outputOf(run), "split it into parts that the model can read");
+});
+
+/** @hime5 oxlint-plugin-decision.test.request-sizes.bytes-per-token */
+const BYTES_PER_TOKEN = 2;
+
+const isOfClef = ({ model }: (typeof MOST_BYTES)[number]): boolean =>
+  Str.startsWith("cloudflare/")(model);
+
+/** @hime5 oxlint-plugin-decision.test.request-sizes.cut-call */
+const CUT_CALL = "log(1)";
+
+const readingUpTo =
+  (windowTokens: number): Replier =>
+  (received) => {
+    const answers = pipe(
+      received.asked,
+      Arr.map(({ id }) => [id, no()] as const),
+      Rec.fromEntries,
+    );
+    const isCut = pipe(
+      received.asked,
+      Arr.some(({ snippet }) => snippet === CUT_CALL),
+    );
+    const usage = {
+      input_tokens: Bool.match(isCut, {
+        onTrue: () => windowTokens,
+        onFalse: () => Num.decrement(windowTokens),
+      }),
+      output_tokens: 0,
+    };
+    return replying({ json: { success: true, errors: [], result: { answers, usage } } })(received);
+  };
+
+const usesNoAnswerAboutCutCode = Effect.fn(function* test({
+  model,
+  bytes,
+}: (typeof MOST_BYTES)[number]) {
+  const { env, asked, forget } = yield* fakeProvider(readingUpTo(bytes / BYTES_PER_TOKEN));
+  const files = { "a.js": `${CUT_CALL};\nlog(2);\n` };
+  const cwd = yield* makeProject({ files, setup: { model, rules: [LOG_RULE] } });
+  const first = yield* lint(cwd, { env });
+  yield* forget;
+  const second = yield* lint(cwd, { env });
+  const questions = yield* asked;
+  const askedAgain = pipe(
+    questions,
+    Arr.map(({ snippet }) => snippet),
+  );
+  const tooLong = `a.js:1:1: [logs] ${model}: cannot read this much code at once; split it into parts that the model can read [Error/decision(logs)]`;
+  deepStrictEqual(
+    { first: findingLines(first), second: findingLines(second), askedAgain },
+    { first: [tooLong], second: [tooLong], askedAgain: [CUT_CALL] },
+    outputOf(first),
+  );
 });
 
 const reportsWhatFitsNowhere = Effect.fn(function* test() {
@@ -291,6 +357,11 @@ layer(nodeServices, { excludeTestServices: true })("the requests about one file"
 
 layer(nodeServices, { excludeTestServices: true })("one request holds", (it) => {
   it.effect.each(MOST_BYTES)("no more than $bytes bytes for $model", sendsWhatFits);
+
+  it.effect.each(pipe(MOST_BYTES, Arr.filter(isOfClef)))(
+    "no code that $model has cut, although its bytes fit",
+    usesNoAnswerAboutCutCode,
+  );
 
   it.effect(
     "no code longer than the model can read, which is reported in CI",

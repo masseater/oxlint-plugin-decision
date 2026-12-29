@@ -58,7 +58,8 @@ type Reply =
       readonly json: unknown;
     }
   | { readonly kind: "page"; readonly status: number; readonly html: string }
-  | { readonly kind: "dropped" };
+  | { readonly kind: "dropped" }
+  | { readonly kind: "broken-off" };
 
 /** @hime5 oxlint-trial.provider.replier */
 type Replier = (received: Received) => Effect.Effect<Reply>;
@@ -114,6 +115,16 @@ const dropConnection = Effect.gen(function* dropConnection() {
   return yield* Effect.never;
 });
 
+/** @hime5 oxlint-trial.provider.shorter-than-named */
+const SHORTER_THAN_NAMED = 'HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n{"answers":';
+
+/** @hime5 oxlint-trial.provider.break-off */
+const breakOff = Effect.gen(function* breakOff() {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  toIncomingMessage(request).socket.end(SHORTER_THAN_NAMED);
+  return yield* Effect.never;
+});
+
 const responseOf = (
   reply: Reply,
 ): Effect.Effect<
@@ -123,6 +134,9 @@ const responseOf = (
 > => {
   if (reply.kind === "dropped") {
     return dropConnection;
+  }
+  if (reply.kind === "broken-off") {
+    return breakOff;
   }
   if (reply.kind === "page") {
     return Effect.succeed(

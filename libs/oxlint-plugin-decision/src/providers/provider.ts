@@ -11,13 +11,18 @@ export interface Route {
   readonly cwd: string;
 }
 
+/** @hime5 oxlint-plugin-decision.provider.reply-shape */
+type ReplyShape =
+  | { readonly kind: "bare" }
+  | { readonly kind: "enveloped"; readonly windowTokens: number };
+
 /** @hime5 oxlint-plugin-decision.provider.decision-call */
 export interface DecisionCall {
   readonly url: string;
   readonly model: string;
   readonly token: Redacted.Redacted;
   readonly headers: Readonly<Record<string, string>>;
-  readonly reply: "bare" | "enveloped";
+  readonly reply: ReplyShape;
 }
 
 /** @hime5 oxlint-plugin-decision.provider.decision-provider */

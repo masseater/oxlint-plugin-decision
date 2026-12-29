@@ -22,6 +22,11 @@ const Decisions = Schema.Struct({
 /** @hime5 oxlint-plugin-decision.decision-call.envelope */
 const Envelope = Schema.Struct({ result: Decisions });
 
+/** @hime5 oxlint-plugin-decision.decision-call.reading */
+const Reading = Schema.Struct({
+  result: Schema.Struct({ usage: Schema.Struct({ input_tokens: Schema.Finite }) }),
+});
+
 /** @hime5 oxlint-plugin-decision.decision-call.error-status */
 const ErrorStatus = Schema.Struct({ error: Schema.Struct({ code: Schema.Int }) });
 
@@ -35,16 +40,24 @@ const decodeEnvelope = Schema.decodeUnknownEffect(Envelope);
 
 const decodeDecisions = Schema.decodeUnknownEffect(Decisions);
 
+const decodeReading = Schema.decodeUnknownOption(Reading);
+
 const decodeErrorStatus = Schema.decodeUnknownOption(ErrorStatus);
 
 const decodeBody = Schema.decodeOption(Schema.fromJsonString(Schema.Unknown));
+
+const isCut = (body: unknown, windowTokens: number): boolean =>
+  Option.exists(decodeReading(body), ({ result }) => result.usage.input_tokens >= windowTokens);
 
 const responseIn = (
   body: unknown,
   reply: DecisionCall["reply"],
   askedModel: string,
-): Effect.Effect<DecisionResponse, Schema.SchemaError> => {
-  if (reply === "enveloped") {
+): Effect.Effect<DecisionResponse, Schema.SchemaError | SendFailure> => {
+  if (reply.kind === "enveloped") {
+    if (isCut(body, reply.windowTokens)) {
+      return Effect.fail(failedBecause({ kind: "exceeds-window" }));
+    }
     return Effect.map(decodeEnvelope(body), ({ result: { answers } }) => ({
       model: askedModel,
       answers,
@@ -77,8 +90,10 @@ const readResponse = Effect.fn(function* readResponse(
     const status = statusIn(body, response.status);
     return yield* Effect.fail(httpFailure({ response, status, text, body }));
   }
-  return yield* Effect.mapError(responseIn(body, reply, askedModel), ({ message }) =>
-    failedBecause({ kind: "invalid-response", message }),
+  return yield* responseIn(body, reply, askedModel).pipe(
+    Effect.catchIf(Schema.isSchemaError, ({ message }) =>
+      Effect.fail(failedBecause({ kind: "invalid-response", message })),
+    ),
   );
 });
 

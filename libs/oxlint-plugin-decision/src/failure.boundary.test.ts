@@ -368,6 +368,14 @@ const warnsOnceForManyRequests = Effect.fn(function* test() {
   assertInclude(stderr, `${PASSES}: ${CLEF}: http 400: ${crashOf("one()")} (first in src/log.js)`);
 });
 
+const warnsOnceForManyFiles = Effect.fn(function* test() {
+  const { env } = yield* fakeProvider(crashesEachTime);
+  const files = { "one.js": "one();\n", "two.js": "two();\n", "ten.js": "ten();\n" };
+  const { stderr } = yield* lintOnce({ files, setup: { model: CLEF, rules: [CALL_RULE] }, env });
+  const [before, ...warnings] = Str.split(PASSES)(stderr);
+  deepStrictEqual({ before, warnings: warnings.length }, { before: "", warnings: 1 }, stderr);
+});
+
 const countsManyRequests = Effect.fn(function* test() {
   const run = yield* failManyRequests("fail", { CI: "true" });
   deepStrictEqual(findingLines(run), [
@@ -408,6 +416,11 @@ layer(nodeServices, { excludeTestServices: true })("a failed decision request", 
   );
 
   it.effect("warns once when each message names its own request", warnsOnceForManyRequests);
+
+  it.effect(
+    "warns once for all files when each message names its own request",
+    warnsOnceForManyFiles,
+  );
 
   it.effect("fails the run in CI once when each message names its own request", countsManyRequests);
 
