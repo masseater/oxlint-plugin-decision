@@ -70,7 +70,7 @@ Find the cause in this order:
 The question got no answer, and the match is `not reported` unless the reason is its length; the other matches of the file keep their answers.
 
 - `timeout`: the answer did not come within `timeoutMs` (default 10000, shared by all rules of one file). Raise `timeoutMs`. Behind a firewall that drops direct connections, set `NODE_USE_ENV_PROXY=1` instead, as described for `network:`.
-- `http 401: ...` and similar reasons come from the provider; check the credentials.
+- `http 401: ...` and similar reasons come from the provider; check the credentials. When OpenRouter passes on the refusal of the provider behind it, the end in brackets names that provider and its reason.
 - `http 403: Request blocked ...`: a content filter of the provider account refused this code, and the other code of the request was sent again without it. When the filter refuses the `context` that the matches share, none of them gets an answer. Change the filter, or leave the code out with `select` or a smaller `context`.
 - `network: ... ECONNREFUSED` and similar reasons mean that the provider cannot be reached; the end of the reason is the error of the connection. Node.js uses the proxy in `HTTPS_PROXY` only when `NODE_USE_ENV_PROXY=1` is set too. Without it, the error is that of the direct connection, such as `ENOTFOUND`. With it, `ECONNREFUSED` can also mean the proxy, and a proxy that refuses the provider shows as `UND_ERR_ABORTED: Proxy response (403) !== 200 when HTTP Tunneling`.
 - `the worker failed: ...` means that the plugin's own worker thread could not start, died or hung. The next file gets a new thread, or after a minute when the thread could not start.

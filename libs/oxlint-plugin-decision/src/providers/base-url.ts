@@ -39,6 +39,4 @@ export const requestUrl = ({ env, url }: RequestUrl): Config.Config<string> =>
   );
 
 export const baseUrlFrom = ({ env, fallback }: BaseUrlSetting): Config.Config<string> =>
-  optionalSetting({ env, read: Config.String, fallback }).pipe(
-    Config.map((url) => withoutTrailingSlashes(Str.trim(url))),
-  );
+  optionalSetting({ env, read: Config.String, fallback }).pipe(Config.map(withoutTrailingSlashes));

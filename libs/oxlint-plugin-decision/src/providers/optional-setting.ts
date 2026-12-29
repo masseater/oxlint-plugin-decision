@@ -1,4 +1,4 @@
-import { Config, String as Str } from "effect";
+import { Config, ConfigProvider, Effect, String as Str } from "effect";
 
 interface OptionalSetting<Value> {
   readonly env: string;
@@ -13,10 +13,11 @@ export const optionalSetting = <Value>({
 }: OptionalSetting<Value>): Config.Config<Value> =>
   Config.String(env).pipe(
     Config.withDefault(""),
-    Config.flatMap((text) => {
-      if (Str.isEmpty(Str.trim(text))) {
-        return Config.succeed(fallback);
+    Config.map(Str.trim),
+    Config.mapEffect((text) => {
+      if (Str.isEmpty(text)) {
+        return Effect.succeed(fallback);
       }
-      return read(env);
+      return read(env).parse(ConfigProvider.fromUnknown({ [env]: text }));
     }),
   );

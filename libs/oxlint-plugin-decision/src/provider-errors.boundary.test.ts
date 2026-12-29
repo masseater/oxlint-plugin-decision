@@ -16,6 +16,16 @@ const FILES = { "a.js": "log(1);\nlog(2);\n" };
 /** @hime5 oxlint-plugin-decision.test.provider-errors.setup */
 const SETUP = { timeoutMs: 20_000, rules: [LOG_RULE] };
 
+const passedOn = (metadata: object): object => ({
+  error: { message: "Provider returned error", metadata },
+});
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.quoted-chars */
+const QUOTED_CHARS = 200;
+
+/** @hime5 oxlint-plugin-decision.test.provider-errors.quoted-line */
+const QUOTED_LINE = pipe("quoted", Str.padEnd(QUOTED_CHARS, " words"));
+
 /** @hime5 oxlint-plugin-decision.test.provider-errors.bodies */
 const BODIES = [
   {
@@ -37,6 +47,32 @@ const BODIES = [
     json: { success: false, error: [{ code: 7003, message: "one" }, { message: "two" }] },
     reason: "http 400: one; two",
   },
+  {
+    status: 401,
+    json: passedOn({ provider_name: "Acme", raw: '{"error":{"message":"Invalid API key"}}' }),
+    reason: "http 401: Provider returned error (Acme: Invalid API key)",
+  },
+  {
+    status: 422,
+    json: passedOn({ raw: { detail: [{ msg: "Field required" }] } }),
+    reason: "http 422: Provider returned error (Field required)",
+  },
+  {
+    status: 400,
+    json: passedOn({ provider_name: "Acme", raw: `${QUOTED_LINE}left out` }),
+    reason: `http 400: Provider returned error (Acme: ${QUOTED_LINE})`,
+  },
+  {
+    status: 400,
+    json: passedOn({ provider_name: "Acme", raw: '{"request_id":"r-1"}' }),
+    reason: "http 400: Provider returned error",
+  },
+  {
+    status: 400,
+    json: passedOn({ provider_name: "Acme", raw: "\nThe model is gone\ntrace 1" }),
+    reason: "http 400: Provider returned error (Acme: The model is gone)",
+  },
+  { status: 400, json: passedOn({ raw: " " }), reason: "http 400: Provider returned error" },
   { status: 400, json: { fault: "unknown" }, reason: "http 400: request failed" },
   { status: 300, json: {}, reason: "http 300: request failed" },
   { status: 200, json: { error: { code: 400, message: "inside" } }, reason: "http 400: inside" },
@@ -168,6 +204,12 @@ layer(nodeServices, { excludeTestServices: true })("a provider that answers", (i
           json: { [key]: [{ code: 2005, message: "Failed to get response from provider" }] },
         }),
       ),
+  );
+
+  it.effect("429 once is asked again, whatever the provider behind it says", () =>
+    asksAgain(
+      replying({ status: 429, json: passedOn({ raw: "Busy. Add credits for a higher limit." }) }),
+    ),
   );
 
   it.effect("502 with a page that is no JSON once is asked again", () =>
