@@ -88,7 +88,7 @@ const RuleSchema = Schema.Struct({
   cutoffOffset: Schema.optionalKey(CutoffOffset),
   env: Schema.NonEmptyString.pipe(Schema.Array, Schema.optionalKey),
   message: Schema.optionalKey(Schema.NonEmptyString),
-  select: Schema.optionalKey(Schema.declare(isSelect)),
+  select: Schema.optionalKey(Schema.declare(isSelect, { expected: "a function" })),
   location: Schema.optionalKey(RuleLocationSchema),
   model: Schema.optionalKey(ModelSpecSchema),
   context: Schema.optionalKey(RuleContextSchema),

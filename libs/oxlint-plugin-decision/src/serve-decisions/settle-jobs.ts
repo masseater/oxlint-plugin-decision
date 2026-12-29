@@ -12,7 +12,7 @@ import {
   pipe,
 } from "effect";
 
-import { answerTo, isTooLong } from "#/ask/index.ts";
+import { answerTo, isDueToCode } from "#/ask/index.ts";
 import type { KeyedAsk, NoAnswer } from "#/ask/index.ts";
 import { savedOnes, unanswered } from "#/call-worker/index.ts";
 import type { JobsCall, SettledByKey, WorkerReply } from "#/call-worker/index.ts";
@@ -97,8 +97,8 @@ const keepIn =
       yield* store.save({ cwd, answers: answersIn(settled), done: Rec.keys(settled) });
     });
 
-const isRefusedAsTooLong = (settled: Settled): boolean =>
-  settled.kind !== "answered" && isTooLong(settled);
+const isRefusedForItsCode = (settled: Settled): boolean =>
+  settled.kind !== "answered" && isDueToCode(settled);
 
 const sharesContext = (asks: readonly KeyedAsk[]): boolean => {
   const [context, ...others] = pipe(
@@ -135,7 +135,7 @@ const bytesOf =
 const splitOrGiveBack =
   (asking: ModelAsking, asks: readonly KeyedAsk[], askAgain: Settle) =>
   (noAnswer: NoAnswer): Settling => {
-    if (!isTooLong(noAnswer) || asks.length === ONE) {
+    if (!isDueToCode(noAnswer) || asks.length === ONE) {
       return giveBack(asking, asks, noAnswer);
     }
     if (!sharesContext(asks)) {
@@ -145,7 +145,7 @@ const splitOrGiveBack =
     const [smallest, others] = pipe(smallestFirst, Arr.splitAt(ONE));
     return Effect.gen(function* trySmallest() {
       const tried = yield* askAgain(smallest);
-      if (pipe(Rec.values(tried), Arr.some(isRefusedAsTooLong))) {
+      if (pipe(Rec.values(tried), Arr.some(isRefusedForItsCode))) {
         return merged([tried, yield* giveBack(asking, others, noAnswer)]);
       }
       return merged([tried, yield* inHalves(others, askAgain)]);

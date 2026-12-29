@@ -5,10 +5,11 @@ import { judgeFile } from "./judge-file.ts";
 import type { ActiveRule, CollectedFile } from "./judge-file.ts";
 import type { CheckedRule, Match, ResolvedOptions, SyntaxNode } from "./match.ts";
 import { isSelected, reportLocOf } from "./nodes.ts";
-import { sourceOf } from "./snippet.ts";
+import { linesOf, sourceOf } from "./snippet.ts";
+import type { LinesOfFile } from "./snippet.ts";
 
 /** @hime5 oxlint-plugin-decision.file-matches.open-file */
-interface OpenFile extends CollectedFile {
+interface OpenFile extends CollectedFile, LinesOfFile {
   readonly kind: "open";
   readonly activeRules: Map<string, ActiveRule>;
   readonly matches: Match[];
@@ -28,8 +29,12 @@ interface FileMatches {
   readonly drop: () => void;
 }
 
-const matchOf = ({ reporter, rule }: ActiveRule, node: SyntaxNode): Option.Option<Match> =>
-  sourceOf(reporter, node, rule.context).pipe(
+const matchOf = (
+  { reporter, rule }: ActiveRule,
+  node: SyntaxNode,
+  { linesIn }: LinesOfFile,
+): Option.Option<Match> =>
+  sourceOf(reporter, node, { around: rule.context, linesIn }).pipe(
     Option.map((source) => ({
       ...source,
       rule,
@@ -53,6 +58,7 @@ export const fileMatches = (
       first,
       activeRules: new Map(),
       matches: [],
+      ...linesOf(first),
     };
     MutableRef.set(state, file);
     return file;
@@ -68,7 +74,7 @@ export const fileMatches = (
       if (file.kind === "open") {
         const found = Option.fromUndefinedOr(file.activeRules.get(rule.id)).pipe(
           Option.filter((active) => isSelected(active.reporter, node, active.rule)),
-          Option.flatMap((active) => matchOf(active, node)),
+          Option.flatMap((active) => matchOf(active, node, file)),
         );
         file.matches.push(...Option.toArray(found));
       }

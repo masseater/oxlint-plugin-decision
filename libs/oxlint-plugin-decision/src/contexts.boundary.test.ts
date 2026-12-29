@@ -5,7 +5,7 @@ import { outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, no } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
+import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -170,6 +170,40 @@ const showsTheSource = Effect.fn(function* test({ source, context, sent }: (type
     ),
     [{ c0: sent }],
     printed,
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.contexts.two-files */
+const TWO_FILES = { "a.js": "log(1);\nlog(2);\nlog(\n); log(4);\n", "b.js": "log(5);\nlog(6);\n" };
+
+const showsItsOwnLines = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(answering(no));
+  const setup = { rules: [{ ...LOG_RULE, context: { scope: "lines", before: 1, after: 0 } }] };
+  const run = yield* lintOnce({ files: TWO_FILES, setup, env });
+  const received = yield* requests;
+  const sent = pipe(
+    received,
+    Arr.map(({ state }) => state),
+    Arr.sortWith(({ snippets }) => String(snippets["s0"]), Order.String),
+  );
+  deepStrictEqual(
+    sent,
+    [
+      {
+        snippets: { s0: "log(1)", s1: "log(2)", s2: "log(\n)", s3: "log(4)" },
+        contexts: {
+          c0: "log(1);",
+          c1: "log(1);\nlog(2);",
+          c2: "log(2);\nlog(\n); log(4);",
+          c3: "log(\n); log(4);",
+        },
+      },
+      {
+        snippets: { s0: "log(5)", s1: "log(6)" },
+        contexts: { c0: "log(5);", c1: "log(5);\nlog(6);" },
+      },
+    ],
+    outputOf(run),
   );
 });
 
@@ -461,6 +495,8 @@ const takesTheComment = Effect.fn(function* test({ source, target = "function", 
 
 layer(nodeServices, { excludeTestServices: true })("the context of a match", (it) => {
   it.effect.each(CASES)("is $name", showsTheSource);
+
+  it.effect("holds the lines around each match of each file", showsItsOwnLines);
 
   it.effect.each(NOTHING_AROUND)("is left out for $name with nothing around it", hasNoContext);
 
