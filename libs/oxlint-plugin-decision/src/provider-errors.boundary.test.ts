@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { deepStrictEqual, strictEqual } from "@effect/vitest/utils";
 import { explanationsIn } from "@r_masseater/oxlint-trial/explanations";
 import { findingLines, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
@@ -145,6 +145,11 @@ const REDIRECTS = [
   { status: 308, path: "/v1/systemone" },
 ] as const;
 
+const redirectedTo = (status: number, target: string): string =>
+  warningsAbout(
+    `http ${String(status)}: redirects to ${target}, which is not followed; check the base URL of the provider`,
+  );
+
 const staysAtTheAddress = Effect.fn(function* test({ status, path }: (typeof REDIRECTS)[number]) {
   const other = yield* fakeProvider(answering(yes));
   const { TYPESAFE_BASE_URL: address = "" } = other.env;
@@ -159,11 +164,18 @@ const staysAtTheAddress = Effect.fn(function* test({ status, path }: (typeof RED
     {
       exit: "passed",
       sentOn: 0,
-      warnings: warningsAbout(
-        `http ${String(status)}: redirects to ${address}${target}, which is not followed; check the base URL of the provider`,
-      ),
+      warnings: redirectedTo(status, `${address}${target}`),
     },
   );
+});
+
+const namesTheWholeAddress = Effect.fn(function* test() {
+  const status = 302;
+  const headers = { location: "/login?state=secret" };
+  const { env } = yield* fakeProvider(replying({ status, headers, json: {} }));
+  const { TYPESAFE_BASE_URL: address = "" } = env;
+  const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
+  strictEqual(run.stderr, redirectedTo(status, `${address}/login`));
 });
 
 const asksAgain = Effect.fn(function* test(first: ReturnType<typeof replying>) {
@@ -190,6 +202,8 @@ layer(nodeServices, { excludeTestServices: true })("a provider that answers", (i
   it.effect("nothing at all is named as a network failure", unreachable);
 
   it.effect.each(REDIRECTS)("$status is not followed to $path", staysAtTheAddress);
+
+  it.effect("a redirect to a path is quoted with the whole address", namesTheWholeAddress);
 
   it.effect.each(["408", "429", "500", "503"])("%s once is asked again", (status) =>
     asksAgain(replying({ status: Number(status), json: {} })),
