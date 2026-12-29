@@ -18,6 +18,13 @@ const TARGETS = [
     marked: "function save(",
   },
   {
+    name: "the head of a function below the comment that is sent with it",
+    target: "function",
+    context: { scope: "comment" },
+    text: "ok;\n// Saves.\nfunction save() {\n}\n",
+    marked: "function save() {",
+  },
+  {
     name: "the whole call",
     target: "call",
     text: "const sent = send(\n  user,\n);\n",
@@ -67,11 +74,16 @@ const TARGETS = [
   },
 ] as const;
 
-const marksItsPlace = Effect.fn(function* test({ target, text, marked }: (typeof TARGETS)[number]) {
+const marksItsPlace = Effect.fn(function* test({
+  name: _name,
+  text,
+  marked,
+  ...rule
+}: (typeof TARGETS)[number]) {
   const { env } = yield* fakeProvider(answering(yes));
   const run = yield* lintOnce({
     files: { "a.jsx": text },
-    setup: { rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, target }] },
+    setup: { rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, ...rule }] },
     env,
     format: "json",
   });
