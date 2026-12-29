@@ -1,6 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
-import { deepStrictEqual } from "@effect/vitest/utils";
+import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { startEditor } from "@r_masseater/oxlint-trial/editor";
 import { lint, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
@@ -19,14 +19,29 @@ const saysYes = answering(yes);
 
 const editorWith = Effect.fn(function* editorWith(
   reply: Replier,
-  { setup = {}, variables = {} }: { readonly setup?: object; readonly variables?: object } = {},
+  {
+    files = {},
+    setup = {},
+    variables = {},
+  }: {
+    readonly files?: Readonly<Record<string, string>>;
+    readonly setup?: object;
+    readonly variables?: object;
+  } = {},
 ) {
   const fs = yield* FileSystem.FileSystem;
-  const { env, asked } = yield* fakeProvider(reply);
-  const project = yield* makeProject({ files: {}, setup: { ...setup, rules: [LOG_RULE] } });
+  const { env, asked, requests } = yield* fakeProvider(reply);
+  const project = yield* makeProject({ files, setup: { ...setup, rules: [LOG_RULE] } });
   const cwd = yield* fs.makeTempDirectoryScoped();
   const editor = yield* startEditor({ project, cwd, env: { ...env, ...variables } });
-  return { ...editor, project, cwd, env, asked: asked.pipe(Effect.map(({ length }) => length)) };
+  return {
+    ...editor,
+    project,
+    cwd,
+    env,
+    requests,
+    asked: asked.pipe(Effect.map(({ length }) => length)),
+  };
 });
 
 const inTheProject = Effect.fn(function* test() {
@@ -36,6 +51,26 @@ const inTheProject = Effect.fn(function* test() {
   const isSaved = yield* fs.exists(savedAnswersIn(project).file);
   const left = yield* fs.readDirectory(cwd);
   deepStrictEqual({ reports, isSaved, left }, { reports: [REPORT], isSaved: true, left: [] });
+});
+
+/** @hime5 oxlint-plugin-decision.test.editor.cloned */
+const CLONED = {
+  ".git/HEAD": "ref: refs/heads/main\n",
+  ".git/config": '[remote "origin"]\n\turl = https://example.com/acme/app.git\n',
+  ".git/objects/.keep": "",
+  ".git/refs/.keep": "",
+};
+
+const namesTheRepository = Effect.fn(function* test() {
+  const setup = { model: "cloudflare/@cf/cloudflare/clef-flash" };
+  const { open, requests } = yield* editorWith(saysYes, { files: CLONED, setup });
+  yield* open("a.js", "log(1);\n");
+  const received = yield* requests;
+  const [told] = pipe(
+    received,
+    Arr.map(({ headers }) => headers["cf-aig-metadata"]),
+  );
+  assertInclude(told, '"repo":"acme/app"');
 });
 
 /** @hime5 oxlint-plugin-decision.test.editor.deleted */
@@ -113,6 +148,8 @@ const answeredLate = Effect.fn(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
   it.effect("answers are saved in the project of the open file", inTheProject);
+
+  it.effect("the gateway is told the repository of the open file", namesTheRepository);
 
   it.effect.each(DELETED)("answers are asked for and saved anew once $name is deleted", askedAnew);
 

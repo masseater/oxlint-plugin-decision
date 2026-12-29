@@ -112,7 +112,7 @@ These variables are optional.
 
 Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
 
-When `OTEL_TRACES_EXPORTER` is `otlp` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set, each run sends OpenTelemetry traces to that endpoint. They hold the request URLs, which include the Cloudflare account id, and the SQL statements for the saved answers, but not your code or credentials. An endpoint that does not answer delays the end of the run by up to 3.5 seconds, or by the milliseconds in `OTEL_EXPORTER_OTLP_TRACES_TIMEOUT`.
+When `OTEL_TRACES_EXPORTER` is `otlp` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set, each run that asks a model sends OpenTelemetry traces to that endpoint; a run that finds every answer saved sends none. They hold the request URLs, which include the Cloudflare account id, and the SQL statements for the saved answers, but not your code or credentials. An endpoint that does not answer delays the end of the run by up to 3.5 seconds, or by the milliseconds in `OTEL_EXPORTER_OTLP_TRACES_TIMEOUT`.
 
 ## Agent skills
 

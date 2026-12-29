@@ -57,6 +57,7 @@ type Reply =
       readonly headers: Headers;
       readonly json: unknown;
     }
+  | { readonly kind: "page"; readonly status: number; readonly html: string }
   | { readonly kind: "dropped" };
 
 /** @hime5 oxlint-trial.provider.replier */
@@ -122,6 +123,11 @@ const responseOf = (
 > => {
   if (reply.kind === "dropped") {
     return dropConnection;
+  }
+  if (reply.kind === "page") {
+    return Effect.succeed(
+      HttpServerResponse.text(reply.html, { status: reply.status, contentType: "text/html" }),
+    );
   }
   const { status, headers, json } = reply;
   return Effect.succeed(HttpServerResponse.jsonUnsafe(json, { status, headers }));

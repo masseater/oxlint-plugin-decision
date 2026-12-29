@@ -206,6 +206,15 @@ const RESTS = [
     reason: "http 402: Payment required",
   },
   {
+    name: "the provider wants to be paid after its limit has ended",
+    reply: replying({
+      status: 402,
+      headers: { "x-ratelimit-reset": "1" },
+      json: { errors: [{ message: "Payment required" }] },
+    }),
+    reason: "http 402: Payment required",
+  },
+  {
     name: "the provider wants a longer wait than the file has",
     reply: replying({
       status: 429,
