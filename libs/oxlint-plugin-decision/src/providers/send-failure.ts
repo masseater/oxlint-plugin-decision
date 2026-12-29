@@ -80,6 +80,12 @@ const UnsettledSpending = Schema.Struct({
 /** @hime5 oxlint-plugin-decision.send-failure.unsettled-body */
 const UnsettledBody = Schema.Struct({ error: Schema.Struct({ metadata: UnsettledSpending }) });
 
+/** @hime5 oxlint-plugin-decision.send-failure.flagged-input */
+const FlaggedInput = Schema.Struct({ flagged_input: Schema.String });
+
+/** @hime5 oxlint-plugin-decision.send-failure.flagged-body */
+const FlaggedBody = Schema.Struct({ error: Schema.Struct({ metadata: FlaggedInput }) });
+
 /** @hime5 oxlint-plugin-decision.send-failure.no-reply-from-model */
 const NO_REPLY_FROM_MODEL = 2005;
 
@@ -108,6 +114,8 @@ const Coded = Schema.Struct({ code: Schema.String });
 const decodeCoded = Schema.decodeUnknownOption(Coded);
 
 const waitsForSpendingToSettle = Schema.is(UnsettledBody);
+
+const flagsTheInput = Schema.is(FlaggedBody);
 
 const gotNoReplyFromTheModel = Schema.is(UnansweredBody);
 
@@ -244,8 +252,8 @@ const isBudgetSpent = ({ status, body }: Refused, message: string): boolean =>
   ((status === STATUS.forbidden || status === STATUS.tooManyRequests) &&
     BUDGET_WORDS.test(message));
 
-const isBlocked = ({ status }: Refused, message: string): boolean =>
-  status === STATUS.forbidden && saysBlocked(message);
+const isBlocked = ({ status, body }: Refused, message: string): boolean =>
+  status === STATUS.forbidden && (saysBlocked(message) || flagsTheInput(body));
 
 const isTooLong = ({ status, text }: Refused): boolean =>
   status === STATUS.payloadTooLarge || saysTooLong(text);

@@ -278,6 +278,7 @@ const hiddenError = Effect.fn(function* test() {
 /** @hime5 oxlint-plugin-decision.test.lone-failure.block */
 interface Block {
   readonly message: string;
+  readonly metadata?: object;
   readonly source: string;
   readonly places: readonly string[];
 }
@@ -297,13 +298,25 @@ const BLOCKS: readonly Block[] = [
     source: "log(1000);\nlog(2000);\nbad();log(3000);\nlog(4000);\n",
     places: ["a.js:1:1", "a.js:2:1", "a.js:3:1", "a.js:3:7", "a.js:4:1"],
   },
+  {
+    message:
+      'acme/decider requires moderation on Acme. Your input was flagged for "violence". No credits were charged.',
+    metadata: {
+      reasons: ["violence"],
+      flagged_input: "bad()",
+      provider_name: "Acme",
+      model_slug: "acme/decider",
+    },
+    source: FILES["a.js"],
+    places: EVERY_PLACE,
+  },
 ];
 
-const blocking = (message: string): Replier =>
-  replying({ status: 403, json: { error: { message, code: 403 } } });
+const blocking = (message: string, metadata: object = {}): Replier =>
+  replying({ status: 403, json: { error: { message, code: 403, metadata } } });
 
-const blockedCode = Effect.fn(function* test({ message, source, places }: Block) {
-  const { env } = yield* fakeProvider(badRequest(blocking(message)));
+const blockedCode = Effect.fn(function* test({ message, metadata, source, places }: Block) {
+  const { env } = yield* fakeProvider(badRequest(blocking(message, metadata)));
   const run = yield* lintOnce({
     files: { "a.js": source, "b.js": "log(5);\n" },
     setup: { ci: "fail", rules: [LOG_RULE] },
