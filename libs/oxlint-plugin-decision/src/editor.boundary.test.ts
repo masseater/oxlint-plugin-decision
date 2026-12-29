@@ -179,33 +179,67 @@ const editorWithClock = Effect.fnUntraced(function* editorWithClock(reply: Repli
   });
 });
 
-/** @hime5 oxlint-plugin-decision.test.editor.rests */
-const RESTS = [
-  {
-    name: "a minute when its provider cannot be reached",
-    reply: droppingConnection,
-    start: 0,
-    during: 30_000,
-    after: 60_000,
-  },
-  {
-    name: "ten minutes when it does not answer",
-    reply: (): Effect.Effect<never> => Effect.never,
-    start: 0,
-    during: 300_000,
-    after: 600_000,
-  },
-] as const;
+/** @hime5 oxlint-plugin-decision.test.editor.opened-at */
+interface OpenedAt {
+  readonly shiftMs: number;
+  readonly isAsked: boolean;
+}
 
-const restsFor = Effect.fn(function* test({ reply, start, during, after }: (typeof RESTS)[number]) {
+/** @hime5 oxlint-plugin-decision.test.editor.rest */
+interface ModelRest {
+  readonly name: string;
+  readonly reply: Replier;
+  readonly files: readonly OpenedAt[];
+}
+
+/** @hime5 oxlint-plugin-decision.test.editor.rests */
+const RESTS: readonly ModelRest[] = [
+  {
+    name: "for a minute when its provider cannot be reached",
+    reply: droppingConnection,
+    files: [
+      { shiftMs: 0, isAsked: true },
+      { shiftMs: 0, isAsked: true },
+      { shiftMs: 30_000, isAsked: false },
+      { shiftMs: 60_000, isAsked: true },
+    ],
+  },
+  {
+    name: "for ten minutes when it does not answer",
+    reply: () => Effect.never,
+    files: [
+      { shiftMs: 0, isAsked: true },
+      { shiftMs: 0, isAsked: true },
+      { shiftMs: 300_000, isAsked: false },
+      { shiftMs: 600_000, isAsked: true },
+    ],
+  },
+  {
+    name: "for no longer than its provider names, however often it does",
+    reply: replying({ status: 429, json: {}, headers: { "retry-after": "30" } }),
+    files: [
+      { shiftMs: 0, isAsked: true },
+      { shiftMs: 40_000, isAsked: true },
+      { shiftMs: 80_000, isAsked: true },
+      { shiftMs: 90_000, isAsked: false },
+    ],
+  },
+];
+
+const restsFor = Effect.fn(function* test({ reply, files }: ModelRest) {
   const isAskedAbout = yield* editorWithClock(reply);
-  const seen = [
-    yield* isAskedAbout("a.js", start),
-    yield* isAskedAbout("b.js", start),
-    yield* isAskedAbout("c.js", during),
-    yield* isAskedAbout("d.js", after),
-  ];
-  deepStrictEqual(seen, [true, true, false, true]);
+  const seen = yield* pipe(
+    files,
+    Arr.map(({ shiftMs }, index) => isAskedAbout(`file-${String(index)}.js`, shiftMs)),
+    (opened) => Effect.all(opened, { concurrency: 1 }),
+  );
+  deepStrictEqual(
+    seen,
+    pipe(
+      files,
+      Arr.map(({ isAsked }) => isAsked),
+    ),
+  );
 });
 
 layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
@@ -224,5 +258,5 @@ layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
 
   it.effect("the next file is answered after the worker ran out of memory", afterTheWorkerDies);
 
-  it.effect.each(RESTS)("a model is asked nothing for $name", restsFor);
+  it.effect.each(RESTS)("a model is asked nothing $name", restsFor);
 });

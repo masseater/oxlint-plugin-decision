@@ -1,6 +1,7 @@
 import { SqliteClient } from "@effect/sql-sqlite-node";
 import { toJson } from "@r_masseater/quinvaro";
 import { Context, Effect, Layer } from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 /** @hime5 oxlint-trial.saved-answers.place */
 interface AnswersPlace {
@@ -29,6 +30,13 @@ export const replaceAnswers = (
       yield* sql`UPDATE answers SET answer = ${toJson(answer)} WHERE json_extract(answer, '$.type') = ${type} RETURNING key`;
     return length;
   }).pipe(Effect.scoped, Effect.orDie);
+
+export const refuseSharedMemory = Effect.fn(function* refuseSharedMemory(cwd: string) {
+  const memory = `${savedAnswersIn(cwd).file}-shm`;
+  const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  yield* spawner.string(ChildProcess.make("mkfifo", [memory])).pipe(Effect.orDie);
+  return memory;
+});
 
 export const whileLocked = <Value, Failure, Needs>(
   cwd: string,

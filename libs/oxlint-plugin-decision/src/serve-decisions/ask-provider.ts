@@ -60,6 +60,11 @@ export interface RequestToSend extends Destination {
 /** @hime5 oxlint-plugin-decision.ask-provider.failures */
 type Failures = MutableRef.MutableRef<readonly SendFailure[]>;
 
+/** @hime5 oxlint-plugin-decision.ask-provider.started-request */
+interface StartedRequest extends RequestToSend {
+  readonly startedAt: number;
+}
+
 const backoffAfter = (retries: number): Effect.Effect<number> => {
   const grown = BACKOFF.firstMs * BACKOFF.growth ** retries;
   const wanted = Math.min(BACKOFF.longestMs, grown);
@@ -143,8 +148,20 @@ const send = ({
 
 const isRest = (failure: Rest | SendFailure): failure is Rest => "until" in failure;
 
+const outOfTime = (
+  { deadline, startedAt }: StartedRequest,
+  failure: SendFailure,
+  waitMs: number,
+): NoAnswer => {
+  const { cause } = failure;
+  if (isShutOut(failure) && waitMs >= deadline - startedAt) {
+    return { kind: "failed", cause };
+  }
+  return { kind: "late", cause };
+};
+
 const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
-  toSend: RequestToSend,
+  toSend: StartedRequest,
   failures: Failures,
   failure: SendFailure,
 ) {
@@ -157,13 +174,13 @@ const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
   }
   if (nowMs() + wait.value >= toSend.deadline) {
     restAfter(toSend, failure);
-    return yield* Effect.fail<NoAnswer>({ kind: "late", cause });
+    return yield* Effect.fail(outOfTime(toSend, failure, wait.value));
   }
   return wait.value;
 });
 
 const sendUntilAnswered = (
-  toSend: RequestToSend,
+  toSend: StartedRequest,
   failures: Failures,
 ): Effect.Effect<DecisionResponse, NoAnswer, Services> => {
   const again = (failure: SendFailure): Effect.Effect<DecisionResponse, NoAnswer, Services> =>
@@ -215,7 +232,7 @@ export const askProvider = (
     if (now >= toSend.deadline) {
       return failures.pipe(lateAfter, Effect.fail);
     }
-    return sendUntilAnswered(toSend, failures).pipe(
+    return sendUntilAnswered({ ...toSend, startedAt: now }, failures).pipe(
       Effect.timeoutOrElse({
         duration: toSend.deadline - now,
         orElse: () => failures.pipe(lateAfter, Effect.fail),
