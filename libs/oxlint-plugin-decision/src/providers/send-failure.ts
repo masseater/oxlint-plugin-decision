@@ -60,6 +60,18 @@ const ErrorBody = Schema.Union([
   Schema.Struct({ error: Schema.Union([ErrorMessage, ErrorMessages]) }),
 ]);
 
+/** @hime5 oxlint-plugin-decision.send-failure.passed-on */
+const PassedOn = Schema.Struct({
+  raw: Schema.Union([Schema.fromJsonString(Schema.Unknown), Schema.Unknown]),
+  provider_name: Schema.optionalKey(Schema.String),
+});
+
+/** @hime5 oxlint-plugin-decision.send-failure.passed-on-body */
+const PassedOnBody = Schema.Struct({ error: Schema.Struct({ metadata: PassedOn }) });
+
+/** @hime5 oxlint-plugin-decision.send-failure.passed-on-chars */
+const PASSED_ON_CHARS = 200;
+
 /** @hime5 oxlint-plugin-decision.send-failure.unsettled-spending */
 const UnsettledSpending = Schema.Struct({
   limit_source: Schema.Literal("openrouter_in_flight_budget"),
@@ -101,6 +113,10 @@ const gotNoReplyFromTheModel = Schema.is(UnansweredBody);
 
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
 
+const decodeText = Schema.decodeUnknownOption(Schema.String);
+
+const decodePassedOn = Schema.decodeUnknownOption(PassedOnBody);
+
 const saysBlocked = Str.startsWith("Request blocked");
 
 const saysTooLong = includesAny([
@@ -137,6 +153,26 @@ const messagesOf = (body: typeof ErrorBody.Type): readonly string[] =>
 
 export const errorMessageOf = (body: unknown): Option.Option<string> =>
   decodeErrorBody(body).pipe(Option.map(messagesOf), Option.map(Arr.join(MESSAGE_SEPARATOR)));
+
+const firstLineOf = (raw: unknown): Option.Option<string> =>
+  decodeText(raw).pipe(
+    Option.map((text) => pipe(Str.trim(text), Str.split("\n"), Arr.headNonEmpty)),
+    Option.map(Str.takeLeft(PASSED_ON_CHARS)),
+    Option.filter(Str.isNonEmpty),
+  );
+
+const passedOnReasonOf = (body: unknown): Option.Option<string> =>
+  decodePassedOn(body).pipe(
+    Option.flatMap(({ error: { metadata } }) => {
+      const { raw, provider_name: provider = "" } = metadata;
+      return errorMessageOf(raw).pipe(
+        Option.orElse(() => firstLineOf(raw)),
+        Option.map((reason) =>
+          pipe([provider, reason], Arr.filter(Str.isNonEmpty), Arr.join(": ")),
+        ),
+      );
+    }),
+  );
 
 export const failedBecause = (cause: NoAnswerCause): SendFailure => ({
   cause,
@@ -252,8 +288,12 @@ export const httpFailure = ({ response, ...refused }: FailedResponse): SendFailu
     Option.orElse(() => errorMessageOf(refused.body)),
     Option.getOrElse(() => "request failed"),
   );
+  const quoted = Option.match(passedOnReasonOf(refused.body), {
+    onNone: () => message,
+    onSome: (reason) => `${message} (${reason})`,
+  });
   return {
-    cause: { kind: kindOf(refused, message), status: refused.status, message },
+    cause: { kind: kindOf(refused, message), status: refused.status, message: quoted },
     retryAfterMs: retryAfterOf(response),
   };
 };
