@@ -83,6 +83,8 @@ export const showingPage =
 
 export const droppingConnection: Replier = () => Effect.succeed({ kind: "dropped" });
 
+export const breakingOff: Replier = () => Effect.succeed({ kind: "broken-off" });
+
 export const answering =
   (answer: (asked: Asked) => unknown, served?: string): Replier =>
   (received) => {

@@ -17,4 +17,6 @@ export const bareCall =
     Config.all({
       token: credentialFrom(tokenEnv),
       url: requestUrl({ env: baseUrlEnv, url: `${endpoint}${path}` }),
-    }).pipe(Config.map(({ token, url }) => ({ url, model, token, headers: {}, reply: "bare" })));
+    }).pipe(
+      Config.map(({ token, url }) => ({ url, model, token, headers: {}, reply: { kind: "bare" } })),
+    );

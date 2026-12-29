@@ -5,7 +5,8 @@ import { outputOf } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, no } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
+import { groupsOf } from "@r_masseater/quinvaro";
+import { Array as Arr, Effect, Option, Order, Record as Rec, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -215,6 +216,41 @@ const showsItsOwnLines = Effect.fn(function* test() {
         contexts: { c0: "log(5);", c1: "log(5);\nlog(6);" },
       },
     ],
+    outputOf(run),
+  );
+});
+
+/** @hime5 oxlint-plugin-decision.test.contexts.context-ref */
+const CONTEXT_REF = /state\.contexts\.(?<ref>\w+)/u;
+
+/** @hime5 oxlint-plugin-decision.test.contexts.in-turn */
+const IN_TURN = `function shop() {
+  log(1);
+  const door = () => log(2);
+  log(3);
+}`;
+
+const sharesAContext = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(answering(no));
+  const setup = { rules: [{ ...LOG_RULE, context: { scope: "enclosing", kind: "function" } }] };
+  const run = yield* lintOnce({ files: { "a.js": `${IN_TURN}\n` }, setup, env });
+  const received = yield* requests;
+  const shown = pipe(
+    received,
+    Arr.flatMap(({ state: { contexts = {} }, asked }) =>
+      pipe(
+        asked,
+        Arr.map(({ snippet, instructions }) => {
+          const { ref = "" } = Option.getOrThrow(groupsOf(CONTEXT_REF)(instructions));
+          return [snippet, contexts[ref]] as const;
+        }),
+      ),
+    ),
+    Rec.fromEntries,
+  );
+  deepStrictEqual(
+    shown,
+    { "log(1)": IN_TURN, "log(2)": "door = () => log(2)", "log(3)": IN_TURN },
     outputOf(run),
   );
 });
@@ -529,6 +565,8 @@ layer(nodeServices, { excludeTestServices: true })("the context of a match", (it
   it.effect.each(CASES)("is $name", showsTheSource);
 
   it.effect("holds the lines around each match of each file", showsItsOwnLines);
+
+  it.effect("is its own function next to matches that share another one", sharesAContext);
 
   it.effect.each(NOTHING_AROUND)("is left out for $name with nothing around it", hasNoContext);
 

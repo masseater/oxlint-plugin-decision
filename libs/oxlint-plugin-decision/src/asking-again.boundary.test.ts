@@ -6,6 +6,7 @@ import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import {
   answering,
+  breakingOff,
   droppingConnection,
   inTurn,
   replying,
@@ -46,8 +47,14 @@ const lintOneCall = Effect.fn(function* lintOneCall({ reply, timeoutMs }: OneCal
   return { run, times, seen: { findings: placesIn(run).length, requests: times.length } };
 });
 
-const afterADrop = Effect.fn(function* test() {
-  const reply = yield* inTurn([droppingConnection], answering(yes));
+/** @hime5 oxlint-plugin-decision.test.asking-again.drops */
+const DROPS = [
+  { name: "drops a connection", drop: droppingConnection },
+  { name: "breaks off in the middle of its answer", drop: breakingOff },
+] as const;
+
+const afterADrop = Effect.fn(function* test({ drop }: (typeof DROPS)[number]) {
+  const reply = yield* inTurn([drop], answering(yes));
   const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
   deepStrictEqual({ ...seen, stderr: run.stderr }, { findings: 1, requests: 2, stderr: "" });
 });
@@ -151,7 +158,7 @@ const givesUp = Effect.fn(function* test({ status, message, findings }: (typeof 
 });
 
 layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
-  it.effect("that drops a connection is asked again", afterADrop);
+  it.effect.each(DROPS)("that $name is asked again", afterADrop);
 
   it.effect(
     "that drops a connection after it was overloaded is asked again",
