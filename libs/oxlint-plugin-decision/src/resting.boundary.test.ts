@@ -141,6 +141,11 @@ const halfSilent = Effect.fn(function* test({ files, setup, isLate }: HalfSilent
 const ONE_BAD_FILE = [
   { name: "cannot be reached", reply: droppingConnection, reason: ": network: " },
   { name: "is overloaded", reply: replying({ status: 503, json: {} }), reason: ": http 503: " },
+  {
+    name: "names a wait that fits in the time of the file",
+    reply: replying({ status: 503, json: {}, headers: { "retry-after": "3" } }),
+    reason: ": http 503: ",
+  },
 ] as const;
 
 const failsForTwoFiles = Effect.fn(function* test({

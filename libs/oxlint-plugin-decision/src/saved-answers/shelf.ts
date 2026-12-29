@@ -43,7 +43,7 @@ const ONE_AT_A_TIME = 1;
 const PRIMARY_CODES = 256;
 
 /** @hime5 oxlint-plugin-decision.shelf.broken-codes */
-const BROKEN_CODES = { inputOutput: 10, corrupt: 11, notADatabase: 26 };
+const BROKEN_CODES = { corrupt: 11, notADatabase: 26, shortRead: 522 };
 
 /** @hime5 oxlint-plugin-decision.shelf.database-files */
 const DATABASE_FILES: readonly string[] = ["", "-wal", "-shm"];
@@ -100,7 +100,10 @@ const isBusy = (error: StoreError): boolean =>
 const isBroken = (error: StoreError): boolean =>
   SqlError.isSqlError(error) &&
   Option.exists(decodeCause(error.reason.cause), ({ errcode }) =>
-    pipe(Rec.values(BROKEN_CODES), Arr.contains(errcode % PRIMARY_CODES)),
+    pipe(
+      Rec.values(BROKEN_CODES),
+      Arr.some((code) => code === errcode || code === errcode % PRIMARY_CODES),
+    ),
   );
 
 const connect = Effect.fnUntraced(function* connect(cwd: string, scope: Scope.Closeable) {

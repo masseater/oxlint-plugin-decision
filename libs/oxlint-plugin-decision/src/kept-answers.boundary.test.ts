@@ -5,7 +5,11 @@ import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lint, makeProject, writeFiles } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, inTurn, yesIf } from "@r_masseater/oxlint-trial/replies";
-import { savedAnswersIn, whileLocked } from "@r_masseater/oxlint-trial/saved-answers";
+import {
+  refuseSharedMemory,
+  savedAnswersIn,
+  whileLocked,
+} from "@r_masseater/oxlint-trial/saved-answers";
 import { Array as Arr, Effect, FileSystem, Latch, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -217,6 +221,21 @@ const laidOutAnew = Effect.fn(function* test() {
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.kept-answers.twice */
+const TWICE = { findings: 2, asked: 4 };
+
+const keptWithoutMemory = Effect.fn(function* test() {
+  const fs = yield* FileSystem.FileSystem;
+  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO });
+  yield* lintProject;
+  const memory = yield* refuseSharedMemory(cwd);
+  const refused = yield* lintProject;
+  yield* fs.remove(memory);
+  const { seen } = yield* lintProject;
+  deepStrictEqual({ refused: refused.seen, seen }, { refused: TWICE, seen: TWICE });
+  assertInclude(refused.run.stderr, NOT_SAVED);
+});
+
 const usableAgain = Effect.fn(function* test() {
   const fs = yield* FileSystem.FileSystem;
   const files = { "a.js": TWO, [SAVED.folder]: "a file, not a folder" };
@@ -300,6 +319,8 @@ layer(nodeServices, { excludeTestServices: true })("the file with the saved answ
   it.effect("is made anew when its pages are damaged", laidOutAnew);
 
   it.effect("leaves the file of another version as it is", nextToAnother);
+
+  it.effect("keeps its answers when SQLite cannot share memory for a while", keptWithoutMemory);
 
   it.effect("is used again when its folder can be made", usableAgain);
 
