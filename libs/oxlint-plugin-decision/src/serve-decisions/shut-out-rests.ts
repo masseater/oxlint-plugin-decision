@@ -11,6 +11,7 @@ const LONGEST_REST_MS = 60_000;
 /** @hime5 oxlint-plugin-decision.shut-out-rests.rest */
 export interface Rest {
   readonly until: number;
+  readonly askedAgainAt: number;
   readonly cause: SendFailure["cause"];
 }
 
@@ -24,10 +25,16 @@ export const makeShutOutRests = (): ShutOutRests => {
   const rests = new Map<string, Rest>();
   return {
     at: (source, now): Option.Option<Rest> =>
-      Option.fromUndefinedOr(rests.get(source)).pipe(Option.filter(({ until }) => now < until)),
+      Option.fromUndefinedOr(rests.get(source)).pipe(
+        Option.filter(({ askedAgainAt }) => now < askedAgainAt),
+      ),
     add: (source, now, { cause, retryAfterMs }): void => {
       const wanted = Option.getOrElse(retryAfterMs, () => LONGEST_REST_MS);
-      rests.set(source, { until: now + Math.min(wanted, LONGEST_REST_MS), cause });
+      rests.set(source, {
+        until: now + wanted,
+        askedAgainAt: now + Math.min(wanted, LONGEST_REST_MS),
+        cause,
+      });
     },
   };
 };

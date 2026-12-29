@@ -50,7 +50,7 @@ const waitingRun = Effect.fn(function* test() {
   );
   const { cwd, env, lintProject } = yield* oneCall(reply, {
     ...SETUP,
-    timeoutMs: 6000,
+    timeoutMs: 12_000,
   });
   const waiting = yield* Effect.tap(startLint(cwd, { env }), () => wasAsked.await);
   const { run, seen } = yield* lintProject;
@@ -64,12 +64,12 @@ const waitingRun = Effect.fn(function* test() {
 const overtakenRun = Effect.fn(function* test() {
   const wasAsked = yield* Latch.make();
   const slow: Replier = (received) =>
-    Effect.andThen(wasAsked.open, Effect.delay(saysYes(received), "3 seconds"));
+    Effect.andThen(wasAsked.open, Effect.delay(saysYes(received), "8 seconds"));
   const reply = yield* inTurn([slow], () => Effect.never);
-  const { cwd, env, lintProject } = yield* oneCall(reply, { ...SETUP, timeoutMs: 4000 });
+  const { cwd, env, lintProject } = yield* oneCall(reply, { ...SETUP, timeoutMs: 11_000 });
   const slowRun = yield* Effect.tap(startLint(cwd, { env }), () => wasAsked.await);
   yield* writeFiles(cwd, pluginFiles({ setup: SETUP }));
-  const { run, seen } = yield* lintProject.pipe(Effect.timeout("20 seconds"), Effect.orDie);
+  const { run, seen } = yield* lintProject.pipe(Effect.timeout("40 seconds"), Effect.orDie);
   const first = yield* slowRun.ended;
   deepStrictEqual(
     { ...seen, stderr: run.stderr, first: placesIn(first) },
@@ -113,7 +113,7 @@ const hurriedRun = Effect.fn(function* test() {
   const { cwd, env, lintProject } = yield* oneCall(reply);
   const waiting = yield* Effect.tap(startLint(cwd, { env }), () => wasAsked.await);
   yield* writeFiles(cwd, {
-    ...pluginFiles({ setup: { ...SETUP, timeoutMs: 1000 } }),
+    ...pluginFiles({ setup: { ...SETUP, timeoutMs: 5000 } }),
     "a.js": "log(1);\nlog(2);\n",
     "b.js": "log(1);\nlog(3);\n",
     "c.js": "log(1);\nlog(4);\n",

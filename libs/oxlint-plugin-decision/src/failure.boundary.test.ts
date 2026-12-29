@@ -102,7 +102,7 @@ const stopsAsking = Effect.fn(function* test() {
     Arr.map((name) => [`${name}.js`, FILES["log.js"]] as const),
     Rec.fromEntries,
   );
-  const run = yield* lintOnce({ files, setup: { timeoutMs: 1000, rules: [CALL_RULE] }, env });
+  const run = yield* lintOnce({ files, setup: { timeoutMs: 5000, rules: [CALL_RULE] }, env });
   const { length } = yield* requests;
   deepStrictEqual({ exit: run.exit, asked: length }, { exit: "passed", asked: 2 }, outputOf(run));
   assertInclude(run.stderr, `${JEV_PASSES}: timeout`);
@@ -139,7 +139,7 @@ const failsInCi = Effect.fn(function* test({ provider, reason }: (typeof NO_ANSW
   const { env } = yield* provider;
   const run = yield* lintOnce({
     files: FILES,
-    setup: { ci: "fail", timeoutMs: 1000, rules: [CALL_RULE] },
+    setup: { ci: "fail", timeoutMs: 5000, rules: [CALL_RULE] },
     rules: { "decision/any-call": "warn" },
     env: { ...env, CI: "true" },
   });

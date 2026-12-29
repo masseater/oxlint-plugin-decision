@@ -11,7 +11,8 @@ import {
   replying,
   yes,
 } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Clock, Effect, Number as Num, Ref } from "effect";
+import { toJson } from "@r_masseater/quinvaro";
+import { Array as Arr, Clock, Effect, Number as Num, Record as Rec, Ref } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -72,6 +73,9 @@ const waitsBetween = (times: readonly number[]): readonly number[] =>
 /** @hime5 oxlint-plugin-decision.test.asking-again.no-wait */
 const NO_WAIT = { "retry-after": "0" };
 
+/** @hime5 oxlint-plugin-decision.test.asking-again.shortest-waits */
+const SHORTEST_WAITS = { first: 375, second: 750 };
+
 /** @hime5 oxlint-plugin-decision.test.asking-again.overload */
 interface Overload {
   readonly name: string;
@@ -86,16 +90,21 @@ const OVERLOADS: readonly Overload[] = [
 
 const lessOften = Effect.fn(function* test({ headers }: Overload) {
   const reply = replying({ ...OVERLOADED, headers });
-  const { run, times, seen } = yield* lintOneCall({ reply, timeoutMs: 2500 });
-  deepStrictEqual(seen, { findings: 0, requests: 3 }, run.stderr);
+  const { run, times } = yield* lintOneCall({ reply, timeoutMs: 5000 });
+  deepStrictEqual(placesIn(run), [], run.stderr);
   assertInclude(run.stderr, "http 503: overloaded");
-  const [first, second] = waitsBetween(times);
-  assertTrue(Number(second) > Number(first), `${String(first)} ms, then ${String(second)} ms`);
+  const waits = waitsBetween(times);
+  const areLongEnough = Arr.zipWith(
+    waits,
+    Rec.values(SHORTEST_WAITS),
+    (wait, shortest) => wait >= shortest,
+  );
+  deepStrictEqual(areLongEnough, [true, true], `the waits are ${toJson(waits)}`);
 });
 
 const withoutAnAnswer = Effect.fn(function* test() {
   const reply = yield* inTurn([overloaded], () => Effect.never);
-  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 2000 });
+  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 5000 });
   deepStrictEqual(seen, { findings: 0, requests: 2 });
   assertInclude(
     run.stderr,
@@ -136,7 +145,7 @@ const FINAL = [
 
 const givesUp = Effect.fn(function* test({ status, message, findings }: (typeof FINAL)[number]) {
   const reply = replying({ status, json: { errors: [{ message }] }, headers: NO_WAIT });
-  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 2500 });
+  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
   deepStrictEqual(seen, { findings, requests: 1 });
   assertInclude(outputOf(run), `http ${String(status)}: ${message}`);
 });

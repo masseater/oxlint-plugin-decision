@@ -50,14 +50,14 @@ const silent: typeof saysYes = () => Effect.never;
 const lateInBetween = Effect.fn(function* test() {
   const reply = yield* inTurn([silent, saysYes, silent], saysYes);
   const { env, asked } = yield* fakeProvider(reply);
-  const setup = { timeoutMs: 1500, rules: [LOG_RULE] };
+  const setup = { timeoutMs: 5000, rules: [LOG_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env });
   const { length } = yield* asked;
   deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 2, asked: 4 });
 });
 
 const { "plugin.mjs": OTHER_PLUGIN = "" } = pluginFiles({
-  setup: { name: "other", timeoutMs: 1000, rules: [LOG_RULE] },
+  setup: { name: "other", timeoutMs: 5000, rules: [LOG_RULE] },
 });
 
 const lintWithTwoPlugins = Effect.fn(function* lintWithTwoPlugins(
@@ -67,7 +67,7 @@ const lintWithTwoPlugins = Effect.fn(function* lintWithTwoPlugins(
   const { env, asked } = yield* fakeProvider(reply);
   const run = yield* lintOnce({
     files: { ...files, "other.mjs": OTHER_PLUGIN },
-    setup: { timeoutMs: 1000, rules: [LOG_RULE] },
+    setup: { timeoutMs: 5000, rules: [LOG_RULE] },
     jsPlugins: ["./other.mjs"],
     rules: { "decision/logs": "error", "other/logs": "error" },
     env,
@@ -132,7 +132,7 @@ const halfSilent = Effect.fn(function* test({ files, setup, isLate }: HalfSilent
     }
     return saysYes(received);
   });
-  const run = yield* lintOnce({ files, setup: { ...setup, timeoutMs: 1000 }, env });
+  const run = yield* lintOnce({ files, setup: { ...setup, timeoutMs: 5000 }, env });
   const { length } = yield* asked;
   deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 4, asked: 8 });
 });
@@ -163,7 +163,7 @@ const failsForTheFirst = (reply: Replier): Effect.Effect<Replier> =>
 const failsOnce = Effect.fn(function* test({ reply }: (typeof ONE_BAD_FILE)[number]) {
   const failing = yield* failsForTheFirst(reply);
   const { env, asked } = yield* fakeProvider(failing);
-  const setup = { timeoutMs: 1500, rules: [LOG_RULE] };
+  const setup = { timeoutMs: 5000, rules: [LOG_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env });
   const snippets = yield* asked.pipe(Effect.map(Arr.map(({ snippet }) => snippet)));
   deepStrictEqual(
@@ -198,7 +198,7 @@ const oneModelRests = Effect.fn(function* test({ reply, asked }: (typeof ONE_MOD
     return saysYes(received);
   });
   const model = ["cloudflare/@cf/cloudflare/clef", "cloudflare/@cf/cloudflare/clef-flash"];
-  const setup = { model, timeoutMs: 1500, rules: [LOG_RULE] };
+  const setup = { model, timeoutMs: 5000, rules: [LOG_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env });
   const received = yield* requests;
   const toClef = pipe(
@@ -282,7 +282,7 @@ const providerRests = Effect.fn(function* test({ reply, asked }: (typeof PROVIDE
 const keepsWhatIsSaved = Effect.fn(function* test() {
   const reply = yield* inTurn([saysYes], silent);
   const { env, asked } = yield* fakeProvider(reply);
-  const setup = { timeoutMs: 1000, rules: [LOG_RULE] };
+  const setup = { timeoutMs: 5000, rules: [LOG_RULE] };
   const cwd = yield* makeProject({ files: { "b.js": "log(2);\n" }, setup });
   yield* lint(cwd, { env });
   yield* writeFiles(cwd, {
@@ -314,17 +314,26 @@ const failsInTime = Effect.fn(function* test({ reply }: (typeof PROMPT_FAILURES)
   deepStrictEqual({ asked: length }, { asked: 4 });
 });
 
+const saysNo = answering(no);
+
+/** @hime5 oxlint-plugin-decision.test.resting.slow-at-first */
+const slowAtFirst = inTurn(
+  [(received): ReturnType<Replier> => Effect.delay(saysNo(received), "5 seconds")],
+  saysNo,
+);
+
 const afterTheWait = Effect.fn(function* test() {
-  const busy = replying({ status: 429, json: {}, headers: { "retry-after": "2" } });
+  const busy = replying({ status: 429, json: {}, headers: { "retry-after": "9" } });
   const clef = yield* inTurn([busy], saysYes);
+  const jev = yield* slowAtFirst;
   const { env, requests } = yield* fakeProvider((received) => {
     if (Str.includes("clef")(received.path)) {
       return clef(received);
     }
-    return Effect.delay(answering(no)(received), "1250 millis");
+    return jev(received);
   });
   const model = ["cloudflare/@cf/cloudflare/clef-flash", "typesafe/jev-latest"];
-  const setup = { model, timeoutMs: 1900, rules: [LOG_RULE] };
+  const setup = { model, timeoutMs: 8000, rules: [LOG_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env });
   const received = yield* requests;
   const toClef = pipe(

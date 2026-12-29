@@ -211,8 +211,8 @@ const endsForAWarning = Effect.fn(function* test({
 const sharesTheTime = Effect.fn(function* test() {
   const { lintFile } = yield* projectWith({
     text: SOURCE,
-    replies: Effect.succeed((received) => Effect.delay(findsTheCall(received), "1500 millis")),
-    setup: { ci: "skip", timeoutMs: 2500 },
+    replies: Effect.succeed((received) => Effect.delay(findsTheCall(received), "3 seconds")),
+    setup: { ci: "skip", timeoutMs: 5000 },
   });
   const { run, seen } = yield* lintFile;
   deepStrictEqual(seen, { line: 1, reported: 1, requests: 2 });

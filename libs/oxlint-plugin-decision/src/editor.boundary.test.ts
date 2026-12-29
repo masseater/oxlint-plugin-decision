@@ -95,7 +95,7 @@ const askedAnew = Effect.fn(function* test({ at }: (typeof DELETED)[number]) {
   deepStrictEqual({ before, after }, { before: [once, once], after: [twice, twice] });
 });
 
-const savesInTheNewFile = Effect.fn(function* test() {
+const savesInTheNewFile = Effect.fn(function* test({ at }: (typeof DELETED)[number]) {
   const fs = yield* FileSystem.FileSystem;
   const { open, project, env, asked } = yield* editorWith(saysYes);
   const lintInATerminal = Effect.fnUntraced(function* lintInATerminal(code: string) {
@@ -104,11 +104,15 @@ const savesInTheNewFile = Effect.fn(function* test() {
     return yield* asked;
   });
   yield* open("a.js", "log(1);\n");
-  yield* fs.remove(savedAnswersIn(project).folder, { recursive: true });
+  yield* fs.remove(`${project}/${at}`, { recursive: true });
   const afterDeletion = yield* lintInATerminal("log(1);\n");
+  const onceSaved = yield* lintInATerminal("log(1);\n");
   yield* open("b.js", "log(2);\n");
   const afterTheEditor = yield* lintInATerminal("log(2);\n");
-  deepStrictEqual({ afterDeletion, afterTheEditor }, { afterDeletion: 2, afterTheEditor: 3 });
+  deepStrictEqual(
+    { afterDeletion, onceSaved, afterTheEditor },
+    { afterDeletion: 2, onceSaved: 2, afterTheEditor: 3 },
+  );
 });
 
 /** @hime5 oxlint-plugin-decision.test.editor.too-many */
@@ -119,28 +123,28 @@ const overflows: Replier = (received) => {
     Arr.makeBy(TOO_MANY, (index) => [`s${String(index)}`, yes()] as const),
     Rec.fromEntries,
   );
-  return Effect.delay(replying({ json: { answers } })(received), "1500 millis");
+  return Effect.delay(replying({ json: { answers } })(received), "6500 millis");
 };
 
 const afterTheWorkerDies = Effect.fn(function* test() {
   const reply = yield* inTurn([saysYes, overflows], saysYes);
   const { open } = yield* editorWith(reply, {
-    setup: { timeoutMs: 1000 },
+    setup: { timeoutMs: 5000 },
     variables: { NODE_OPTIONS: "--max-old-space-size=100" },
   });
   const first = yield* open("a.js", "log(1);\n");
   const late = yield* open("b.js", "log(2);\n");
-  yield* Effect.sleep("8 seconds");
+  yield* Effect.sleep("9 seconds");
   const next = yield* open("c.js", "log(3);\n");
   deepStrictEqual({ first, late, next }, { first: [REPORT], late: [], next: [REPORT] });
 });
 
 const answeredLate = Effect.fn(function* test() {
   const reply = yield* inTurn(
-    [(received): ReturnType<Replier> => Effect.delay(saysYes(received), "4 seconds")],
+    [(received): ReturnType<Replier> => Effect.delay(saysYes(received), "6500 millis")],
     () => Effect.never,
   );
-  const { open, asked } = yield* editorWith(reply, { setup: { timeoutMs: 3000 } });
+  const { open, asked } = yield* editorWith(reply, { setup: { timeoutMs: 5000 } });
   const late = yield* open("a.js", "log(1);\n");
   const next = yield* open("b.js", "log(1);\nlog(2);\n");
   deepStrictEqual({ late, next, asked: yield* asked }, { late: [], next: [REPORT], asked: 3 });
@@ -153,7 +157,10 @@ layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
 
   it.effect.each(DELETED)("answers are asked for and saved anew once $name is deleted", askedAnew);
 
-  it.effect("answers are saved for the terminal that made the file anew", savesInTheNewFile);
+  it.effect.each(DELETED)(
+    "answers are saved for the terminal that is the first to run once $name is deleted",
+    savesInTheNewFile,
+  );
 
   it.effect("an answer that came late is used in the file linted meanwhile", answeredLate);
 

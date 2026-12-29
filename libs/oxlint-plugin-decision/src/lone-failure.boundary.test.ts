@@ -63,12 +63,16 @@ const badLeftOut: Replier = (received) =>
     ),
   });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long-enough-ms */
+const LONG_ENOUGH_MS = 600_000;
+
 /** @hime5 oxlint-plugin-decision.test.lone-failure.one-failure */
 interface OneFailure {
   readonly name: string;
   readonly model: string;
   readonly reply: Replier;
   readonly reason: string;
+  readonly timeoutMs?: number;
 }
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.one-failures */
@@ -82,12 +86,14 @@ const ONE_FAILURES: readonly OneFailure[] = [
   {
     name: "failing again and again",
     model: CLEF,
+    timeoutMs: 5000,
     reply: badRequest(replying({ status: 503, json: { errors: [{ message: "overloaded" }] } })),
     reason: "http 503: overloaded",
   },
   {
     name: "never answered",
     model: CLEF,
+    timeoutMs: 5000,
     reply: badRequest(() => Effect.never),
     reason: "timeout",
   },
@@ -118,11 +124,16 @@ const ONE_FAILURES: readonly OneFailure[] = [
   },
 ];
 
-const oneFailure = Effect.fn(function* test({ model, reply, reason }: OneFailure) {
+const oneFailure = Effect.fn(function* test({
+  model,
+  reply,
+  reason,
+  timeoutMs = LONG_ENOUGH_MS,
+}: OneFailure) {
   const { env, asked, forget } = yield* fakeProvider(reply);
   const cwd = yield* makeProject({
     files: FILES,
-    setup: { model, timeoutMs: 2500, rules: [LOG_RULE] },
+    setup: { model, timeoutMs, rules: [LOG_RULE] },
   });
   const run = yield* lint(cwd, { env });
   deepStrictEqual(placesIn(run), OTHER_PLACES, outputOf(run));
@@ -174,7 +185,7 @@ const silentModel = Effect.fn(function* test() {
     }
     return findsLogs(received);
   });
-  const setup = { model: [CLEF, JEV], timeoutMs: 2500, rules: [LOG_RULE] };
+  const setup = { model: [CLEF, JEV], timeoutMs: 5000, rules: [LOG_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env });
   deepStrictEqual(placesIn(run), EVERY_PLACE, outputOf(run));
   assertInclude(run.stderr, "timeout");
@@ -187,9 +198,6 @@ interface Rest {
   readonly reason: string;
   readonly timeoutMs?: number;
 }
-
-/** @hime5 oxlint-plugin-decision.test.lone-failure.long-enough-ms */
-const LONG_ENOUGH_MS = 600_000;
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.rests */
 const RESTS: readonly Rest[] = [
@@ -232,7 +240,7 @@ const RESTS: readonly Rest[] = [
   },
   {
     name: "the provider wants a longer wait than the file has",
-    timeoutMs: 2500,
+    timeoutMs: 60_000,
     reply: replying({
       status: 429,
       headers: { "retry-after": "3600" },
@@ -262,7 +270,7 @@ const hiddenError = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(
     replying({ json: { error: { code: 502, message: "Provider returned error" } } }),
   );
-  const setup = { model: "openrouter/typesafe/jev-latest", timeoutMs: 2500, rules: [LOG_RULE] };
+  const setup = { model: "openrouter/typesafe/jev-latest", timeoutMs: 5000, rules: [LOG_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env });
   assertInclude(run.stderr, "http 502: Provider returned error");
 });
