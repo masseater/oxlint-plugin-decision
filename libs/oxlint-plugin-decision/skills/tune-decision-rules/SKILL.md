@@ -83,7 +83,7 @@ After some failures the plugin stops asking for a while. The questions of the fi
 - The provider refuses the key, or says the credit or budget is spent: nothing is sent to that provider for up to a minute.
 - The provider asks for a longer wait than the file has: nothing is sent to that model for up to a minute.
 - Two files in a row get no answer at all within `timeoutMs`: nothing is sent to that model for ten minutes.
-- Two files in a row get no answer because the connection fails: nothing is sent to that provider for ten minutes.
+- Two files in a row get no answer because the connection fails and still fails when tried again for two seconds: nothing is sent to that provider for a minute.
 
 These waits end with the run or with the editor's language server, so restart the server after a change of network or VPN: a connection that died with the old network can make two files late.
 

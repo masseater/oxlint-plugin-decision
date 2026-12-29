@@ -243,6 +243,21 @@ const cachesUncertain = Effect.fn(function* test([, locate]: (typeof UNCERTAIN)[
   deepStrictEqual(ids, RULE_THEN_LINE);
 });
 
+/** @hime5 oxlint-plugin-decision.test.locations.not-located */
+const NOT_LOCATED: typeof UNCERTAIN = [
+  ...UNCERTAIN,
+  ["location-refused", (): unknown => ({ type: "refusal" })],
+];
+
+const staysAtTheMatch = Effect.fn(function* test([, locate]: (typeof NOT_LOCATED)[number]) {
+  const { findings } = yield* lintFile({
+    text: `ok();\n// Saves.\nfunction save() {\n  ${LOG_CALL}\n}\n`,
+    setup: { rules: [{ ...SMALL_RULE, target: "function", context: { scope: "comment" } }] },
+    reply: answersBoth(yes(), locate),
+  });
+  deepStrictEqual(pipe(findings, Arr.map(placeOf), Arr.dedupe), [{ line: 3, column: 1 }]);
+});
+
 /** @hime5 oxlint-plugin-decision.test.locations.misfits */
 const MISFITS = [
   { name: "a line it was not offered", answer: { choice: "L9", probabilities: { L9: 0.99 } } },
@@ -429,6 +444,11 @@ layer(nodeServices, { excludeTestServices: true })("locating a violation", (it) 
   it.effect.each(UNCERTAIN)(
     "caches an uncertain answer and reports at file level (%s)",
     (uncertain) => cachesUncertain(uncertain),
+  );
+
+  it.effect.each(NOT_LOCATED)(
+    "reports at the function and not at the comment above it (%s)",
+    (notLocated) => staysAtTheMatch(notLocated),
   );
 
   it.effect("asks for no line when the rule is not broken", noViolation);

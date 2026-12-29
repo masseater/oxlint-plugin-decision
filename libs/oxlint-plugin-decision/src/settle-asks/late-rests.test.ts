@@ -207,7 +207,7 @@ oracleProperty<readonly File[], readonly string[]>({
   owns: ["src/settle-asks/late-rests.ts#makeLateRests"],
   law: {
     statement:
-      "A model that left two files in a row without an answer in time, and a provider that two files in a row could not reach, is asked nothing for ten minutes, and what would have been asked meanwhile fails for the reason of the last file. After that it is asked again, and one more late file stops it again. A file answered in time starts the count anew, and a file that is linted again with the same text does not count twice.",
+      "A model that left two files in a row without an answer in time, and a provider that two files in a row could not reach, is asked nothing for the length of its rest, and what would have been asked meanwhile fails for the reason of the last file. After that it is asked again, and one more late file stops it again. A file answered in time starts the count anew, and a file that is linted again with the same text does not count twice.",
     authority: "libs/oxlint-plugin-decision/skills/tune-decision-rules/SKILL.md",
     limits: "Up to sixteen files that ask two providers.",
   },
@@ -242,7 +242,7 @@ oracleProperty<readonly File[], readonly string[]>({
   reached: statesIn,
   model: expectedFor,
   driver: (files, observe) => {
-    const rests = makeLateRests();
+    const rests = makeLateRests(REST_MS);
     const seen = pipe(
       timed(files),
       Arr.map(({ endpoint, text, now, late, reason }) => {
