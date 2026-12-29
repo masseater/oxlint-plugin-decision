@@ -12,7 +12,7 @@ import {
   pipe,
 } from "effect";
 
-import { answerTo, isDueToCode } from "#/ask/index.ts";
+import { answerTo, isDueToCode, isTooLong } from "#/ask/index.ts";
 import type { KeyedAsk, NoAnswer } from "#/ask/index.ts";
 import { savedOnes, unanswered } from "#/call-worker/index.ts";
 import type { JobsCall, SettledByKey, WorkerReply } from "#/call-worker/index.ts";
@@ -100,13 +100,22 @@ const keepIn =
 const isRefusedForItsCode = (settled: Settled): boolean =>
   settled.kind !== "answered" && isDueToCode(settled);
 
-const sharesContext = (asks: readonly KeyedAsk[]): boolean => {
-  const [context, ...others] = pipe(
-    asks,
-    Arr.map((ask) => ask.context),
-    Arr.dedupe,
+const haveOne = (
+  asks: readonly KeyedAsk[],
+  textOf: (ask: KeyedAsk) => string | undefined,
+): boolean => pipe(asks, Arr.map(textOf), Arr.dedupe).length === ONE;
+
+const failForSharedText = (asks: readonly KeyedAsk[], noAnswer: NoAnswer): boolean => {
+  if (!haveOne(asks, ({ context }) => context)) {
+    return false;
+  }
+  return (
+    pipe(
+      asks,
+      Arr.some(({ context }) => Predicate.isNotUndefined(context)),
+    ) ||
+    (isTooLong(noAnswer) && haveOne(asks, ({ snippet }) => snippet))
   );
-  return Predicate.isNotUndefined(context) && Arr.isReadonlyArrayEmpty(others);
 };
 
 const inHalves = (asks: readonly KeyedAsk[], askAgain: Settle): Settling =>
@@ -138,7 +147,7 @@ const splitOrGiveBack =
     if (!isDueToCode(noAnswer) || asks.length === ONE) {
       return giveBack(asking, asks, noAnswer);
     }
-    if (!sharesContext(asks)) {
+    if (!failForSharedText(asks, noAnswer)) {
       return inHalves(asks, askAgain);
     }
     const smallestFirst = pipe(asks, Arr.sortWith(bytesOf(asking), Order.Number));
