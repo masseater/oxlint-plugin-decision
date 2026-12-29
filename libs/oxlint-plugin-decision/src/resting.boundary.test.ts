@@ -145,12 +145,20 @@ const unreachableOnce = Effect.fn(function* test() {
   deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 3, asked: 5 });
 });
 
+/** @hime5 oxlint-plugin-decision.test.resting.year-2100 */
+const YEAR_2100 = "4102444800000";
+
 /** @hime5 oxlint-plugin-decision.test.resting.one-model-rests */
 const ONE_MODEL_RESTS = [
   { name: "never answers", reply: silent, asked: 2 },
   {
     name: "names a wait that is too long",
     reply: replying({ status: 429, json: {}, headers: { "retry-after": "3600" } }),
+    asked: 1,
+  },
+  {
+    name: "names the time at which its limit ends",
+    reply: replying({ status: 429, json: {}, headers: { "x-ratelimit-reset": YEAR_2100 } }),
     asked: 1,
   },
 ] as const;

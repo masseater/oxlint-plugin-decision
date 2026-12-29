@@ -76,6 +76,11 @@ export const replying =
   () =>
     Effect.succeed({ kind: "response", status, headers, json });
 
+export const showingPage =
+  ({ status }: { readonly status: number }): Replier =>
+  () =>
+    Effect.succeed({ kind: "page", status, html: "<html></html>" });
+
 export const droppingConnection: Replier = () => Effect.succeed({ kind: "dropped" });
 
 export const answering =

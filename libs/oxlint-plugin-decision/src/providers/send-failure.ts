@@ -4,6 +4,7 @@ import {
   Boolean as Bool,
   Duration,
   Match,
+  Number as Num,
   Option,
   Predicate,
   Result,
@@ -34,6 +35,9 @@ const BUDGET_WORDS = /^.*(?:credit|budget|spend(?:ing)? limit|allocation|insuffi
 
 /** @hime5 oxlint-plugin-decision.send-failure.key-limit-words */
 const KEY_LIMIT_WORDS = /^.*key limit exceeded/iu;
+
+/** @hime5 oxlint-plugin-decision.send-failure.no-wait */
+const NO_WAIT = 0;
 
 /** @hime5 oxlint-plugin-decision.send-failure.message-separator */
 const MESSAGE_SEPARATOR = "; ";
@@ -141,12 +145,20 @@ export const networkFailure = (error: Readonly<Error>): SendFailure =>
     message: `${error.message}: ${pipe(error, rootOf, rootReasonOf)}`,
   });
 
-const retryAfterOf = ({
-  headers,
-}: Pick<HttpClientResponse.HttpClientResponse, "headers">): Option.Option<number> =>
-  Headers.get(headers, "retry-after").pipe(
+type HasHeaders = Pick<HttpClientResponse.HttpClientResponse, "headers">;
+
+const msUntilReset = ({ headers }: HasHeaders): Option.Option<number> =>
+  Headers.get(headers, "x-ratelimit-reset").pipe(
+    Option.flatMap(Num.parse),
+    Option.map((resetAt) => resetAt - nowMs()),
+    Option.filter(Num.isGreaterThan(NO_WAIT)),
+  );
+
+const retryAfterOf = (response: HasHeaders): Option.Option<number> =>
+  Headers.get(response.headers, "retry-after").pipe(
     Option.flatMap((value) => Result.getSuccess(Headers.parseRetryAfter(value))),
     Option.map((retryAfter) => Duration.toMillis(Headers.retryAfterDelay(retryAfter, nowMs()))),
+    Option.orElse(() => msUntilReset(response)),
   );
 
 /** @hime5 oxlint-plugin-decision.send-failure.failed-response */

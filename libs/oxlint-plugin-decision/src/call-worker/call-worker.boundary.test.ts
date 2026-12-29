@@ -40,6 +40,8 @@ const askWith =
       jobs: [{ provider: "typesafe", endpoint: "", model: "jev-latest", asks: [ask] }],
     });
 
+const kindIn = (reason: string): string => pipe(Str.split(reason, ": "), Arr.headNonEmpty);
+
 const reasonsIn = ({ settled }: WorkerReply): readonly string[] =>
   pipe(
     Rec.values(settled),
@@ -47,7 +49,7 @@ const reasonsIn = ({ settled }: WorkerReply): readonly string[] =>
       if (one.kind === "answered") {
         return "answered";
       }
-      return pipe(Str.split(noAnswerReason(one), ": "), Arr.headNonEmpty);
+      return kindIn(noAnswerReason(one));
     }),
   );
 
@@ -62,23 +64,47 @@ const goesOn = Effect.gen(function* test() {
 /** @hime5 oxlint-plugin-decision.test.call-worker.package */
 const PACKAGE = new URL("../..", import.meta.url);
 
-const asksTwice = (timeoutMs: number): string => `
+const asking = (timeoutMs: number): string => `
   import { noAnswerReason } from "#/ask/index.ts";
   import { callWorker } from "#/call-worker/index.ts";
   const jobs = [
     { provider: "typesafe", endpoint: "", model: "jev-latest", asks: [${toJson(ASK)}] },
   ];
   const call = { cwd: ".", leftMs: 0, timeoutMs: ${String(timeoutMs)}, jobs };
-  console.log(noAnswerReason(callWorker(call).settled.one));
-  console.log(noAnswerReason(callWorker(call).settled.one));
+  const ask = () => console.log(noAnswerReason(callWorker(call).settled.one));
 `;
 
-const reasonsOfTwo = Effect.fn(function* reasonsOfTwo({
-  timeoutMs,
+const asksTwice = (timeoutMs: number): string => `${asking(timeoutMs)}
+  ask();
+  ask();
+`;
+
+/** @hime5 oxlint-plugin-decision.test.call-worker.fails-to-start-once */
+const FAILS_TO_START_ONCE = `${asking(TIMEOUT_MS)}
+  import { syncBuiltinESMExports } from "node:module";
+  import threads from "node:worker_threads";
+  const { Worker } = threads;
+  threads.Worker = class {
+    constructor() {
+      threads.Worker = Worker;
+      syncBuiltinESMExports();
+      throw new Error("no thread is left");
+    }
+  };
+  syncBuiltinESMExports();
+  const now = Date.now();
+  for (const passed of [0, 59_000, 61_000]) {
+    Date.now = () => now + passed;
+    ask();
+  }
+`;
+
+const reasonsFrom = Effect.fn(function* reasonsFrom({
+  script,
   flags = [],
   env = {},
 }: {
-  readonly timeoutMs: number;
+  readonly script: string;
   readonly flags?: readonly string[];
   readonly env?: Readonly<Record<string, string>>;
 }) {
@@ -86,7 +112,7 @@ const reasonsOfTwo = Effect.fn(function* reasonsOfTwo({
   const cwd = yield* path.fromFileUrl(PACKAGE);
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   return yield* spawner.lines(
-    ChildProcess.make("node", [...flags, "--input-type=module", "--eval", asksTwice(timeoutMs)], {
+    ChildProcess.make("node", [...flags, "--input-type=module", "--eval", script], {
       cwd,
       env,
       extendEnv: true,
@@ -95,17 +121,20 @@ const reasonsOfTwo = Effect.fn(function* reasonsOfTwo({
 });
 
 const cannotStart = Effect.fn(function* test() {
-  const reasons = yield* reasonsOfTwo({
-    timeoutMs: TIMEOUT_MS,
+  const reasons = yield* reasonsFrom({
+    script: asksTwice(TIMEOUT_MS),
     flags: ["--permission", "--allow-fs-read=*"],
   });
-  deepStrictEqual(
-    pipe(
-      reasons,
-      Arr.map((reason) => pipe(Str.split(reason, ": "), Arr.headNonEmpty)),
-    ),
-    ["the worker failed", "the worker failed"],
-  );
+  deepStrictEqual(pipe(reasons, Arr.map(kindIn)), ["the worker failed", "the worker failed"]);
+});
+
+const startsAgain = Effect.fn(function* test() {
+  const reasons = yield* reasonsFrom({ script: FAILS_TO_START_ONCE });
+  deepStrictEqual(pipe(reasons, Arr.map(kindIn)), [
+    "the worker failed",
+    "the worker failed",
+    SERVED,
+  ]);
 });
 
 /** @hime5 oxlint-plugin-decision.test.call-worker.stuck-for-ms */
@@ -124,8 +153,8 @@ const isStuck = Effect.fn(function* test() {
   const fs = yield* FileSystem.FileSystem;
   const blocker = yield* fs.makeTempFileScoped({ suffix: ".mjs" });
   yield* fs.writeFileString(blocker, BLOCKS_THE_FIRST);
-  const reasons = yield* reasonsOfTwo({
-    timeoutMs: STUCK_FOR_MS - MARGIN_MS,
+  const reasons = yield* reasonsFrom({
+    script: asksTwice(STUCK_FOR_MS - MARGIN_MS),
     env: { SYNCKIT_EXEC_ARGV: `--import,${blocker}` },
   });
   deepStrictEqual(reasons, ["the worker failed: it did not answer within 5s", SERVED]);
@@ -135,6 +164,8 @@ layer(nodeServices, { excludeTestServices: true })("the worker", (it) => {
   it.effect("answers the next file after a call that could not reach it", () => goesOn);
 
   it.effect("gives a reason when it cannot be started", cannotStart);
+
+  it.effect("is started again a minute after it could not start", startsAgain);
 
   it.effect("is replaced for the next file when it does not answer", isStuck);
 });

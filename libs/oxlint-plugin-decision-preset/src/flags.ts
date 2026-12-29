@@ -105,9 +105,23 @@ const isFlagValue = (node: SyntaxNode | null): boolean =>
     Match.when({ type: "Identifier" }, ({ name }) => name === "undefined"),
     Match.when({ type: "UnaryExpression" }, ({ operator }) => operator === "!"),
     Match.when({ type: "BinaryExpression" }, ({ operator }) => COMPARISONS.has(operator)),
-    Match.when({ type: "LogicalExpression" }, ({ operator }) => operator !== "??"),
+    Match.when(
+      { type: "LogicalExpression" },
+      ({ operator, right }) => operator !== "??" || isFlagValue(right),
+    ),
+    Match.when(
+      { type: "ConditionalExpression" },
+      ({ consequent, alternate }) => isFlagValue(consequent) || isFlagValue(alternate),
+    ),
     Match.orElse(() => false),
   );
+
+const lastValueOf = (node: SyntaxNode): SyntaxNode => {
+  if (node.type === "LogicalExpression") {
+    return node.right;
+  }
+  return node;
+};
 
 const isCalledFlag = (callee: SyntaxNode): boolean =>
   Match.value(callee).pipe(
@@ -135,7 +149,7 @@ const isFlag = (node: SyntaxNode): boolean =>
     Match.whenOr(
       { type: "AssignmentExpression", operator: "=" },
       { type: "AssignmentPattern" },
-      ({ right }) => right.type !== "LogicalExpression" && isFlagValue(right),
+      ({ right }) => isFlagValue(lastValueOf(right)),
     ),
     Match.when(
       { type: Match.is("AccessorProperty", "Property", "PropertyDefinition") },

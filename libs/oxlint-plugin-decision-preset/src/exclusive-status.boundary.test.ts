@@ -26,6 +26,9 @@ const MAY_HOLD_FLAGS: readonly string[] = [
   `const Sum = [Boolean${Str.repeat(MANY_TERMS)(" + 1")}, Option];`,
   "const load = (isFirst?: number, isLast?: number) => isFirst;",
   "const Zod = z.object({ isLoading: z.boolean(), isError: z.boolean() });",
+  "const Settled = { data: ok ? body : null, error: ok ? null : reason };",
+  "const Given = { data: body.data ?? null, error: body.error ?? undefined };",
+  "class Kept { constructor(r) { this.data = r.data ?? null; this.error = r.error || null; } }",
   "const Row = { data: z.string().nullable(), error: z.string().nullish() };",
   "const Valibot = v.object({ data: v.nullable(v.string()), isBusy: v.boolean() });",
   "const Old = S.Struct({ data: S.optionalWith(Data, {}), error: S.optionalWith(Text, {}) });",
@@ -67,6 +70,7 @@ const MAY_HOLD_FLAGS: readonly string[] = [
 
 /** @hime5 oxlint-plugin-decision-preset.test.exclusive-status.holds-none */
 const HOLDS_NONE: readonly string[] = [
+  "const either = { data: ok ? body : other, error: ok ? other : body };",
   "const total = 1 + 2;",
   "interface One { isOpen: boolean }",
   "const isOpen = true;",

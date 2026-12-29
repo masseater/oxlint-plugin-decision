@@ -5,7 +5,7 @@ import { explanationsIn } from "@r_masseater/oxlint-trial/explanations";
 import { findingLines, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
+import { answering, inTurn, replying, showingPage, yes } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Predicate, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -120,8 +120,8 @@ const staysAtTheAddress = Effect.fn(function* test({ status, path }: (typeof RED
   );
 });
 
-const asksAgain = Effect.fn(function* test(status: number) {
-  const reply = yield* inTurn([replying({ status, json: {} })], answering(yes));
+const asksAgain = Effect.fn(function* test(first: ReturnType<typeof replying>) {
+  const reply = yield* inTurn([first], answering(yes));
   const { env, requests } = yield* fakeProvider(reply);
   const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
   const { length } = yield* requests;
@@ -146,7 +146,11 @@ layer(nodeServices, { excludeTestServices: true })("a provider that answers", (i
   it.effect.each(REDIRECTS)("$status is not followed to $path", staysAtTheAddress);
 
   it.effect.each(["408", "429", "500", "503"])("%s once is asked again", (status) =>
-    asksAgain(Number(status)),
+    asksAgain(replying({ status: Number(status), json: {} })),
+  );
+
+  it.effect("502 with a page that is no JSON once is asked again", () =>
+    asksAgain(showingPage({ status: 502 })),
   );
 });
 
