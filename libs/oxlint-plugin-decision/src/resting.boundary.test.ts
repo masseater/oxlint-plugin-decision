@@ -316,16 +316,12 @@ const failsInTime = Effect.fn(function* test({ reply }: (typeof PROMPT_FAILURES)
 
 const saysNo = answering(no);
 
-/** @hime5 oxlint-plugin-decision.test.resting.slow-at-first */
-const slowAtFirst = inTurn(
-  [(received): ReturnType<Replier> => Effect.delay(saysNo(received), "5 seconds")],
-  saysNo,
-);
+const saysNoSlowly: Replier = (received) => Effect.delay(saysNo(received), "4 seconds");
 
 const afterTheWait = Effect.fn(function* test() {
-  const busy = replying({ status: 429, json: {}, headers: { "retry-after": "9" } });
+  const busy = replying({ status: 429, json: {}, headers: { "retry-after": "14" } });
   const clef = yield* inTurn([busy], saysYes);
-  const jev = yield* slowAtFirst;
+  const jev = yield* inTurn([saysNoSlowly, saysNoSlowly], saysNo);
   const { env, requests } = yield* fakeProvider((received) => {
     if (Str.includes("clef")(received.path)) {
       return clef(received);
@@ -333,7 +329,7 @@ const afterTheWait = Effect.fn(function* test() {
     return jev(received);
   });
   const model = ["cloudflare/@cf/cloudflare/clef-flash", "typesafe/jev-latest"];
-  const setup = { model, timeoutMs: 8000, rules: [LOG_RULE] };
+  const setup = { model, timeoutMs: 7000, rules: [LOG_RULE] };
   const run = yield* lintOnce({ files: FILES, setup, env });
   const received = yield* requests;
   const toClef = pipe(
@@ -342,7 +338,7 @@ const afterTheWait = Effect.fn(function* test() {
   );
   deepStrictEqual(
     { findings: placesIn(run).length, toClef: toClef.length },
-    { findings: 3, toClef: 4 },
+    { findings: 2, toClef: 3 },
     run.stderr,
   );
 });
@@ -368,7 +364,7 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
   );
 
   it.effect(
-    "that names a long wait is asked again when it is over, also about the file that waits",
+    "that names a long wait is asked again when it is over, however many files it left out",
     afterTheWait,
   );
 });

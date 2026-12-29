@@ -399,6 +399,46 @@ const longFile = Effect.fn(function* test({
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.rules-of-one-call */
+const RULES_OF_ONE_CALL = [
+  { ...LOG_RULE, id: "short", question: "Log?" },
+  { ...LOG_RULE, id: "longer", question: "Does this call write to a log?" },
+  { ...LOG_RULE, id: "longest", question: "Does this call write to a log of the shop?" },
+];
+
+const lintOneCall = Effect.fn(function* lintOneCall(reply: Replier) {
+  const { env, requests } = yield* fakeProvider(reply);
+  const setup = { rules: RULES_OF_ONE_CALL };
+  const run = yield* lintOnce({ files: { "a.js": "log(1);\n" }, setup, env });
+  const { length } = yield* requests;
+  return { run, requests: length };
+});
+
+const unreadableCall = Effect.fn(function* test() {
+  const { run, requests } = yield* lintOneCall(refusesAsTooLong);
+  deepStrictEqual(
+    { tooLong: pipe(findingLines(run), Arr.filter(isTooLong)).length, requests },
+    { tooLong: RULES_OF_ONE_CALL.length, requests: 2 },
+    outputOf(run),
+  );
+});
+
+const blockedQuestion = Effect.fn(function* test() {
+  const { run } = yield* lintOneCall((received) => {
+    if (
+      pipe(
+        received.asked,
+        Arr.some(({ instructions }) => Str.includes("Log?")(instructions)),
+      )
+    ) {
+      return blocking(PROMPT_INJECTION)(received);
+    }
+    return findsLogs(received);
+  });
+  deepStrictEqual(placesIn(run), ["a.js:1:1", "a.js:1:1"], outputOf(run));
+  assertInclude(run.stderr, PROMPT_INJECTION);
+});
+
 /** @hime5 oxlint-plugin-decision.test.lone-failure.longest-read */
 const LONGEST_READ = 50_000;
 
@@ -432,10 +472,25 @@ const longFirst = Effect.fn(function* test() {
 /** @hime5 oxlint-plugin-decision.test.lone-failure.dense-chars */
 const DENSE_CHARS = 10_000;
 
-/** @hime5 oxlint-plugin-decision.test.lone-failure.dense-first */
-const DENSE_FIRST = `log("${Str.repeat(DENSE_CHARS)("長")}");\nlog("${Str.repeat(DENSE_CHARS)("--")}");\n`;
+/** @hime5 oxlint-plugin-decision.test.lone-failure.dense-call */
+interface DenseCall {
+  readonly name: string;
+  readonly light: string;
+  readonly setup: object;
+}
 
-const denseFirst = Effect.fn(function* test() {
+/** @hime5 oxlint-plugin-decision.test.lone-failure.dense-calls */
+const DENSE_CALLS: readonly DenseCall[] = [
+  { name: "a shorter one next to the same file", light: "--", setup: ABOUT_THE_FILE },
+  { name: "a longer one without a context", light: "----", setup: { rules: [LOG_RULE] } },
+];
+
+const denseFirst = Effect.fn(function* test({ light, setup }: DenseCall) {
+  const calls = pipe(
+    ["長", light],
+    Arr.map((text) => `log("${Str.repeat(DENSE_CHARS)(text)}");\n`),
+    Arr.join(""),
+  );
   const { env } = yield* fakeProvider((received) => {
     if (
       pipe(
@@ -447,7 +502,7 @@ const denseFirst = Effect.fn(function* test() {
     }
     return findsLogs(received);
   });
-  const run = yield* lintOnce({ files: { "a.js": DENSE_FIRST }, setup: ABOUT_THE_FILE, env });
+  const run = yield* lintOnce({ files: { "a.js": calls }, setup, env });
   deepStrictEqual(
     {
       places: placesIn(run),
@@ -462,6 +517,8 @@ layer(nodeServices, { excludeTestServices: true })("a provider with a content fi
   it.effect.each(BLOCKS)("that says $message fails CI at the blocked code only", blockedCode);
 
   it.effect("is asked twice when it blocks the file that all questions share", blockedFile);
+
+  it.effect("that blocks the question of one rule leaves the other rules running", blockedQuestion);
 });
 
 layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) => {
@@ -475,9 +532,11 @@ layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) =
 
   it.effect.each(LONG_FILES)("that finds a request with a long file too long: it $name", longFile);
 
+  it.effect("that finds a call too long is asked twice, however many rules ask", unreadableCall);
+
   it.effect("that finds one long call too long answers about the calls after it", longFirst);
 
-  it.effect("that finds one dense call too long answers about the longer one", denseFirst);
+  it.effect.each(DENSE_CALLS)("that finds one dense call too long answers about $name", denseFirst);
 });
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.throwing-files */

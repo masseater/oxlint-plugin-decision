@@ -88,6 +88,10 @@ const REPOSITORIES = [
     files: inTheApp(originAt("https://example.com/acme/app.git/")),
   },
   {
+    name: "a url with a group above the owner",
+    files: inTheApp(originAt("https://example.com/group/acme/app.git")),
+  },
+  {
     name: "a url with credentials",
     files: inTheApp(originAt("https://user:secret@example.com/acme/app.git")),
   },
