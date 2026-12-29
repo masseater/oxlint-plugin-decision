@@ -214,6 +214,6 @@ Without the variables, the plugin warns `<VARIABLE> is not set, skipping <provid
 
 1. Run `vp exec oxlint -c oxlint.config.ts <a file that breaks the rule> <a file that follows it>` with the credentials set. The first file gets a `<plugin name>(<rule id>)` diagnostic and the second gets none.
 2. Run the same command with `CI=1`. With `ci: "fail"` or `"skip"` the diagnostic still appears; stderr does not say `CI is set, so no decision model is asked`.
-3. Answers are cached in the SQLite database `node_modules/.cache/oxlint-plugin-decision/answers.db` under the directory Oxlint runs in, or under the workspace folder in an editor. A second run sends no request for unchanged code, question, context and model.
+3. Answers are cached in the folder `node_modules/.cache/oxlint-plugin-decision` under the directory Oxlint runs in, or under the workspace folder in an editor. A second run sends no request for unchanged code, question, context and model.
 
 When a rule reports the wrong code or nothing, read <skill:@r_masseater/oxlint-plugin-decision#tune-decision-rules>.

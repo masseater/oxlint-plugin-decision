@@ -114,7 +114,7 @@ A rule reports at the start of the match when it has no `location`, or when the 
 
 ### Cached answers
 
-`cached=yes` means the answers were read from the SQLite database `answers.db` in the folder `node_modules/.cache/oxlint-plugin-decision` under the directory Oxlint runs in, or under the workspace folder in an editor. Changing the question, the context, the snippet or the model asks again; the same inputs never do, also after the code moved to another line or file. Delete that folder to ask every match again after a change on the provider's side.
+`cached=yes` means the answers were read from the folder `node_modules/.cache/oxlint-plugin-decision` under the directory Oxlint runs in, or under the workspace folder in an editor. Changing the question, the context, the snippet or the model asks again; the same inputs never do, also after the code moved to another line or file. Delete that folder to ask every match again after a change on the provider's side.
 
 `the answers are not saved in <file>: <reason>` on stderr means that the database cannot be used, for example because its folder is read-only. The rules still run, and the next run asks their questions again.
 

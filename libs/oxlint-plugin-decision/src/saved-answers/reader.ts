@@ -5,7 +5,7 @@ import { SqlClient } from "effect/sql";
 import type { KeyedAsk } from "#/ask/index.ts";
 import { runOrElse } from "#/run-or-else.ts";
 
-import { databaseIn, hasLayout, savedFor } from "./database.ts";
+import { databaseIn, savedFor } from "./database.ts";
 import type { SavedAnswers } from "./database.ts";
 
 /** @hime5 oxlint-plugin-decision.reader.no-wait */
@@ -19,10 +19,7 @@ const read = Effect.fnUntraced(function* read(cwd: string, asks: readonly KeyedA
   });
   const context = yield* Layer.build(layer);
   const sql = Context.get(context, SqlClient.SqlClient);
-  if (yield* hasLayout(sql)) {
-    return yield* savedFor(sql, asks);
-  }
-  return {};
+  return yield* savedFor(sql, asks);
 });
 
 export const readSaved = (cwd: string, asks: readonly KeyedAsk[]): SavedAnswers =>

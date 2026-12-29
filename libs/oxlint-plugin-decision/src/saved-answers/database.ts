@@ -10,10 +10,7 @@ import { TOOL_NAME } from "#/tool-name.ts";
 const FOLDER = `node_modules/.cache/${TOOL_NAME}`;
 
 /** @hime5 oxlint-plugin-decision.database.file */
-const FILE = "answers.db";
-
-/** @hime5 oxlint-plugin-decision.database.layout */
-const LAYOUT = 10;
+const FILE = "answers-10.db";
 
 export const folderIn = (cwd: string): string => `${cwd}/${FOLDER}`;
 
@@ -28,39 +25,10 @@ interface SavedAnswer {
 /** @hime5 oxlint-plugin-decision.database.saved-answers */
 export type SavedAnswers = Readonly<Record<string, SavedAnswer>>;
 
-/** @hime5 oxlint-plugin-decision.database.layout-row */
-const LayoutRow = Schema.Struct({ user_version: Schema.Int });
-
-const decodeLayout = Schema.decodeUnknownOption(LayoutRow);
-
-/** @internal */
-export const hasLayout = (sql: SqlClient.SqlClient): Effect.Effect<boolean, SqlError.SqlError> =>
-  Effect.map(sql`PRAGMA user_version`, ([row]) =>
-    Option.exists(decodeLayout(row), ({ user_version: layout }) => layout === LAYOUT),
-  );
-
-/** @hime5 oxlint-plugin-decision.database.table-row */
-const TableRow = Schema.Struct({ name: Schema.String });
-
-const decodeTable = Schema.decodeUnknownOption(TableRow);
-
 /** @internal */
 export const layOut = Effect.fnUntraced(function* layOut(sql: SqlClient.SqlClient) {
-  if (yield* hasLayout(sql)) {
-    return;
-  }
-  const tables =
-    yield* sql`SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT GLOB 'sqlite_*'`;
-  for (const { name } of pipe(
-    tables,
-    Arr.map((row) => decodeTable(row)),
-    Arr.getSomes,
-  )) {
-    yield* sql`DROP TABLE ${sql(name)}`;
-  }
-  yield* sql`CREATE TABLE answers (key TEXT PRIMARY KEY, model TEXT NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID`;
-  yield* sql`CREATE TABLE asking (key TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID`;
-  yield* sql.unsafe(`PRAGMA user_version = ${String(LAYOUT)}`);
+  yield* sql`CREATE TABLE IF NOT EXISTS answers (key TEXT PRIMARY KEY, model TEXT NOT NULL, answer TEXT NOT NULL) WITHOUT ROWID`;
+  yield* sql`CREATE TABLE IF NOT EXISTS asking (key TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID`;
 });
 
 /** @hime5 oxlint-plugin-decision.database.answer-row */

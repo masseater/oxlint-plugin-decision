@@ -25,7 +25,7 @@ import { SqlClient, SqlError } from "effect/sql";
 
 import { nowMs } from "#/now-ms.ts";
 
-import { databaseIn, folderIn, hasLayout, layOut } from "./database.ts";
+import { databaseIn, folderIn, layOut } from "./database.ts";
 
 /** @hime5 oxlint-plugin-decision.shelf.native-wait */
 const NATIVE_WAIT = "20 millis";
@@ -110,9 +110,7 @@ const connect = Effect.fnUntraced(function* connect(cwd: string, scope: Scope.Cl
   );
   const sql = Context.get(context, SqlClient.SqlClient);
   yield* sql`PRAGMA synchronous = NORMAL`;
-  if (!(yield* hasLayout(sql))) {
-    yield* sql.withTransaction(layOut(sql));
-  }
+  yield* layOut(sql);
   return sql;
 });
 
