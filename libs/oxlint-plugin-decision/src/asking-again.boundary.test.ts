@@ -106,8 +106,19 @@ const withoutAnAnswer = Effect.fn(function* test() {
 /** @hime5 oxlint-plugin-decision.test.asking-again.one-second */
 const ONE_SECOND = 1000;
 
-const afterTheWait = Effect.fn(function* test() {
-  const busy = replying({ ...OVERLOADED, headers: { "retry-after": "1" } });
+/** @hime5 oxlint-plugin-decision.test.asking-again.named-waits */
+const NAMED_WAITS = [
+  { header: "retry-after", valueAt: (): string => "1" },
+  { header: "x-ratelimit-reset", valueAt: (now: number): string => String(now + ONE_SECOND) },
+] as const;
+
+const afterTheWait = Effect.fn(function* test({ header, valueAt }: (typeof NAMED_WAITS)[number]) {
+  const busy: Replier = (received) =>
+    Clock.currentTimeMillis.pipe(
+      Effect.flatMap((now) =>
+        replying({ ...OVERLOADED, headers: { [header]: valueAt(now) } })(received),
+      ),
+    );
   const reply = yield* inTurn([busy], answering(yes));
   const { times, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
   deepStrictEqual(seen, { findings: 1, requests: 2 });
@@ -144,7 +155,7 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
 
   it.effect("that fails and then says nothing is quoted with the failure", withoutAnAnswer);
 
-  it.effect("that names a wait is asked again only after it", afterTheWait);
+  it.effect.each(NAMED_WAITS)("that names a wait in $header is asked again after it", afterTheWait);
 
   it.effect.each(FINAL)("that $name is not asked again, even when it names a wait", givesUp);
 });

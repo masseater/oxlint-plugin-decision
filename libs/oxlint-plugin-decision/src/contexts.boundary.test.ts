@@ -142,6 +142,13 @@ const CASES = [
     sent: "export const one = log(1), two = 2;",
   },
   {
+    name: "the declaration of a function and another variable",
+    source: "const one = () => 1, two = 2;\n",
+    target: "function",
+    context: { scope: "enclosing", kind: "class" },
+    sent: "const one = () => 1, two = 2;",
+  },
+  {
     name: "the statement around a call at the bottom of a long sum",
     source: LONG_SUM,
     context: { scope: "enclosing", kind: "function" },
@@ -161,8 +168,13 @@ const statesFor = Effect.fn(function* statesFor(source: string, rule: object) {
   return { states, printed: outputOf(run) };
 });
 
-const showsTheSource = Effect.fn(function* test({ source, context, sent }: (typeof CASES)[number]) {
-  const { states, printed } = yield* statesFor(source, { context });
+const showsTheSource = Effect.fn(function* test({
+  name: _name,
+  source,
+  sent,
+  ...rule
+}: (typeof CASES)[number]) {
+  const { states, printed } = yield* statesFor(source, rule);
   deepStrictEqual(
     pipe(
       states,
@@ -258,15 +270,15 @@ const hasNoContext = Effect.fn(function* test({
 });
 
 const countsFromTheDecorator = Effect.fn(function* test() {
-  const source = "// Sells.\n@Sale()\nexport class Shop {}\n";
+  const source = "// Sells.\n@Sale()\n@Open()\nexport class Shop {}\n";
   const context = { scope: "lines", before: 0, after: 0 };
   const { states, printed } = yield* statesFor(source, { target: "statement", context });
   deepStrictEqual(
     states,
     [
       {
-        snippets: { s0: "@Sale()\nexport class Shop {}" },
-        contexts: { c0: "@Sale()\nexport class Shop {}" },
+        snippets: { s0: "@Sale()\n@Open()\nexport class Shop {}" },
+        contexts: { c0: "@Sale()\n@Open()\nexport class Shop {}" },
       },
     ],
     printed,
@@ -378,6 +390,12 @@ const ABOVE: readonly Commented[] = [
     sent: ["@Get()\n  /** Finds. */\n  @Auth()\n  find() {}"],
   },
   {
+    name: "a comment above the decorator before the one below it",
+    source: "/** A shop. */\n@Sale()\n/* Open. */\nexport class Shop {}",
+    target: "statement",
+    sent: ["/** A shop. */\n@Sale()\n/* Open. */\nexport class Shop {}"],
+  },
+  {
     name: "a comment between the decorator and an export",
     source: "@Sale()\n/** A shop. */\nexport class Shop {}",
     target: "statement",
@@ -385,9 +403,10 @@ const ABOVE: readonly Commented[] = [
   },
   {
     name: "a comment between the decorator and the field of a call",
-    source: "class Shop {\n  @Input()\n  /** Label. */\n  label = make();\n}",
+    source:
+      "class Shop {\n  @Input()\n  /** Label. */\n  label = make();\n  @Input()\n  /** Size. */\n  accessor size = count();\n}",
     target: "call",
-    sent: ["/** Label. */\n  label = make()"],
+    sent: ["/** Label. */\n  label = make()", "/** Size. */\n  accessor size = count()"],
   },
   {
     name: "no comment that ends the line of a decorator",
@@ -405,8 +424,8 @@ const ABOVE: readonly Commented[] = [
     sent: [`${MANY_COMMENTS}${RUN}`],
   },
   {
-    name: "no license above a gap",
-    source: `// Copyright.\n// All rights.\n\n// Runs.\n// Fast.\n${RUN}`,
+    name: "neither a license nor a heading above a gap",
+    source: `// Copyright.\n// All rights.\n\n// Helpers.\n\n// Runs.\n// Fast.\n${RUN}`,
     sent: [`// Runs.\n// Fast.\n${RUN}`],
   },
   { name: "nothing when a gap follows the comment", source: `// Helpers.\n\n${RUN}`, sent: [] },
@@ -421,6 +440,13 @@ const ABOVE: readonly Commented[] = [
       "// Sets.\nthree.four = five()",
       "// Ends.\n  return seven()",
     ],
+  },
+  {
+    name: "a comment above a yielded, a discarded and a thrown call",
+    source:
+      "function* all() {\n  // Gives.\n  yield one();\n  // Drops.\n  void two();\n  // Fails.\n  throw three();\n}",
+    target: "call",
+    sent: ["// Gives.\n  yield one()", "// Drops.\n  void two()", "// Fails.\n  throw three()"],
   },
   {
     name: "a comment above an optional call in a declaration, an assignment and a return",
@@ -449,6 +475,12 @@ const ABOVE: readonly Commented[] = [
       "// Runs.\n;(() => {})()\nopen()\n// Goes.\n;[1, 2].forEach(go)\nclose(); // Ends.\n;[3].map(go)",
     target: "statement",
     sent: ["// Runs.\n;(() => {})()", "// Goes.\n;[1, 2].forEach(go)"],
+  },
+  {
+    name: "no comment before the semicolon that ends other code",
+    source: "open() /* Ends. */;[1, 2].forEach(go)",
+    target: "statement",
+    sent: [],
   },
   {
     name: "a comment between the start of a statement and its call",
@@ -500,7 +532,7 @@ layer(nodeServices, { excludeTestServices: true })("the context of a match", (it
 
   it.effect.each(NOTHING_AROUND)("is left out for $name with nothing around it", hasNoContext);
 
-  it.effect("starts at the decorator before an export", countsFromTheDecorator);
+  it.effect("starts at the first decorator before an export", countsFromTheDecorator);
 
   it.effect("starts at the first decorator of a method", countsFromTheMethod);
 

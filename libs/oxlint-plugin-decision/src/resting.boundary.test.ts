@@ -13,7 +13,15 @@ import {
   replying,
   yes,
 } from "@r_masseater/oxlint-trial/replies";
-import { Array as Arr, Effect, Record as Rec, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  Boolean as Bool,
+  Effect,
+  Record as Rec,
+  Ref,
+  String as Str,
+  pipe,
+} from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
@@ -26,6 +34,8 @@ const FILES = {
 };
 
 type Asked = Parameters<Parameters<typeof answering>[0]>[0];
+
+type Replier = ReturnType<typeof answering>;
 
 const saysYes = answering(yes);
 
@@ -128,21 +138,32 @@ const unreachable = Effect.fn(function* test() {
   deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 0, asked: 4 });
 });
 
-const unreachableOnce = Effect.fn(function* test() {
-  const { env, asked } = yield* fakeProvider((received) => {
-    if (
-      pipe(
-        received.asked,
-        Arr.some(({ snippet }) => snippet === "log(1)"),
-      )
-    ) {
-      return droppingConnection(received);
-    }
-    return saysYes(received);
+/** @hime5 oxlint-plugin-decision.test.resting.one-bad-file */
+const ONE_BAD_FILE = [
+  { name: "cannot be reached", reply: droppingConnection },
+  { name: "is overloaded", reply: replying({ status: 503, json: {} }) },
+] as const;
+
+const failsForTheFirst = (reply: Replier): Effect.Effect<Replier> =>
+  Effect.map(Ref.make(""), (bad) => (received) => {
+    const [{ snippet } = { snippet: "" }] = received.asked;
+    return Ref.updateAndGet(bad, (first) => first || snippet).pipe(
+      Effect.flatMap((first) =>
+        Bool.match(first === snippet, { onTrue: () => reply, onFalse: () => saysYes })(received),
+      ),
+    );
   });
-  const run = yield* lintOnce({ files: FILES, setup: { rules: [LOG_RULE] }, env });
-  const { length } = yield* asked;
-  deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 3, asked: 5 });
+
+const failsOnce = Effect.fn(function* test({ reply }: (typeof ONE_BAD_FILE)[number]) {
+  const failing = yield* failsForTheFirst(reply);
+  const { env, asked } = yield* fakeProvider(failing);
+  const setup = { timeoutMs: 1500, rules: [LOG_RULE] };
+  const run = yield* lintOnce({ files: FILES, setup, env });
+  const snippets = yield* asked.pipe(Effect.map(Arr.map(({ snippet }) => snippet)));
+  deepStrictEqual(
+    { findings: placesIn(run).length, asked: Arr.dedupe(snippets).length },
+    { findings: 3, asked: 4 },
+  );
 });
 
 /** @hime5 oxlint-plugin-decision.test.resting.year-2100 */
@@ -240,7 +261,7 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
 
   it.effect("that cannot be reached for two files in a row is asked nothing more", unreachable);
 
-  it.effect("that cannot be reached for one file is asked about the next ones", unreachableOnce);
+  it.effect.each(ONE_BAD_FILE)("that $name for one file is asked about the next ones", failsOnce);
 
   it.effect.each(ONE_MODEL_RESTS)(
     "whose one model $name is asked about every file with the other one",

@@ -202,6 +202,7 @@ export default function ten() {}
 export default one;
 import Twelve = Nine.Twelve;
 export import Thirteen = Nine.Thirteen;
+export as namespace Fourteen;
 if (one) { four(); }
 @Eleventh()
 export class Eleven {}
