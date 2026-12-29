@@ -8,6 +8,17 @@ type RuleContext = ResolvedRule["context"];
 
 type LinesAround = Extract<RuleContext, { readonly scope: "lines" }>;
 
+/** @hime5 oxlint-plugin-decision.snippet.line-range */
+interface LineRange {
+  readonly above: number;
+  readonly end: number;
+}
+
+/** @hime5 oxlint-plugin-decision.snippet.lines-of-file */
+export interface LinesOfFile {
+  readonly linesIn: (range: LineRange) => string;
+}
+
 type EnclosingKind = Extract<RuleContext, { readonly scope: "enclosing" }>["kind"];
 
 /** @hime5 oxlint-plugin-decision.snippet.default-lines */
@@ -90,16 +101,27 @@ const enclosingSourceOf = (reporter: Context, node: SyntaxNode, kind: EnclosingK
   });
 };
 
+export const linesOf = ({ sourceCode }: Context): LinesOfFile => {
+  const joined = new Map<string, string>();
+  return {
+    linesIn: ({ above, end }) =>
+      joined.getOrInsertComputed(`${String(above)}-${String(end)}`, () =>
+        pipe(sourceCode.lines.slice(above, end), Arr.join("\n")),
+      ),
+  };
+};
+
 const linesAround = (
   { sourceCode }: Context,
   node: SyntaxNode,
-  { before = DEFAULT_LINES, after = DEFAULT_LINES }: LinesAround,
+  { before = DEFAULT_LINES, after = DEFAULT_LINES, linesIn }: LinesAround & LinesOfFile,
 ): string => {
   const named = snippetNodeFor(node);
   const { line } = sourceCode.getLocFromIndex(startOf(named));
-  const linesAbove = Math.max(NO_LINE, Num.decrement(line) - before);
-  const shown = sourceCode.lines.slice(linesAbove, named.loc.end.line + after);
-  return pipe(shown, Arr.join("\n"));
+  return linesIn({
+    above: Math.max(NO_LINE, Num.decrement(line) - before),
+    end: named.loc.end.line + after,
+  });
 };
 
 const leads = (node: SyntaxNode, parent: SyntaxNode): boolean =>
@@ -225,7 +247,7 @@ const commentedSourceOf = (reporter: Context, node: SyntaxNode): Option.Option<S
 export const sourceOf = (
   reporter: Context,
   node: SyntaxNode,
-  around: RuleContext,
+  { around, linesIn }: LinesOfFile & { readonly around: RuleContext },
 ): Option.Option<Source> => {
   const alone = (): Option.Option<Source> => Option.some(plainSourceOf(reporter, node));
   const within = (context: string): Option.Option<Source> =>
@@ -235,7 +257,7 @@ export const sourceOf = (
       node: alone,
       file: () => within(reporter.sourceCode.text),
       comment: () => commentedSourceOf(reporter, node),
-      lines: (lines) => within(linesAround(reporter, node, lines)),
+      lines: (lines) => within(linesAround(reporter, node, { ...lines, linesIn })),
       enclosing: ({ kind }) => Option.some(enclosingSourceOf(reporter, node, kind)),
     }),
   );

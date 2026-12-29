@@ -305,7 +305,48 @@ const refusesNonFunction = Effect.fn(function* test() {
     format: "default",
   });
   notDeepStrictEqual(run.exit, "passed");
+  assertInclude(outputOf(run), `invalid rule "${CALL_RULE.id}": Expected a function`);
   assertInclude(outputOf(run), 'at ["select"]');
+});
+
+/** @hime5 oxlint-plugin-decision.test.selection.whole-names */
+const WHOLE_NAMES = [
+  { target: "call", source: "console.log(1);\nlogger.log(2);\nlog(3);\n", asked: "console.log(1)" },
+  {
+    target: "jsx",
+    source: "const a = <Dialog.Title>Hi</Dialog.Title>;\nconst b = <Title>Hi</Title>;\n",
+    asked: "<Dialog.Title>Hi</Dialog.Title>",
+  },
+  {
+    target: "statement",
+    source: "const a = 1, b = 2;\nconst c = 3;\n",
+    asked: "const a = 1, b = 2;",
+  },
+] as const;
+
+const byWholeName = Effect.fn(function* test({
+  target,
+  source,
+  asked,
+}: (typeof WHOLE_NAMES)[number]) {
+  const rule = defineDecisionRule({
+    ...CALL_RULE,
+    target,
+    select: (_node, { name = "" }): boolean => ["console.log", "Dialog.Title", "a"].includes(name),
+  });
+  const { snippets } = yield* snippetsSent("names.jsx", source, rule);
+  deepStrictEqual(snippets, [asked]);
+});
+
+const withoutConstructors = Effect.fn(function* test() {
+  const { snippets } = yield* snippetsSent("shop.js", "new Shop(1);\nrun();\n", CALL_RULE);
+  deepStrictEqual(snippets, ["run()"]);
+});
+
+layer(nodeServices, { excludeTestServices: true })("the documented target", (it) => {
+  it.effect.each(WHOLE_NAMES)("$target gives the selector the whole name", byWholeName);
+
+  it.effect("call leaves out what new constructs", withoutConstructors);
 });
 
 layer(nodeServices, { excludeTestServices: true })("choosing what to ask about", (it) => {

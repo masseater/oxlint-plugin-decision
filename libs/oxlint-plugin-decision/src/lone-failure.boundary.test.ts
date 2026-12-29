@@ -9,6 +9,11 @@ import { Array as Arr, Effect, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.about-the-file */
+const ABOUT_THE_FILE = {
+  rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } }],
+};
+
 type Replier = ReturnType<typeof answering>;
 
 type Asked = Parameters<Parameters<typeof answering>[0]>[0];
@@ -232,6 +237,46 @@ const hiddenError = Effect.fn(function* test() {
   assertInclude(run.stderr, "http 502: Provider returned error");
 });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.blocks */
+const BLOCKS = [
+  "Request blocked: prompt injection patterns detected",
+  "Request blocked by content filter: [CREDIT_CARD]",
+] as const;
+
+const blocking = (message: string): Replier =>
+  replying({ status: 403, json: { error: { message, code: 403 } } });
+
+const blockedCode = Effect.fn(function* test(message: string) {
+  const { env } = yield* fakeProvider(badRequest(blocking(message)));
+  const run = yield* lintOnce({
+    files: { ...FILES, "b.js": "log(5);\n" },
+    setup: { ci: "fail", rules: [LOG_RULE] },
+    rules: { "decision/logs": "warn" },
+    env: { ...env, CI: "true" },
+  });
+  const failures = pipe(findingLines(run), Arr.filter(Str.includes("have no answer")));
+  deepStrictEqual(
+    { exit: run.exit, places: placesIn(run), failures },
+    {
+      exit: "failed",
+      places: [...EVERY_PLACE, "b.js:1:1"],
+      failures: [
+        `a.js:3:1: oxlint-plugin-decision: ${JEV}: http 403: ${message}; 1 questions about this file have no answer [Warning/decision(logs)]`,
+      ],
+    },
+    outputOf(run),
+  );
+});
+
+const blockedFile = Effect.fn(function* test() {
+  const [message] = BLOCKS;
+  const { env, requests } = yield* fakeProvider(blocking(message));
+  const run = yield* lintOnce({ files: FILES, setup: ABOUT_THE_FILE, env });
+  const { length } = yield* requests;
+  deepStrictEqual({ findings: findingLines(run), requests: length }, { findings: [], requests: 2 });
+  assertInclude(run.stderr, message);
+});
+
 /** @hime5 oxlint-plugin-decision.test.lone-failure.most-questions */
 const MOST_QUESTIONS = 2;
 
@@ -266,11 +311,6 @@ const LONG_FILE = pipe(
   Arr.join(""),
   Str.concat(`//${Str.repeat(LONG)("-")}\n`),
 );
-
-/** @hime5 oxlint-plugin-decision.test.lone-failure.about-the-file */
-const ABOUT_THE_FILE = {
-  rules: [{ ...LOG_RULE, letTheModelReadTheWholeFile: true, context: { scope: "file" } }],
-};
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.long-files */
 const LONG_FILES = [
@@ -361,6 +401,12 @@ const denseFirst = Effect.fn(function* test() {
     { places: ["a.js:1:1", "a.js:2:1"], tooLong: ["a.js:1:1"] },
     outputOf(run),
   );
+});
+
+layer(nodeServices, { excludeTestServices: true })("a provider with a content filter", (it) => {
+  it.effect.each(BLOCKS)("that says %j fails CI at the blocked code only", blockedCode);
+
+  it.effect("is asked twice when it blocks the file that all questions share", blockedFile);
 });
 
 layer(nodeServices, { excludeTestServices: true })("a decision provider", (it) => {

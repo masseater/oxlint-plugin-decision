@@ -1,6 +1,7 @@
 import { includesAny, reasonOf } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
+  Boolean as Bool,
   Duration,
   Match,
   Option,
@@ -76,6 +77,8 @@ const decodeCoded = Schema.decodeUnknownOption(Coded);
 const waitsForSpendingToSettle = Schema.is(UnsettledBody);
 
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
+
+const saysBlocked = Str.startsWith("Request blocked");
 
 const saysTooLong = includesAny([
   "max_tokens_exceeded",
@@ -168,10 +171,18 @@ const isBudgetSpent = ({ status, body }: Refused, message: string): boolean =>
   ((status === STATUS.forbidden || status === STATUS.tooManyRequests) &&
     BUDGET_WORDS.test(message));
 
+const isBlocked = ({ status }: Refused, message: string): boolean =>
+  status === STATUS.forbidden && saysBlocked(message);
+
+const isTooLong = ({ status, text }: Refused): boolean =>
+  status === STATUS.payloadTooLarge || saysTooLong(text);
+
 const kindOf = (refused: Refused, message: string): HttpCause["kind"] => {
-  const { status, text } = refused;
-  if (status === STATUS.unauthorized) {
+  if (refused.status === STATUS.unauthorized) {
     return "unauthorized";
+  }
+  if (isBlocked(refused, message)) {
+    return "blocked";
   }
   if (isBudgetSpent(refused, message)) {
     return "out-of-budget";
@@ -179,10 +190,10 @@ const kindOf = (refused: Refused, message: string): HttpCause["kind"] => {
   if (isBusy(refused)) {
     return "busy";
   }
-  if (status === STATUS.payloadTooLarge || saysTooLong(text)) {
-    return "too-long";
-  }
-  return "rejected";
+  return Bool.match(isTooLong(refused), {
+    onTrue: () => "too-long",
+    onFalse: () => "rejected",
+  });
 };
 
 const redirectOf = ({

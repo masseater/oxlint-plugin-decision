@@ -12,6 +12,7 @@ interface HttpFailure extends Told {
 
 /** @hime5 oxlint-plugin-decision.no-answer.causes */
 interface Causes {
+  readonly blocked: HttpFailure;
   readonly busy: HttpFailure;
   readonly crash: Told;
   readonly "exceeds-window": unknown;
@@ -53,6 +54,7 @@ export const noAnswerReason = ({ cause }: NoAnswer): string =>
       network: ({ message }) => `network: ${message}`,
       "invalid-response": ({ message }) => `invalid response: ${message}`,
       "worker-failure": ({ message }) => `the worker failed: ${message}`,
+      blocked: httpReason,
       busy: httpReason,
       "out-of-budget": httpReason,
       rejected: httpReason,
@@ -66,5 +68,8 @@ export const noAnswerReason = ({ cause }: NoAnswer): string =>
 
 export const isTooLong = ({ cause }: NoAnswer): boolean =>
   cause.kind === "exceeds-window" || cause.kind === "too-long";
+
+export const isDueToCode = (noAnswer: NoAnswer): boolean =>
+  isTooLong(noAnswer) || noAnswer.cause.kind === "blocked";
 
 export const isOutOfBudget = ({ cause }: NoAnswer): boolean => cause.kind === "out-of-budget";

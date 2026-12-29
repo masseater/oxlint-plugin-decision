@@ -211,6 +211,29 @@ const inLittleMemory = Effect.fn(function* test({
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.request-sizes.calls-on-a-line */
+const CALLS_ON_A_LINE = 4000;
+
+const surroundsLongLines = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(answering(yes));
+  const calls = Arr.makeBy(CALLS_ON_A_LINE, (index) => callOf(index, CALL_CHARS));
+  const setup = { model: JEV.model, rules: [{ ...LOG_RULE, context: { scope: "lines" } }] };
+  const files = {
+    "bundle.js": `// one\n${pipe(calls, Arr.join(";"))};\n// two\n`,
+    "small.js": "// small\nlog(1);\n",
+  };
+  const run = yield* lintOnce({
+    files,
+    setup,
+    env: { ...env, NODE_OPTIONS: "--max-old-space-size=200" },
+  });
+  const { length } = yield* requests;
+  deepStrictEqual(
+    { findings: placesIn(run).length, requests: length, stderr: run.stderr },
+    { findings: Num.increment(CALLS_ON_A_LINE), requests: 1, stderr: "" },
+  );
+});
+
 /** @hime5 oxlint-plugin-decision.test.request-sizes.bundle */
 const BUNDLE = { calls: 9000, callChars: 330 };
 
@@ -262,6 +285,8 @@ layer(nodeServices, { excludeTestServices: true })("the requests about one file"
     "fit into 200 MB for $calls calls next to the whole file ($model)",
     inLittleMemory,
   );
+
+  it.effect("fit into 200 MB for a long line of calls next to its lines", surroundsLongLines);
 });
 
 layer(nodeServices, { excludeTestServices: true })("one request holds", (it) => {

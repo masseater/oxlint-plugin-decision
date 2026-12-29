@@ -65,6 +65,24 @@ const whenCiIsOn = Effect.fn(function* test(ci: string) {
   );
 });
 
+const needsNoKeyWhenOff = Effect.fn(function* test() {
+  const gated = {
+    ...LOG_RULE,
+    id: "gated",
+    env: ["OPENROUTER_API_KEY"],
+    model: "openrouter/acme/decider",
+  };
+  const { run } = yield* lintWith(
+    { CI: "1", OPENROUTER_API_KEY: "" },
+    { ci: "fail", rules: [LOG_RULE, gated] },
+  );
+  deepStrictEqual(
+    { places: placesIn(run), stderr: run.stderr },
+    { places: PLACES, stderr: "" },
+    outputOf(run),
+  );
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.switched-off */
 const SWITCHED_OFF = {
   exit: "passed",
@@ -254,6 +272,8 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
     "is not asked for a rule that lacks a variable (%o)",
     needsEveryVariable,
   );
+
+  it.effect("needs no key for a rule that is off without it", needsNoKeyWhenOff);
 
   it.effect("is not blamed when a proxy refuses the way to it", behindTheProxy);
 });
