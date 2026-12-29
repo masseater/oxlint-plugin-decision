@@ -17,7 +17,7 @@ import { readSaved } from "#/saved-answers/index.ts";
 import { jobsFor } from "./jobs.ts";
 import type { Jobs, ModelAsks } from "./jobs.ts";
 import { makeLateRests } from "./late-rests.ts";
-import type { Timeliness } from "./late-rests.ts";
+import type { LateRests, Timeliness } from "./late-rests.ts";
 
 type Job = Jobs[number];
 
@@ -51,8 +51,8 @@ interface Asking {
 /** @hime5 oxlint-plugin-decision.settle-asks.in-time */
 const IN_TIME: Timeliness = { kind: "in-time" };
 
-/** @hime5 oxlint-plugin-decision.settle-asks.late-rests */
-const rests = makeLateRests();
+/** @hime5 oxlint-plugin-decision.settle-asks.rest-ms */
+const REST_MS = { unreachable: 60_000, silent: 600_000 };
 
 const onceEach = (asks: Job["asks"]): Job["asks"] => {
   const byKey = new Map(
@@ -83,16 +83,22 @@ type NoAnswer = Exclude<Settled, { readonly kind: "answered" }>;
 interface Source {
   readonly nameIn: (job: Job) => string;
   readonly isLate: (noAnswer: NoAnswer) => boolean;
+  readonly rests: LateRests;
 }
 
 const isUnreachable = ({ cause }: NoAnswer): boolean => cause.kind === "network";
 
 /** @hime5 oxlint-plugin-decision.settle-asks.sources */
 const SOURCES: readonly Source[] = [
-  { nameIn: ({ endpoint }) => endpoint, isLate: isUnreachable },
+  {
+    nameIn: ({ endpoint }) => endpoint,
+    isLate: isUnreachable,
+    rests: makeLateRests(REST_MS.unreachable),
+  },
   {
     nameIn: ({ endpoint, model }) => `${endpoint} ${model}`,
     isLate: (noAnswer) => noAnswer.kind === "late" && !isUnreachable(noAnswer),
+    rests: makeLateRests(REST_MS.silent),
   },
 ];
 
@@ -122,7 +128,7 @@ const timelinessOf = (settled: readonly Settled[], isLate: Source["isLate"]): Ti
 
 const restAfter = (linted: string, settledJobs: Progress["settledJobs"]): void => {
   const now = nowMs();
-  for (const { nameIn, isLate } of SOURCES) {
+  for (const { nameIn, isLate, rests } of SOURCES) {
     const bySource = Arr.groupBy(settledJobs, ({ job }) => nameIn(job));
     for (const [source, jobs] of Rec.toEntries(bySource)) {
       const settled = pipe(
@@ -134,10 +140,10 @@ const restAfter = (linted: string, settledJobs: Progress["settledJobs"]): void =
   }
 };
 
-const restOf = (job: Job, now: number): ReturnType<typeof rests.at> =>
+const restOf = (job: Job, now: number): ReturnType<LateRests["at"]> =>
   pipe(
     SOURCES,
-    Arr.findFirst(({ nameIn }) => rests.at(nameIn(job), now)),
+    Arr.findFirst(({ nameIn, rests }) => rests.at(nameIn(job), now)),
   );
 
 const restingOnes = (jobs: Jobs): readonly [SettledByKey, Jobs] => {

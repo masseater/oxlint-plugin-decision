@@ -19,8 +19,8 @@ import type { SendServices } from "./in-flight.ts";
 import { makeShutOutRests } from "./shut-out-rests.ts";
 import type { Rest } from "./shut-out-rests.ts";
 
-/** @hime5 oxlint-plugin-decision.ask-provider.network-retry-ms */
-const NETWORK_RETRY_MS = 100;
+/** @hime5 oxlint-plugin-decision.ask-provider.network-retries */
+const NETWORK_RETRIES = { most: 3, firstMs: 100, growth: 4 };
 
 /** @hime5 oxlint-plugin-decision.ask-provider.backoff */
 const BACKOFF = {
@@ -84,11 +84,10 @@ const waitAfter = (
       ),
     );
   }
+  const { most, firstMs, growth } = NETWORK_RETRIES;
+  const retries = pipe(earlier, Arr.countBy(isNetwork));
   return Effect.succeed(
-    Option.liftPredicate(
-      NETWORK_RETRY_MS,
-      () => kind === "network" && !pipe(earlier, Arr.some(isNetwork)),
-    ),
+    Option.liftPredicate(firstMs * growth ** retries, () => kind === "network" && retries < most),
   );
 };
 

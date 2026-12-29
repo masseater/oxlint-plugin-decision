@@ -4,7 +4,13 @@ import { assertInclude, deepStrictEqual } from "@effect/vitest/utils";
 import { startEditor } from "@r_masseater/oxlint-trial/editor";
 import { lint, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, inTurn, replying, yes } from "@r_masseater/oxlint-trial/replies";
+import {
+  answering,
+  droppingConnection,
+  inTurn,
+  replying,
+  yes,
+} from "@r_masseater/oxlint-trial/replies";
 import { savedAnswersIn } from "@r_masseater/oxlint-trial/saved-answers";
 import { Array as Arr, Effect, FileSystem, Record as Rec, pipe } from "effect";
 
@@ -150,6 +156,58 @@ const answeredLate = Effect.fn(function* test() {
   deepStrictEqual({ late, next, asked: yield* asked }, { late: [], next: [REPORT], asked: 3 });
 });
 
+/** @hime5 oxlint-plugin-decision.test.editor.shifting-clock */
+const SHIFTING_CLOCK = `
+import { readFileSync } from "node:fs";
+const now = Date.now;
+Date.now = () => now() + Number(readFileSync(process.env.CLOCK_SHIFT, "utf8"));
+`;
+
+const editorWithClock = Effect.fnUntraced(function* editorWithClock(reply: Replier) {
+  const fs = yield* FileSystem.FileSystem;
+  const shift = yield* fs.makeTempFileScoped();
+  const script = encodeURIComponent(SHIFTING_CLOCK);
+  const { open, asked } = yield* editorWith(reply, {
+    setup: { timeoutMs: 5000 },
+    variables: { CLOCK_SHIFT: shift, NODE_OPTIONS: `--import=data:text/javascript,${script}` },
+  });
+  return Effect.fnUntraced(function* isAskedAbout(file: string, shiftMs: number) {
+    yield* fs.writeFileString(shift, String(shiftMs));
+    const before = yield* asked;
+    yield* open(file, `log("${file}");\n`);
+    return (yield* asked) > before;
+  });
+});
+
+/** @hime5 oxlint-plugin-decision.test.editor.rests */
+const RESTS = [
+  {
+    name: "a minute when its provider cannot be reached",
+    reply: droppingConnection,
+    start: 0,
+    during: 30_000,
+    after: 60_000,
+  },
+  {
+    name: "ten minutes when it does not answer",
+    reply: (): Effect.Effect<never> => Effect.never,
+    start: 0,
+    during: 300_000,
+    after: 600_000,
+  },
+] as const;
+
+const restsFor = Effect.fn(function* test({ reply, start, during, after }: (typeof RESTS)[number]) {
+  const isAskedAbout = yield* editorWithClock(reply);
+  const seen = [
+    yield* isAskedAbout("a.js", start),
+    yield* isAskedAbout("b.js", start),
+    yield* isAskedAbout("c.js", during),
+    yield* isAskedAbout("d.js", after),
+  ];
+  deepStrictEqual(seen, [true, true, false, true]);
+});
+
 layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
   it.effect("answers are saved in the project of the open file", inTheProject);
 
@@ -165,4 +223,6 @@ layer(nodeServices, { excludeTestServices: true })("in an editor", (it) => {
   it.effect("an answer that came late is used in the file linted meanwhile", answeredLate);
 
   it.effect("the next file is answered after the worker ran out of memory", afterTheWorkerDies);
+
+  it.effect.each(RESTS)("a model is asked nothing for $name", restsFor);
 });

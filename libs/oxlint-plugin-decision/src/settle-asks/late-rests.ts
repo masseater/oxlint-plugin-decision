@@ -2,9 +2,6 @@ import { Option } from "effect";
 
 import type { NoAnswerCause } from "#/ask/index.ts";
 
-/** @hime5 oxlint-plugin-decision.late-rests.rest-ms */
-const REST_MS = 600_000;
-
 /** @hime5 oxlint-plugin-decision.late-rests.late-streak */
 type LateStreak =
   | { readonly kind: "late-once"; readonly linted: string }
@@ -24,12 +21,12 @@ interface FinishedFile {
 }
 
 /** @hime5 oxlint-plugin-decision.late-rests.late-rests */
-interface LateRests {
+export interface LateRests {
   readonly at: (source: string, now: number) => Option.Option<NoAnswerCause>;
   readonly finish: (file: FinishedFile) => void;
 }
 
-export const makeLateRests = (): LateRests => {
+export const makeLateRests = (restMs: number): LateRests => {
   const streaks = new Map<string, LateStreak>();
   return {
     at: (source, now): Option.Option<NoAnswerCause> =>
@@ -47,7 +44,7 @@ export const makeLateRests = (): LateRests => {
       if (streak.kind === "late-once" && streak.linted === linted) {
         streaks.set(source, streak);
       } else {
-        streaks.set(source, { kind: "resting", cause: timeliness.cause, until: now + REST_MS });
+        streaks.set(source, { kind: "resting", cause: timeliness.cause, until: now + restMs });
       }
     },
   };

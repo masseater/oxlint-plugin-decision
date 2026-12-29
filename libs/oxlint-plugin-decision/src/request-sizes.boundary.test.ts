@@ -237,15 +237,31 @@ const firstWaits = Effect.gen(function* firstWaits() {
   );
 });
 
-const atTheSameTime = Effect.fn(function* test() {
+/** @hime5 oxlint-plugin-decision.test.request-sizes.at-once */
+interface AtOnce {
+  readonly name: string;
+  readonly source: string;
+  readonly model: string | readonly string[];
+  readonly findings: readonly string[];
+}
+
+/** @hime5 oxlint-plugin-decision.test.request-sizes.two-requests */
+const TWO_REQUESTS: readonly AtOnce[] = [
+  { name: "about two calls", source: "log(1);\nlog(2);\n", model: CLEF.model, findings: PLACES },
+  {
+    name: "to two models",
+    source: "log(1);\n",
+    model: [CLEF.model, JEV.model],
+    findings: ["a.js:1:1", "a.js:1:1"],
+  },
+];
+
+const atTheSameTime = Effect.fn(function* test({ source, model, findings }: AtOnce) {
   const reply = yield* firstWaits;
   const { env } = yield* fakeProvider(reply);
-  const setup = { model: CLEF.model, timeoutMs: 60_000, rules: [LOG_RULE] };
-  const run = yield* lintOnce({ files: { "a.js": "log(1);\nlog(2);\n" }, setup, env });
-  deepStrictEqual(
-    { findings: placesIn(run), stderr: run.stderr },
-    { findings: PLACES, stderr: "" },
-  );
+  const setup = { model, timeoutMs: 60_000, rules: [LOG_RULE] };
+  const run = yield* lintOnce({ files: { "a.js": source }, setup, env });
+  deepStrictEqual({ findings: placesIn(run), stderr: run.stderr }, { findings, stderr: "" });
 });
 
 /** @hime5 oxlint-plugin-decision.test.request-sizes.large */
@@ -343,7 +359,7 @@ const stopsWhenRefused = Effect.fn(function* test() {
 });
 
 layer(nodeServices, { excludeTestServices: true })("the requests about one file", (it) => {
-  it.effect("are sent at the same time", atTheSameTime);
+  it.effect.each(TWO_REQUESTS)("$name are sent at the same time", atTheSameTime);
 
   it.effect("are not all sent once the key is refused", stopsWhenRefused);
 

@@ -137,18 +137,28 @@ const halfSilent = Effect.fn(function* test({ files, setup, isLate }: HalfSilent
   deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 4, asked: 8 });
 });
 
-const unreachable = Effect.fn(function* test() {
-  const { env, asked } = yield* fakeProvider(droppingConnection);
-  const run = yield* lintOnce({ files: FILES, setup: { rules: [LOG_RULE] }, env });
-  const { length } = yield* asked;
-  deepStrictEqual({ findings: placesIn(run).length, asked: length }, { findings: 0, asked: 4 });
-});
-
 /** @hime5 oxlint-plugin-decision.test.resting.one-bad-file */
 const ONE_BAD_FILE = [
-  { name: "cannot be reached", reply: droppingConnection },
-  { name: "is overloaded", reply: replying({ status: 503, json: {} }) },
+  { name: "cannot be reached", reply: droppingConnection, reason: ": network: " },
+  { name: "is overloaded", reply: replying({ status: 503, json: {} }), reason: ": http 503: " },
 ] as const;
+
+const failsForTwoFiles = Effect.fn(function* test({
+  reply,
+  reason,
+}: (typeof ONE_BAD_FILE)[number]) {
+  const { env, asked } = yield* fakeProvider(reply);
+  const setup = { timeoutMs: 5000, rules: [LOG_RULE] };
+  const { stderr } = yield* lintOnce({ files: FILES, setup, env });
+  const snippets = yield* asked.pipe(Effect.map(Arr.map(({ snippet }) => snippet)));
+  const isExpected = Str.includes(reason);
+  const warnings = pipe(Str.split(stderr, "\n"), Arr.filter(Str.isNonEmpty), Arr.map(isExpected));
+  deepStrictEqual(
+    { asked: Arr.dedupe(snippets).length, warnings },
+    { asked: 2, warnings: [true] },
+    stderr,
+  );
+});
 
 const failsForTheFirst = (reply: Replier): Effect.Effect<Replier> =>
   Effect.map(Ref.make(""), (bad) => (received) => {
@@ -258,7 +268,7 @@ const ONLY_PRINTS = {
 /** @hime5 oxlint-plugin-decision.test.resting.provider-rests */
 const PROVIDER_RESTS = [
   { name: "refuses the key", reply: refusesTheKey, asked: 1 },
-  { name: "cannot be reached", reply: droppingConnection, asked: 4 },
+  { name: "cannot be reached", reply: droppingConnection, asked: 8 },
 ] as const;
 
 const providerRests = Effect.fn(function* test({ reply, asked }: (typeof PROVIDER_RESTS)[number]) {
@@ -354,7 +364,10 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
 
   it.effect.each(PROMPT_FAILURES)("that $name in time is asked about every file", failsInTime);
 
-  it.effect("that cannot be reached for two files in a row is asked nothing more", unreachable);
+  it.effect.each(ONE_BAD_FILE)(
+    "that $name for two files in a row is asked nothing more and quoted once",
+    failsForTwoFiles,
+  );
 
   it.effect.each(ONE_BAD_FILE)("that $name for one file is asked about the next ones", failsOnce);
 

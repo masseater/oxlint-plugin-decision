@@ -49,14 +49,20 @@ const lintOneCall = Effect.fn(function* lintOneCall({ reply, timeoutMs }: OneCal
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.drops */
 const DROPS = [
-  { name: "drops a connection", drop: droppingConnection },
-  { name: "breaks off in the middle of its answer", drop: breakingOff },
+  { name: "breaks off in the middle of its answer", drops: [breakingOff] },
+  {
+    name: "drops three connections",
+    drops: [droppingConnection, droppingConnection, droppingConnection],
+  },
 ] as const;
 
-const afterADrop = Effect.fn(function* test({ drop }: (typeof DROPS)[number]) {
-  const reply = yield* inTurn([drop], answering(yes));
+const afterADrop = Effect.fn(function* test({ drops }: (typeof DROPS)[number]) {
+  const reply = yield* inTurn(drops, answering(yes));
   const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
-  deepStrictEqual({ ...seen, stderr: run.stderr }, { findings: 1, requests: 2, stderr: "" });
+  deepStrictEqual(
+    { ...seen, stderr: run.stderr },
+    { findings: 1, requests: Num.increment(drops.length), stderr: "" },
+  );
 });
 
 const afterAnOverloadAndADrop = Effect.fn(function* test() {
@@ -67,7 +73,7 @@ const afterAnOverloadAndADrop = Effect.fn(function* test() {
 
 const afterEveryDrop = Effect.fn(function* test() {
   const { run, seen } = yield* lintOneCall({ reply: droppingConnection, timeoutMs: 20_000 });
-  deepStrictEqual(seen, { findings: 0, requests: 2 });
+  deepStrictEqual(seen, { findings: 0, requests: 4 });
   assertInclude(run.stderr, "network: ");
 });
 
@@ -165,7 +171,7 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
     afterAnOverloadAndADrop,
   );
 
-  it.effect("that drops the connection again is given up", afterEveryDrop);
+  it.effect("that drops every connection is given up", afterEveryDrop);
 
   it.effect.each(OVERLOADS)("that $name is asked less and less often", lessOften);
 
