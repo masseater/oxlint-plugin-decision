@@ -74,6 +74,7 @@ The question got no answer, and the match is `not reported` unless the reason is
 - `http 403: Request blocked ...`: a content filter of the provider account refused this code, and the other code of the request was sent again without it. When the filter refuses the `context` that the matches share, none of them gets an answer. Change the filter, or leave the code out with `select` or a smaller `context`.
 - `network: ... ECONNREFUSED` and similar reasons mean that the provider cannot be reached; the end of the reason is the error of the connection. Node.js uses the proxy in `HTTPS_PROXY` only when `NODE_USE_ENV_PROXY=1` is set too. Without it, the error is that of the direct connection, such as `ENOTFOUND`. With it, `ECONNREFUSED` can also mean the proxy, and a proxy that refuses the provider shows as `UND_ERR_ABORTED: Proxy response (403) !== 200 when HTTP Tunneling`.
 - `the worker failed: ...` means that the plugin's own worker thread could not start, died or hung. The next file gets a new thread, or after a minute when the thread could not start.
+- A warning with the code `SYNCKIT_GUARD_ORDERING` comes from a library of the plugin when `NODE_OPTIONS` holds a flag that only the main thread takes, such as `--use-openssl-ca`. It is harmless, and `SYNCKIT_TIMEOUT` has no effect, because the plugin sets its own limit.
 - `cannot read this much code at once`, and an answer of the provider that says the same: the code is reported until it is split, or until the rule gets a smaller `target` or `context`. When only the line question is too long, the finding stays at the start of the match.
 - `refused to answer` or `gave no valid answer`: the model answered the request but not this question.
 
@@ -83,6 +84,8 @@ After some failures the plugin stops asking for a while. The questions of the fi
 - The provider asks for a longer wait than the file has: nothing is sent to that model for up to a minute.
 - Two files in a row get no answer at all within `timeoutMs`: nothing is sent to that model for ten minutes.
 - Two files in a row get no answer because the connection fails: nothing is sent to that provider for ten minutes.
+
+These waits end with the run or with the editor's language server, so restart the server after a change of network or VPN: a connection that died with the old network can make two files late.
 
 A file that is linted twice counts as two files in a row only when its text changed in between, and the script blocks of one `.vue`, `.svelte` or `.astro` file count one by one.
 

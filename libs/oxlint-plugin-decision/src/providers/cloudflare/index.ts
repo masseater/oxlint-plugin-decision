@@ -75,10 +75,10 @@ const WINDOW_TOKENS = {
   "@cf/cloudflare/clef-omni": 64_000,
 } as const satisfies Readonly<Record<typeof ClefModel.Type, number>>;
 
-const modelsText = ([first, ...others]: typeof ClefModel.literals): string => {
+const modelsText = (models: typeof ClefModel.literals): string => {
   const names = pipe(
-    [`cloudflare/${first}`, ...pipe(others, Arr.map(baseName))],
-    Arr.map((name) => `"${name}"`),
+    models,
+    Arr.map((model) => `"cloudflare/${model}"`),
   );
   return new Intl.ListFormat("en-GB", { type: "disjunction" }).format(names);
 };

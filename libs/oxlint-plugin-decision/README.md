@@ -93,11 +93,11 @@ To run a rule only where an environment variable is set, give it `env: ["NAME"]`
 
 Set `model` for the plugin or for one rule. The types and the settings check accept only these decision models.
 
-| Model                                                                 | Credentials                                     |
-| --------------------------------------------------------------------- | ----------------------------------------------- |
-| `cloudflare/@cf/cloudflare/clef`, `clef-2`, `clef-flash`, `clef-omni` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
-| `typesafe/jev-latest`, `jev-preview`, `jev-<major>.<minor>.<patch>`   | `TYPESAFE_API_KEY`                              |
-| `openrouter/<vendor>/<model>`                                         | `OPENROUTER_API_KEY`                            |
+| Model                                                                                                                                               | Credentials                                     |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| `cloudflare/@cf/cloudflare/clef`, `cloudflare/@cf/cloudflare/clef-2`, `cloudflare/@cf/cloudflare/clef-flash`, `cloudflare/@cf/cloudflare/clef-omni` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
+| `typesafe/jev-latest`, `typesafe/jev-preview`, `typesafe/jev-<major>.<minor>.<patch>`                                                               | `TYPESAFE_API_KEY`                              |
+| `openrouter/<vendor>/<model>`                                                                                                                       | `OPENROUTER_API_KEY`                            |
 
 The default is `cloudflare/@cf/cloudflare/clef-flash`. The part after `openrouter/` goes to OpenRouter as it is, so use an id from its [list of decision models](https://openrouter.ai/api/v1/models?output_modalities=decisions). Any other model fails at the first request.
 

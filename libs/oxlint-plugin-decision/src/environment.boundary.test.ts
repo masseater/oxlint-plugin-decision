@@ -493,6 +493,20 @@ const asksTheOtherProvider = Effect.fn(function* test() {
   );
 });
 
+const failsNextToTheFindings = Effect.fn(function* test() {
+  const { run, requests } = yield* lintWith(
+    { CI: "1", OPENROUTER_API_KEY: "" },
+    { model: TWO_PROVIDERS, ci: "fail" },
+  );
+  const [missing = "", ...findings] = findingLines(run);
+  assertInclude(missing, "a.js:1:1: oxlint-plugin-decision: OPENROUTER_API_KEY is not set");
+  deepStrictEqual(
+    { exit: run.exit, findings: findings.length, places: placesIn(run), requests },
+    { exit: "failed", findings: PLACES.length, places: ["a.js:1:1", ...PLACES], requests: 1 },
+    outputOf(run),
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("without the credentials", (it) => {
   it.effect.each(CREDENTIALS)("$missing a run in CI warns when ci is skip", warnsAboutTheKey);
 
@@ -507,4 +521,9 @@ layer(nodeServices, { excludeTestServices: true })("without the credentials", (i
   it.effect("a run says once for each provider what is missing", saysItOnce);
 
   it.effect("of one provider a run still asks the other one", asksTheOtherProvider);
+
+  it.effect(
+    "of one provider a failing run keeps the findings of the other",
+    failsNextToTheFindings,
+  );
 });

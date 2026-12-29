@@ -1,5 +1,5 @@
 import type { Context } from "@oxlint/plugins";
-import { MutableRef, Option } from "effect";
+import { MutableRef, Option, String as Str } from "effect";
 
 import { judgeFile } from "./judge-file.ts";
 import type { ActiveRule, CollectedFile } from "./judge-file.ts";
@@ -35,6 +35,7 @@ const matchOf = (
   { linesIn }: LinesOfFile,
 ): Option.Option<Match> =>
   sourceOf(reporter, node, { around: rule.context, linesIn }).pipe(
+    Option.filter(({ snippet }) => Str.isNonEmpty(Str.trim(snippet))),
     Option.map((source) => ({
       ...source,
       rule,
