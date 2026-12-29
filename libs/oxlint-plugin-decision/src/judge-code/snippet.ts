@@ -1,8 +1,15 @@
 import type { Comment, Context, Token } from "@oxlint/plugins";
-import { Array as Arr, Match, Number as Num, Option, Predicate, String as Str, pipe } from "effect";
+import { Array as Arr, Match, Number as Num, Option, Predicate, pipe } from "effect";
 
 import type { ResolvedRule, Source, SyntaxNode } from "./match.ts";
-import { FUNCTION_TYPES, TYPED_TYPES, decoratorsOf, firstOf, snippetNodeFor } from "./nodes.ts";
+import {
+  FUNCTION_TYPES,
+  TYPED_TYPES,
+  decoratorsOf,
+  firstOf,
+  snippetNodeFor,
+  textOf,
+} from "./nodes.ts";
 
 type RuleContext = ResolvedRule["context"];
 
@@ -36,12 +43,9 @@ const ENCLOSING_TYPES = {
 
 const startOf = (node: SyntaxNode): number => firstOf(node).start;
 
-const sourceBetween = (
-  { sourceCode }: Context,
-  { start, end }: Pick<SyntaxNode, "end" | "start">,
-): Source => ({
-  snippet: Str.slice(start, end)(sourceCode.text),
-  start: sourceCode.getLocFromIndex(start),
+const sourceBetween = (reporter: Context, span: Pick<SyntaxNode, "end" | "start">): Source => ({
+  snippet: textOf(reporter, span),
+  start: reporter.sourceCode.getLocFromIndex(span.start),
 });
 
 const wholeSourceOf = (reporter: Context, node: SyntaxNode): Source =>

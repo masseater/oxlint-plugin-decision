@@ -143,8 +143,7 @@ const nameText = (reporter: Context, name: SyntaxNode): string => {
     (name.type === "ObjectPattern" || name.type === "ArrayPattern") &&
     Predicate.isNotNullish(name.typeAnnotation)
   ) {
-    const { start } = name.typeAnnotation;
-    return Str.trimEnd(Str.slice(name.start, start)(reporter.sourceCode.text));
+    return Str.trimEnd(textOf(reporter, { start: name.start, end: name.typeAnnotation.start }));
   }
   return textOf(reporter, name);
 };
