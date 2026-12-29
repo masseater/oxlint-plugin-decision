@@ -2,6 +2,7 @@ import { SqliteClient } from "@effect/sql-sqlite-node";
 import { once } from "@r_masseater/node-repo/local-state";
 import { reasonOf } from "@r_masseater/quinvaro";
 import {
+  Array as Arr,
   Context,
   Effect,
   Equal,
@@ -11,10 +12,12 @@ import {
   MutableRef,
   Option,
   Predicate,
+  Record as Rec,
   Schedule,
   Schema,
   Scope,
   Semaphore,
+  pipe,
 } from "effect";
 import type { Path } from "effect";
 import type { PlatformError } from "effect/PlatformError";
@@ -39,11 +42,8 @@ const ONE_AT_A_TIME = 1;
 /** @hime5 oxlint-plugin-decision.shelf.primary-codes */
 const PRIMARY_CODES = 256;
 
-/** @hime5 oxlint-plugin-decision.shelf.corrupt */
-const CORRUPT = 11;
-
-/** @hime5 oxlint-plugin-decision.shelf.not-a-database */
-const NOT_A_DATABASE = 26;
+/** @hime5 oxlint-plugin-decision.shelf.broken-codes */
+const BROKEN_CODES = { inputOutput: 10, corrupt: 11, notADatabase: 26 };
 
 /** @hime5 oxlint-plugin-decision.shelf.database-files */
 const DATABASE_FILES: readonly string[] = ["", "-wal", "-shm"];
@@ -99,10 +99,9 @@ const isBusy = (error: StoreError): boolean =>
 
 const isBroken = (error: StoreError): boolean =>
   SqlError.isSqlError(error) &&
-  Option.exists(decodeCause(error.reason.cause), ({ errcode }) => {
-    const code = errcode % PRIMARY_CODES;
-    return code === CORRUPT || code === NOT_A_DATABASE;
-  });
+  Option.exists(decodeCause(error.reason.cause), ({ errcode }) =>
+    pipe(Rec.values(BROKEN_CODES), Arr.contains(errcode % PRIMARY_CODES)),
+  );
 
 const connect = Effect.fnUntraced(function* connect(cwd: string, scope: Scope.Closeable) {
   const context = yield* Layer.buildWithScope(

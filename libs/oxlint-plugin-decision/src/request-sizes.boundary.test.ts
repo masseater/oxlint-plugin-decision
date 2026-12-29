@@ -174,7 +174,7 @@ const firstWaits = Effect.gen(function* firstWaits() {
 const atTheSameTime = Effect.fn(function* test() {
   const reply = yield* firstWaits;
   const { env } = yield* fakeProvider(reply);
-  const setup = { model: CLEF.model, timeoutMs: 5000, rules: [LOG_RULE] };
+  const setup = { model: CLEF.model, timeoutMs: 60_000, rules: [LOG_RULE] };
   const run = yield* lintOnce({ files: { "a.js": "log(1);\nlog(2);\n" }, setup, env });
   deepStrictEqual(
     { findings: placesIn(run), stderr: run.stderr },

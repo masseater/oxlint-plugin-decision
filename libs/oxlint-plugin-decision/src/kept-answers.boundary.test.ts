@@ -116,8 +116,8 @@ const thousandsAtOnce = Effect.fn(function* test() {
 const lateAnswer = Effect.fn(function* test() {
   const { lintProject } = yield* keptProject(
     { "a.js": "log(1);\n", "b.js": "log(2);\n" },
-    (received) => Effect.delay(findsLogs(received), "3 seconds"),
-    { ...SETUP, timeoutMs: 2000 },
+    (received) => Effect.delay(findsLogs(received), "7500 millis"),
+    { ...SETUP, timeoutMs: 5000 },
   );
   const first = yield* lintProject;
   const second = yield* lintProject;
