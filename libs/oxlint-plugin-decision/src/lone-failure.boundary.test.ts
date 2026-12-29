@@ -110,6 +110,12 @@ const ONE_FAILURES: readonly OneFailure[] = [
     reply: badAnswer({ type: "essay", text: "maybe" }),
     reason: "no valid answer",
   },
+  {
+    name: "answered like a location question",
+    model: JEV,
+    reply: badAnswer({ type: "choice", choice: "L1", probabilities: { L1: 1 } }),
+    reason: "no valid answer",
+  },
 ];
 
 const oneFailure = Effect.fn(function* test({ model, reply, reason }: OneFailure) {
@@ -124,11 +130,10 @@ const oneFailure = Effect.fn(function* test({ model, reply, reason }: OneFailure
   yield* forget;
   const again = yield* lint(cwd, { env });
   const questions = yield* asked;
-  const others = pipe(
-    questions,
-    Arr.filter((one) => !isBad(one)),
+  deepStrictEqual(
+    { places: placesIn(again), askedAgain: pipe(questions, Arr.map(isBad), Arr.dedupe) },
+    { places: OTHER_PLACES, askedAgain: [true] },
   );
-  deepStrictEqual({ places: placesIn(again), others }, { places: OTHER_PLACES, others: [] });
 });
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.severities */
@@ -154,7 +159,7 @@ const failingRun = Effect.fn(function* test({ severity }: (typeof SEVERITIES)[nu
 });
 
 layer(nodeServices, { excludeTestServices: true })("one question that is", (it) => {
-  it.effect.each(ONE_FAILURES)("$name costs no other answer", oneFailure);
+  it.effect.each(ONE_FAILURES)("$name costs no other answer and is asked again", oneFailure);
 
   it.effect.each(SEVERITIES)(
     "without an answer fails CI next to the findings of a rule that is $name",
@@ -175,8 +180,19 @@ const silentModel = Effect.fn(function* test() {
   assertInclude(run.stderr, "timeout");
 });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.rest */
+interface Rest {
+  readonly name: string;
+  readonly reply: Replier;
+  readonly reason: string;
+  readonly timeoutMs?: number;
+}
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.long-enough-ms */
+const LONG_ENOUGH_MS = 600_000;
+
 /** @hime5 oxlint-plugin-decision.test.lone-failure.rests */
-const RESTS = [
+const RESTS: readonly Rest[] = [
   {
     name: "the key is refused",
     reply: replying({ status: 401, json: { errors: [{ message: "Authentication error" }] } }),
@@ -216,6 +232,7 @@ const RESTS = [
   },
   {
     name: "the provider wants a longer wait than the file has",
+    timeoutMs: 2500,
     reply: replying({
       status: 429,
       headers: { "retry-after": "3600" },
@@ -223,15 +240,19 @@ const RESTS = [
     }),
     reason: "http 429: Too many requests",
   },
-] as const;
+];
 
-const restingProvider = Effect.fn(function* test({ reply, reason }: (typeof RESTS)[number]) {
+const restingProvider = Effect.fn(function* test({
+  reply,
+  reason,
+  timeoutMs = LONG_ENOUGH_MS,
+}: Rest) {
   const { env, asked } = yield* fakeProvider(reply);
   const run = yield* lintOnce({
     files: { "a.js": "log(1);\n", "b.js": "log(2);\n", "c.js": "log(3);\n" },
-    setup: { model: CLEF, timeoutMs: 2500, rules: [LOG_RULE] },
+    setup: { model: CLEF, timeoutMs, rules: [LOG_RULE] },
     env,
-  });
+  }).pipe(Effect.timeout("20 seconds"), Effect.orDie);
   const { length } = yield* asked;
   deepStrictEqual({ asked: length }, { asked: 1 });
   assertInclude(run.stderr, reason);
@@ -246,19 +267,37 @@ const hiddenError = Effect.fn(function* test() {
   assertInclude(run.stderr, "http 502: Provider returned error");
 });
 
+/** @hime5 oxlint-plugin-decision.test.lone-failure.block */
+interface Block {
+  readonly message: string;
+  readonly source: string;
+  readonly places: readonly string[];
+}
+
+/** @hime5 oxlint-plugin-decision.test.lone-failure.prompt-injection */
+const PROMPT_INJECTION = "Request blocked: prompt injection patterns detected";
+
 /** @hime5 oxlint-plugin-decision.test.lone-failure.blocks */
-const BLOCKS = [
-  "Request blocked: prompt injection patterns detected",
-  "Request blocked by content filter: [CREDIT_CARD]",
-] as const;
+const BLOCKS: readonly Block[] = [
+  {
+    message: PROMPT_INJECTION,
+    source: FILES["a.js"],
+    places: EVERY_PLACE,
+  },
+  {
+    message: "Request blocked by content filter: [CREDIT_CARD]",
+    source: "log(1000);\nlog(2000);\nbad();log(3000);\nlog(4000);\n",
+    places: ["a.js:1:1", "a.js:2:1", "a.js:3:1", "a.js:3:7", "a.js:4:1"],
+  },
+];
 
 const blocking = (message: string): Replier =>
   replying({ status: 403, json: { error: { message, code: 403 } } });
 
-const blockedCode = Effect.fn(function* test(message: string) {
+const blockedCode = Effect.fn(function* test({ message, source, places }: Block) {
   const { env } = yield* fakeProvider(badRequest(blocking(message)));
   const run = yield* lintOnce({
-    files: { ...FILES, "b.js": "log(5);\n" },
+    files: { "a.js": source, "b.js": "log(5);\n" },
     setup: { ci: "fail", rules: [LOG_RULE] },
     rules: { "decision/logs": "warn" },
     env: { ...env, CI: "true" },
@@ -268,7 +307,7 @@ const blockedCode = Effect.fn(function* test(message: string) {
     { exit: run.exit, places: placesIn(run), failures },
     {
       exit: "failed",
-      places: [...EVERY_PLACE, "b.js:1:1"],
+      places: [...places, "b.js:1:1"],
       failures: [
         `a.js:3:1: oxlint-plugin-decision: ${JEV}: http 403: ${message}; 1 questions about this file have no answer [Warning/decision(logs)]`,
       ],
@@ -278,12 +317,11 @@ const blockedCode = Effect.fn(function* test(message: string) {
 });
 
 const blockedFile = Effect.fn(function* test() {
-  const [message] = BLOCKS;
-  const { env, requests } = yield* fakeProvider(blocking(message));
+  const { env, requests } = yield* fakeProvider(blocking(PROMPT_INJECTION));
   const run = yield* lintOnce({ files: FILES, setup: ABOUT_THE_FILE, env });
   const { length } = yield* requests;
   deepStrictEqual({ findings: findingLines(run), requests: length }, { findings: [], requests: 2 });
-  assertInclude(run.stderr, message);
+  assertInclude(run.stderr, PROMPT_INJECTION);
 });
 
 /** @hime5 oxlint-plugin-decision.test.lone-failure.most-questions */
@@ -413,7 +451,7 @@ const denseFirst = Effect.fn(function* test() {
 });
 
 layer(nodeServices, { excludeTestServices: true })("a provider with a content filter", (it) => {
-  it.effect.each(BLOCKS)("that says %j fails CI at the blocked code only", blockedCode);
+  it.effect.each(BLOCKS)("that says $message fails CI at the blocked code only", blockedCode);
 
   it.effect("is asked twice when it blocks the file that all questions share", blockedFile);
 });

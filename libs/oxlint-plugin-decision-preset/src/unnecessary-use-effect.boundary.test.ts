@@ -23,6 +23,8 @@ const OTHER_CODE: readonly string[] = [
   "effect(() => {})",
   "React.useMemo(() => 1, [])",
   "const useEffect = () => {}",
+  "make()()",
+  "class Own { #useEffect() {} run() { this.#useEffect(); } }",
 ];
 
 const asksOnlyAboutEffects = Effect.fn(function* test() {

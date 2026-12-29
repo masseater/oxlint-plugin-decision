@@ -13,6 +13,7 @@ import { tracing } from "./tracing.ts";
 const WAITS = [
   { env: { OTEL_EXPORTER_OTLP_TIMEOUT: "1000" }, waitMs: 1000, said: "1s" },
   { env: { OTEL_EXPORTER_OTLP_TRACES_TIMEOUT: "1000" }, waitMs: 1000, said: "1s" },
+  { env: { OTEL_BSP_EXPORT_TIMEOUT: "1000" }, waitMs: 1000, said: "1s" },
   { env: {}, waitMs: 3500, said: "3s 500ms" },
 ] as const;
 

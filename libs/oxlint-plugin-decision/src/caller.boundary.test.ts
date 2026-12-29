@@ -49,7 +49,7 @@ const metadataWith = (about: { readonly repo?: string; readonly context?: string
 
 /** @hime5 oxlint-plugin-decision.test.caller.places */
 const PLACES = [
-  { env: {}, context: "local" },
+  { env: { CLAUDECODE: "" }, context: "local" },
   { env: { CLAUDECODE: "1" }, context: "claude-code" },
   { env: { CLAUDECODE: "1", CLAUDE_CODE_REMOTE: "true" }, context: "claude-code-cloud" },
   {

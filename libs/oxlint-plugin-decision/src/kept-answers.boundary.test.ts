@@ -179,7 +179,8 @@ const beyondRepair = Effect.fn(function* test() {
   const { lintProject } = yield* keptProject(files);
   const { run, seen } = yield* lintProject;
   deepStrictEqual(seen, { findings: 6, asked: 4 }, outputOf(run));
-  assertInclude(run.stderr, NOT_SAVED);
+  assertInclude(run.stderr, `${NOT_SAVED} in `);
+  assertInclude(run.stderr, "repair.lock");
 });
 
 /** @hime5 oxlint-plugin-decision.test.kept-answers.junk */

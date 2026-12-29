@@ -173,9 +173,7 @@ const removeBroken = Effect.fnUntraced(function* removeBroken(cwd: string) {
 });
 
 const repair = (cwd: string): Effect.Effect<unknown, StoreError, StoreServices> =>
-  once({ in: folderIn(cwd), name: "repair" }, removeBroken(cwd)).pipe(
-    Effect.catchDefect(() => Effect.void),
-  );
+  once({ in: folderIn(cwd), name: "repair" }, removeBroken(cwd));
 
 /** @internal */
 export type Work<Value> = (sql: SqlClient.SqlClient) => Effect.Effect<Value, SqlError.SqlError>;

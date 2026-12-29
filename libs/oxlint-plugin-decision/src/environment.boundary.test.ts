@@ -7,7 +7,7 @@ import {
   outputOf,
   placesIn,
 } from "@r_masseater/oxlint-trial/findings";
-import { lintOnce } from "@r_masseater/oxlint-trial/project";
+import { lint, lintOnce, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { rawServer } from "@r_masseater/oxlint-trial/raw-server";
 import { answering, yes } from "@r_masseater/oxlint-trial/replies";
@@ -197,7 +197,7 @@ const withoutCollector = Effect.fn(function* test() {
   });
   deepStrictEqual(placesIn(run), PLACES, outputOf(run));
   assertInclude(run.stderr, "oxlint-plugin-decision: trouble with the traces: ");
-  assertInclude(run.stderr, closed);
+  assertInclude(run.stderr, `(POST ${closed}/v1/traces)\n`);
 });
 
 const withSilentCollector = Effect.fn(function* test() {
@@ -224,19 +224,25 @@ const TRACED = [
 /** @hime5 oxlint-plugin-decision.test.environment.untraced */
 const UNTRACED = ["log(1)", LOG_RULE.question, "typesafe-key"];
 
-const sendsTraces = Effect.fn(function* test() {
+/** @hime5 oxlint-plugin-decision.test.environment.traced-project */
+const tracedProject = Effect.gen(function* tracedProject() {
   const { env, traces } = yield* fakeProvider(answering(yes));
   const variables = {
     OTEL_TRACES_EXPORTER: "otlp",
     OTEL_EXPORTER_OTLP_ENDPOINT: env["TYPESAFE_BASE_URL"] ?? "",
   };
-  const run = yield* lintOnce({
-    files: FILES,
-    setup: { rules: [LOG_RULE] },
-    env: { ...env, ...variables },
+  const cwd = yield* makeProject({ files: FILES, setup: { rules: [LOG_RULE] } });
+  const lintTraced = Effect.gen(function* lintTraced() {
+    const run = yield* lint(cwd, { env: { ...env, ...variables } });
+    deepStrictEqual({ places: placesIn(run), stderr: run.stderr }, { places: PLACES, stderr: "" });
+    return yield* traces;
   });
-  deepStrictEqual({ places: placesIn(run), stderr: run.stderr }, { places: PLACES, stderr: "" });
-  const sent = yield* traces;
+  return { lintTraced };
+});
+
+const sendsTraces = Effect.fn(function* test() {
+  const { lintTraced } = yield* tracedProject;
+  const sent = yield* lintTraced;
   const holding = (texts: readonly string[]): readonly string[] =>
     pipe(
       texts,
@@ -246,6 +252,13 @@ const sendsTraces = Effect.fn(function* test() {
     { traced: holding(TRACED), untraced: holding(UNTRACED) },
     { traced: TRACED, untraced: [] },
   );
+});
+
+const sendsNothingNew = Effect.fn(function* test() {
+  const { lintTraced } = yield* tracedProject;
+  const first = yield* lintTraced;
+  const both = yield* lintTraced;
+  deepStrictEqual(both, first);
 });
 
 layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
@@ -280,6 +293,8 @@ layer(nodeServices, { excludeTestServices: true })("a decision model", (it) => {
 
 layer(nodeServices, { excludeTestServices: true })("a traced run", (it) => {
   it.effect("sends traces without the code, the questions and the credentials", sendsTraces);
+
+  it.effect("sends none when it finds every answer saved", sendsNothingNew);
 
   it.effect("leaves stdout to the report when the traces are refused", withRefusedTraces);
 

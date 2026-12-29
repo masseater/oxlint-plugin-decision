@@ -26,7 +26,12 @@ const BODIES = [
   { status: 422, json: { detail: [{ msg: "one" }, { msg: "two" }] }, reason: "http 422: one; two" },
   { status: 400, json: { detail: "as text" }, reason: "http 400: as text" },
   { status: 403, json: { detail: { message: "in detail" } }, reason: "http 403: in detail" },
-  { status: 404, json: { error: { message: "in error" } }, reason: "http 404: in error" },
+  {
+    status: 404,
+    headers: { location: "/elsewhere" },
+    json: { error: { message: "in error" } },
+    reason: "http 404: in error",
+  },
   { status: 400, json: { fault: "unknown" }, reason: "http 400: request failed" },
   { status: 300, json: {}, reason: "http 300: request failed" },
   { status: 200, json: { error: { code: 400, message: "inside" } }, reason: "http 400: inside" },
@@ -36,8 +41,8 @@ const BODIES = [
 const warningsAbout = (reason: string): string =>
   `oxlint-plugin-decision: the decision model did not answer about some code, so it passes: typesafe/jev-latest: ${reason} (first in a.js)\n`;
 
-const quotes = Effect.fn(function* test({ status, json, reason }: (typeof BODIES)[number]) {
-  const { env, requests } = yield* fakeProvider(replying({ status, json }));
+const quotes = Effect.fn(function* test({ reason, ...reply }: (typeof BODIES)[number]) {
+  const { env, requests } = yield* fakeProvider(replying(reply));
   const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
   const { length } = yield* requests;
   deepStrictEqual(

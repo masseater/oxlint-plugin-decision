@@ -112,6 +112,18 @@ const stopsAsking = Effect.fn(function* test() {
 const NO_ANSWERS = [
   { name: "refuses the key", provider: fakeProvider(refusesTheKey), reason: REASON },
   {
+    name: "forbids the request",
+    provider: fakeProvider(replying({ status: 403, json: { detail: { message: "forbidden" } } })),
+    reason: "http 403: forbidden",
+  },
+  {
+    name: "names a limit in a reply that no budget causes",
+    provider: fakeProvider(
+      replying({ status: 400, json: { detail: { message: "Key limit exceeded." } } }),
+    ),
+    reason: "http 400: Key limit exceeded.",
+  },
+  {
     name: "never answers",
     provider: fakeProvider(() => Effect.never),
     reason: "timeout",

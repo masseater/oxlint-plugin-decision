@@ -85,8 +85,11 @@ const enablesLogCollection = Effect.fn(function* test() {
   deepStrictEqual(sent, [{ ...DEFAULT_REQUEST, collectLog: "true" }]);
 });
 
-const trimsTheToken = Effect.fn(function* test() {
-  const sent = yield* requestWith({ CLOUDFLARE_API_TOKEN: " cloudflare-token\n" });
+const trimsTheCredentials = Effect.fn(function* test() {
+  const sent = yield* requestWith({
+    CLOUDFLARE_API_TOKEN: " cloudflare-token\n",
+    CLOUDFLARE_ACCOUNT_ID: " account-id\n",
+  });
   deepStrictEqual(sent, [DEFAULT_REQUEST]);
 });
 
@@ -182,7 +185,7 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
 
   it.effect("takes a blank setting for one that is not set", takesBlankForUnset);
 
-  it.effect("sends the token without the space around it", trimsTheToken);
+  it.effect("sends the token and the account without the space around them", trimsTheCredentials);
 
   it.effect(
     "enables AI Gateway log collection when CLOUDFLARE_AI_GATEWAY_COLLECT_LOG is true",
