@@ -32,6 +32,11 @@ const BODIES = [
     json: { error: { message: "in error" } },
     reason: "http 404: in error",
   },
+  {
+    status: 400,
+    json: { success: false, error: [{ code: 7003, message: "one" }, { message: "two" }] },
+    reason: "http 400: one; two",
+  },
   { status: 400, json: { fault: "unknown" }, reason: "http 400: request failed" },
   { status: 300, json: {}, reason: "http 300: request failed" },
   { status: 200, json: { error: { code: 400, message: "inside" } }, reason: "http 400: inside" },
@@ -152,6 +157,17 @@ layer(nodeServices, { excludeTestServices: true })("a provider that answers", (i
 
   it.effect.each(["408", "429", "500", "503"])("%s once is asked again", (status) =>
     asksAgain(replying({ status: Number(status), json: {} })),
+  );
+
+  it.effect.each(["errors", "error"])(
+    "no reply from the model once, told in %s, is asked again",
+    (key) =>
+      asksAgain(
+        replying({
+          status: 400,
+          json: { [key]: [{ code: 2005, message: "Failed to get response from provider" }] },
+        }),
+      ),
   );
 
   it.effect("502 with a page that is no JSON once is asked again", () =>

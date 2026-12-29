@@ -2,7 +2,13 @@ import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import { layer } from "@effect/vitest";
 import { deepStrictEqual } from "@effect/vitest/utils";
 import { placesIn } from "@r_masseater/oxlint-trial/findings";
-import { lintOnce, pluginFiles } from "@r_masseater/oxlint-trial/project";
+import {
+  lint,
+  lintOnce,
+  makeProject,
+  pluginFiles,
+  writeFiles,
+} from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import {
   answering,
@@ -206,6 +212,90 @@ const oneModelRests = Effect.fn(function* test({ reply, asked }: (typeof ONE_MOD
   );
 });
 
+/** @hime5 oxlint-plugin-decision.test.resting.clef */
+const CLEF = "cloudflare/@cf/cloudflare/clef";
+
+/** @hime5 oxlint-plugin-decision.test.resting.clef-flash */
+const CLEF_FLASH = "cloudflare/@cf/cloudflare/clef-flash";
+
+/** @hime5 oxlint-plugin-decision.test.resting.jev */
+const JEV = "typesafe/jev-latest";
+
+/** @hime5 oxlint-plugin-decision.test.resting.print-in-the-middle */
+const PRINT_IN_THE_MIDDLE = {
+  "a.js": "log(1);\n",
+  "b.js": "log(2);\n",
+  "c.js": "print(3);\n",
+  "d.js": "log(4);\n",
+  "e.js": "log(5);\n",
+};
+
+const refusesTheKey = replying({ status: 401, json: {} });
+
+const failsAtCloudflare =
+  (reply: Replier): Replier =>
+  (received) => {
+    if (Str.includes("/ai/run/")(received.path)) {
+      return reply(received);
+    }
+    return saysYes(received);
+  };
+
+/** @hime5 oxlint-plugin-decision.test.resting.only-logs */
+const ONLY_LOGS = {
+  ...LOG_RULE,
+  model: CLEF,
+  select: (_node: unknown, { name }: { readonly name?: string }): boolean => name === "log",
+};
+
+/** @hime5 oxlint-plugin-decision.test.resting.only-prints */
+const ONLY_PRINTS = {
+  ...LOG_RULE,
+  id: "prints",
+  select: (_node: unknown, { name }: { readonly name?: string }): boolean => name === "print",
+};
+
+/** @hime5 oxlint-plugin-decision.test.resting.provider-rests */
+const PROVIDER_RESTS = [
+  { name: "refuses the key", reply: refusesTheKey, asked: 1 },
+  { name: "cannot be reached", reply: droppingConnection, asked: 4 },
+] as const;
+
+const providerRests = Effect.fn(function* test({ reply, asked }: (typeof PROVIDER_RESTS)[number]) {
+  const provider = yield* fakeProvider(failsAtCloudflare(reply));
+  const lintWith = (printModel: string): ReturnType<typeof lintOnce> =>
+    lintOnce({
+      files: PRINT_IN_THE_MIDDLE,
+      setup: { rules: [ONLY_LOGS, { ...ONLY_PRINTS, model: printModel }] },
+      env: provider.env,
+    });
+  yield* lintWith(CLEF_FLASH);
+  const { length } = yield* provider.asked;
+  const run = yield* lintWith(JEV);
+  deepStrictEqual(
+    { asked: length, findings: placesIn(run) },
+    { asked, findings: ["c.js:1:1"] },
+    run.stderr,
+  );
+});
+
+const keepsWhatIsSaved = Effect.fn(function* test() {
+  const reply = yield* inTurn([saysYes], silent);
+  const { env, asked } = yield* fakeProvider(reply);
+  const setup = { timeoutMs: 1000, rules: [LOG_RULE] };
+  const cwd = yield* makeProject({ files: { "b.js": "log(2);\n" }, setup });
+  yield* lint(cwd, { env });
+  yield* writeFiles(cwd, {
+    "a.js": "log(0);\n",
+    "a2.js": "log(1);\n",
+    "c.js": "log(3);\n",
+    "d.js": "log(4);\n",
+  });
+  const run = yield* lint(cwd, { env });
+  const { length } = yield* asked;
+  deepStrictEqual({ findings: placesIn(run), asked: length }, { findings: ["b.js:1:1"], asked: 3 });
+});
+
 /** @hime5 oxlint-plugin-decision.test.resting.prompt-failures */
 const PROMPT_FAILURES = [
   { name: "refuses to answer", reply: answering(() => ({ type: "refusal" })) },
@@ -272,4 +362,13 @@ layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
     "that names a long wait is asked again when it is over, also about the file that waits",
     afterTheWait,
   );
+});
+
+layer(nodeServices, { excludeTestServices: true })("a provider at rest", (it) => {
+  it.effect.each(PROVIDER_RESTS)(
+    "that $name is asked with none of its models, and another provider is",
+    providerRests,
+  );
+
+  it.effect("leaves the findings whose answers are saved", keepsWhatIsSaved);
 });

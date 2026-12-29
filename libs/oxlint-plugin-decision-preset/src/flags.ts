@@ -99,28 +99,44 @@ const childrenOf = (parent: Owned, visitorKeys: VisitorKeys): readonly Owned[] =
   );
 };
 
-const isFlagValue = (node: SyntaxNode | null): boolean =>
-  Match.value(node).pipe(
-    Match.when({ type: "Literal" }, ({ raw }) => raw === "null"),
-    Match.when({ type: "Identifier" }, ({ name }) => name === "undefined"),
-    Match.when({ type: "UnaryExpression" }, ({ operator }) => operator === "!"),
-    Match.when({ type: "BinaryExpression" }, ({ operator }) => COMPARISONS.has(operator)),
-    Match.when(
-      { type: "LogicalExpression" },
-      ({ operator, right }) => operator !== "??" || isFlagValue(right),
+const writtenIn = (node: SyntaxNode): SyntaxNode => {
+  if ("expression" in node && isNode(node.expression)) {
+    return writtenIn(node.expression);
+  }
+  if (node.type === "AssignmentExpression" && node.operator === "=") {
+    return writtenIn(node.right);
+  }
+  return node;
+};
+
+const isFlagValue = (value: SyntaxNode | null): boolean =>
+  Option.exists(Option.fromNullOr(value), (node) =>
+    Match.value(writtenIn(node)).pipe(
+      Match.when(
+        { type: "Literal" },
+        (literal) => literal.raw === "null" || Predicate.isBoolean(literal.value),
+      ),
+      Match.when({ type: "Identifier" }, ({ name }) => name === "undefined"),
+      Match.when({ type: "UnaryExpression" }, ({ operator }) => operator === "!"),
+      Match.when({ type: "BinaryExpression" }, ({ operator }) => COMPARISONS.has(operator)),
+      Match.when(
+        { type: "LogicalExpression" },
+        ({ operator, right }) => operator !== "??" || isFlagValue(right),
+      ),
+      Match.when(
+        { type: "ConditionalExpression" },
+        ({ consequent, alternate }) => isFlagValue(consequent) || isFlagValue(alternate),
+      ),
+      Match.orElse(() => false),
     ),
-    Match.when(
-      { type: "ConditionalExpression" },
-      ({ consequent, alternate }) => isFlagValue(consequent) || isFlagValue(alternate),
-    ),
-    Match.orElse(() => false),
   );
 
 const lastValueOf = (node: SyntaxNode): SyntaxNode => {
-  if (node.type === "LogicalExpression") {
-    return node.right;
+  const written = writtenIn(node);
+  if (written.type === "LogicalExpression") {
+    return written.right;
   }
-  return node;
+  return written;
 };
 
 const isCalledFlag = (callee: SyntaxNode): boolean =>

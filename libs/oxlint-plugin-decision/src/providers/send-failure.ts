@@ -45,16 +45,19 @@ const MESSAGE_SEPARATOR = "; ";
 /** @hime5 oxlint-plugin-decision.send-failure.error-message */
 const ErrorMessage = Schema.Struct({ message: Schema.String });
 
+/** @hime5 oxlint-plugin-decision.send-failure.error-messages */
+const ErrorMessages = Schema.NonEmptyArray(ErrorMessage);
+
 /** @hime5 oxlint-plugin-decision.send-failure.validation-message */
 const ValidationMessage = Schema.Struct({ msg: Schema.String });
 
 /** @hime5 oxlint-plugin-decision.send-failure.error-body */
 const ErrorBody = Schema.Union([
-  Schema.Struct({ errors: Schema.NonEmptyArray(ErrorMessage) }),
+  Schema.Struct({ errors: ErrorMessages }),
   Schema.Struct({ detail: Schema.NonEmptyArray(ValidationMessage) }),
   Schema.Struct({ detail: Schema.String }),
   Schema.Struct({ detail: ErrorMessage }),
-  Schema.Struct({ error: ErrorMessage }),
+  Schema.Struct({ error: Schema.Union([ErrorMessage, ErrorMessages]) }),
 ]);
 
 /** @hime5 oxlint-plugin-decision.send-failure.unsettled-spending */
@@ -64,6 +67,20 @@ const UnsettledSpending = Schema.Struct({
 
 /** @hime5 oxlint-plugin-decision.send-failure.unsettled-body */
 const UnsettledBody = Schema.Struct({ error: Schema.Struct({ metadata: UnsettledSpending }) });
+
+/** @hime5 oxlint-plugin-decision.send-failure.no-reply-from-model */
+const NO_REPLY_FROM_MODEL = 2005;
+
+/** @hime5 oxlint-plugin-decision.send-failure.unanswered-errors */
+const UnansweredErrors = Schema.NonEmptyArray(
+  Schema.Struct({ code: Schema.Literal(NO_REPLY_FROM_MODEL) }),
+);
+
+/** @hime5 oxlint-plugin-decision.send-failure.unanswered-body */
+const UnansweredBody = Schema.Union([
+  Schema.Struct({ errors: UnansweredErrors }),
+  Schema.Struct({ error: UnansweredErrors }),
+]);
 
 type HttpCause = Extract<NoAnswerCause, { readonly status: number }>;
 
@@ -79,6 +96,8 @@ const Coded = Schema.Struct({ code: Schema.String });
 const decodeCoded = Schema.decodeUnknownOption(Coded);
 
 const waitsForSpendingToSettle = Schema.is(UnsettledBody);
+
+const gotNoReplyFromTheModel = Schema.is(UnansweredBody);
 
 const decodeErrorBody = Schema.decodeUnknownOption(ErrorBody);
 
@@ -99,7 +118,12 @@ const messagesOf = (body: typeof ErrorBody.Type): readonly string[] =>
         Arr.map(({ message }) => message),
       ),
     ),
-    Match.when({ error: Match.defined }, ({ error }) => [error.message]),
+    Match.when({ error: Match.defined }, ({ error }) =>
+      pipe(
+        Arr.ensure(error),
+        Arr.map(({ message }) => message),
+      ),
+    ),
     Match.when({ detail: Match.string }, ({ detail }) => [detail]),
     Match.when({ detail: { message: Match.string } }, ({ detail }) => [detail.message]),
     Match.when({ detail: Match.defined }, ({ detail }) =>
@@ -173,6 +197,7 @@ type Refused = Omit<FailedResponse, "response">;
 
 const isBusy = ({ status, body }: Refused): boolean =>
   waitsForSpendingToSettle(body) ||
+  gotNoReplyFromTheModel(body) ||
   status === STATUS.requestTimeout ||
   status === STATUS.tooManyRequests ||
   status >= STATUS.firstServerError;
