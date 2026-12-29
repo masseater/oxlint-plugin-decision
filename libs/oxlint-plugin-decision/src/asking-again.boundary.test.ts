@@ -51,8 +51,8 @@ const lintOneCall = Effect.fn(function* lintOneCall({ reply, timeoutMs }: OneCal
 const DROPS = [
   { name: "breaks off in the middle of its answer", drops: [breakingOff] },
   {
-    name: "drops three connections",
-    drops: [droppingConnection, droppingConnection, droppingConnection],
+    name: "is overloaded and then drops three connections",
+    drops: [overloaded, droppingConnection, droppingConnection, droppingConnection],
   },
 ] as const;
 
@@ -65,23 +65,23 @@ const afterADrop = Effect.fn(function* test({ drops }: (typeof DROPS)[number]) {
   );
 });
 
-const afterAnOverloadAndADrop = Effect.fn(function* test() {
-  const reply = yield* inTurn([overloaded, droppingConnection], answering(yes));
-  const { run, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
-  deepStrictEqual({ ...seen, stderr: run.stderr }, { findings: 1, requests: 3, stderr: "" });
-});
-
-const afterEveryDrop = Effect.fn(function* test() {
-  const { run, seen } = yield* lintOneCall({ reply: droppingConnection, timeoutMs: 20_000 });
-  deepStrictEqual(seen, { findings: 0, requests: 4 });
-  assertInclude(run.stderr, "network: ");
-});
-
 /** @hime5 oxlint-plugin-decision.test.asking-again.one */
 const ONE = 1;
 
 const waitsBetween = (times: readonly number[]): readonly number[] =>
   Arr.zipWith(times, Arr.drop(times, ONE), (before, after) => after - before);
+
+/** @hime5 oxlint-plugin-decision.test.asking-again.two-seconds */
+const TWO_SECONDS = 2000;
+
+const afterEveryDrop = Effect.fn(function* test() {
+  const reply = droppingConnection;
+  const { run, seen, times } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
+  deepStrictEqual(seen, { findings: 0, requests: 4 });
+  assertInclude(run.stderr, "network: ");
+  const waited = Num.sumAll(waitsBetween(times));
+  assertTrue(waited >= TWO_SECONDS, `${String(waited)} ms`);
+});
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.no-wait */
 const NO_WAIT = { "retry-after": "0" };
@@ -165,11 +165,6 @@ const givesUp = Effect.fn(function* test({ status, message, findings }: (typeof 
 
 layer(nodeServices, { excludeTestServices: true })("a provider", (it) => {
   it.effect.each(DROPS)("that $name is asked again", afterADrop);
-
-  it.effect(
-    "that drops a connection after it was overloaded is asked again",
-    afterAnOverloadAndADrop,
-  );
 
   it.effect("that drops every connection is given up", afterEveryDrop);
 

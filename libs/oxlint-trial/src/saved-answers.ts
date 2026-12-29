@@ -10,7 +10,7 @@ interface AnswersPlace {
 
 export const savedAnswersIn = (cwd: string): AnswersPlace => {
   const folder = `${cwd}/node_modules/.cache/oxlint-plugin-decision`;
-  return { folder, file: `${folder}/answers.db` };
+  return { folder, file: `${folder}/answers-10.db` };
 };
 
 const connect = Effect.fn(function* connect(cwd: string) {
@@ -29,14 +29,6 @@ export const replaceAnswers = (
       yield* sql`UPDATE answers SET answer = ${toJson(answer)} WHERE json_extract(answer, '$.type') = ${type} RETURNING key`;
     return length;
   }).pipe(Effect.scoped, Effect.orDie);
-
-export const labelAnotherLayout = (cwd: string): Effect.Effect<void> =>
-  connect(cwd).pipe(
-    Effect.flatMap((sql) => sql`PRAGMA user_version = 1`),
-    Effect.asVoid,
-    Effect.scoped,
-    Effect.orDie,
-  );
 
 export const whileLocked = <Value, Failure, Needs>(
   cwd: string,

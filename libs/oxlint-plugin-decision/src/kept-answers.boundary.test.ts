@@ -5,11 +5,7 @@ import { outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lint, makeProject, writeFiles } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { answering, inTurn, yesIf } from "@r_masseater/oxlint-trial/replies";
-import {
-  labelAnotherLayout,
-  savedAnswersIn,
-  whileLocked,
-} from "@r_masseater/oxlint-trial/saved-answers";
+import { savedAnswersIn, whileLocked } from "@r_masseater/oxlint-trial/saved-answers";
 import { Array as Arr, Effect, FileSystem, Latch, String as Str, pipe } from "effect";
 
 import { LOG_RULE } from "./log-rule.test.fixture.ts";
@@ -193,16 +189,25 @@ const damagePages = Effect.fn(function* damagePages(cwd: string) {
   yield* fs.writeFile(file, bytes.fill(JUNK.byte, JUNK.afterHeader));
 });
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.unreadable */
-const UNREADABLE = [
-  { name: "another version wrote it", spoil: labelAnotherLayout },
-  { name: "its pages are damaged", spoil: damagePages },
-] as const;
+const nextToAnother = Effect.fn(function* test() {
+  const fs = yield* FileSystem.FileSystem;
+  const another = `${SAVED.folder}/answers.db`;
+  const written = "the answers of another version";
+  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO, [another]: written });
+  const first = yield* lintProject;
+  const second = yield* lintProject;
+  const left = yield* fs.readFileString(`${cwd}/${another}`);
+  const seen = { findings: 2, asked: 2 };
+  deepStrictEqual(
+    { first: first.seen, second: second.seen, left },
+    { first: seen, second: seen, left: written },
+  );
+});
 
-const laidOutAnew = Effect.fn(function* test({ spoil }: (typeof UNREADABLE)[number]) {
+const laidOutAnew = Effect.fn(function* test() {
   const { cwd, lintProject } = yield* keptProject({ "a.js": TWO });
   yield* lintProject;
-  yield* spoil(cwd);
+  yield* damagePages(cwd);
   const second = yield* lintProject;
   const third = yield* lintProject;
   const kept = { findings: 2, asked: 4 };
@@ -292,7 +297,9 @@ layer(nodeServices, { excludeTestServices: true })("the file with the saved answ
 
   it.effect("stops no rule when it is not a database and cannot be repaired", beyondRepair);
 
-  it.effect.each(UNREADABLE)("is made anew when $name", laidOutAnew);
+  it.effect("is made anew when its pages are damaged", laidOutAnew);
+
+  it.effect("leaves the file of another version as it is", nextToAnother);
 
   it.effect("is used again when its folder can be made", usableAgain);
 
