@@ -6,10 +6,10 @@ import {
   notDeepStrictEqual,
   strictEqual,
 } from "@effect/vitest/utils";
-import { findingLines, outputOf } from "@r_masseater/oxlint-trial/findings";
+import { findingLines, outputOf, placesIn } from "@r_masseater/oxlint-trial/findings";
 import { lintOnce } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
-import { answering, yesIf } from "@r_masseater/oxlint-trial/replies";
+import { answering, yes, yesIf } from "@r_masseater/oxlint-trial/replies";
 import { Array as Arr, Effect, Order, Record as Rec, String as Str, pipe } from "effect";
 
 import { CALL_RULE } from "./call-rule.test.fixture.ts";
@@ -344,10 +344,32 @@ const withoutConstructors = Effect.fn(function* test() {
   deepStrictEqual(snippets, ["run()"]);
 });
 
+/** @hime5 oxlint-plugin-decision.test.selection.files-with-nothing */
+const FILES_WITH_NOTHING = {
+  "blank.ts": "\n  \n",
+  "card.vue": '<script src="./card.ts"></script>\n',
+  "empty.ts": "",
+  "words.ts": "// Only words.\n",
+};
+
+const withoutBlankFiles = Effect.fn(function* test() {
+  const { env, asked } = yield* fakeProvider(answering(yes));
+  const rule = { ...CALL_RULE, target: "file", letTheModelReadTheWholeFile: true };
+  const run = yield* lintOnce({ files: FILES_WITH_NOTHING, setup: { rules: [rule] }, env });
+  const snippets = yield* asked.pipe(Effect.map(Arr.map(({ snippet }) => snippet)));
+  deepStrictEqual(
+    { snippets, places: placesIn(run) },
+    { snippets: ["// Only words.\n"], places: ["words.ts:1:1"] },
+    outputOf(run),
+  );
+});
+
 layer(nodeServices, { excludeTestServices: true })("the documented target", (it) => {
   it.effect.each(WHOLE_NAMES)("$target gives the selector the whole name", byWholeName);
 
   it.effect("call leaves out what new constructs", withoutConstructors);
+
+  it.effect("file leaves out files and script blocks without text", withoutBlankFiles);
 });
 
 layer(nodeServices, { excludeTestServices: true })("choosing what to ask about", (it) => {

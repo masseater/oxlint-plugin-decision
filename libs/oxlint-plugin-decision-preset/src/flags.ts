@@ -59,6 +59,14 @@ const TYPE_LISTS: ReadonlySet<string> = new Set([
   "TSTypeParameterInstantiation",
 ]);
 
+/** @hime5 oxlint-plugin-decision-preset.flags.unread-types */
+const UNREAD_TYPES: ReadonlySet<string> = new Set([
+  "AwaitExpression",
+  "CallExpression",
+  "Identifier",
+  "MemberExpression",
+]);
+
 /** @hime5 oxlint-plugin-decision-preset.flags.owned */
 interface Owned {
   readonly node: SyntaxNode;
@@ -120,8 +128,12 @@ const isFlagValue = (value: SyntaxNode | null): boolean =>
       Match.when({ type: "UnaryExpression" }, ({ operator }) => operator === "!"),
       Match.when({ type: "BinaryExpression" }, ({ operator }) => COMPARISONS.has(operator)),
       Match.when(
+        { type: "LogicalExpression", operator: "||" },
+        ({ right }) => isFlagValue(right) || UNREAD_TYPES.has(writtenIn(right).type),
+      ),
+      Match.when(
         { type: "LogicalExpression" },
-        ({ operator, right }) => operator !== "??" || isFlagValue(right),
+        ({ operator, right }) => operator === "&&" || isFlagValue(right),
       ),
       Match.when(
         { type: "ConditionalExpression" },

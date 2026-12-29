@@ -6,7 +6,16 @@ import { lint, makeProject } from "@r_masseater/oxlint-trial/project";
 import { fakeProvider } from "@r_masseater/oxlint-trial/provider";
 import { no, yes, answering, choose, lineWith } from "@r_masseater/oxlint-trial/replies";
 import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Order, Record as Rec, String as Str, Struct, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Match,
+  Order,
+  Record as Rec,
+  String as Str,
+  Struct,
+  pipe,
+} from "effect";
 
 import { FILE_RULE, FILE_RULE_SETUP, LOG_CALL, SOURCE } from "./file-rule.test.fixture.ts";
 
@@ -198,12 +207,6 @@ const ONLY_LINES = [
     text: `\n\n\t${LOG_CALL}\n`,
     place: { line: 3, column: 2 },
   },
-  {
-    name: "the start of a file without text",
-    rule: FILE_RULE,
-    text: "\n",
-    place: { line: 1, column: 1 },
-  },
 ] as const;
 
 const needsNoQuestion = Effect.fn(function* test({
@@ -360,10 +363,28 @@ const offersRanges = Effect.fn(function* test({ lines, offered, some }: LongFile
 /** @hime5 oxlint-plugin-decision.test.locations.two-models */
 const TWO_MODELS = ["typesafe/jev-latest", "openrouter/acme/decider"];
 
+const lineFor = (model: string): string =>
+  Match.value(model).pipe(
+    Match.when("jev-latest", () => LOG_CALL),
+    Match.orElse(() => "export function"),
+  );
+
+const placeByModel = ({ message, span }: Finding): unknown => ({
+  model: pipe(
+    TWO_MODELS,
+    Arr.filter((model) => Str.includes(model)(message)),
+  ),
+  line: span.line,
+  column: span.column,
+});
+
 const asksEachModel = Effect.fn(function* test() {
   const { findings, requests } = yield* lintFile({
     setup: { model: TWO_MODELS },
-    reply: answersBoth(yes(), callLine),
+    reply: (received) =>
+      answersBoth(yes(), (asked) =>
+        choose({ choice: lineWith(asked, lineFor(received.model)), probability: 0.99 }),
+      )(received),
   });
   const received = yield* requests;
   const models = pipe(
@@ -372,9 +393,12 @@ const asksEachModel = Effect.fn(function* test() {
     (all) => Arr.sort(all, Order.String),
   );
   deepStrictEqual(
-    { places: pipe(findings, Arr.map(placeOf)), models },
+    { places: pipe(findings, Arr.map(placeByModel)), models },
     {
-      places: [CALL_PLACE, CALL_PLACE],
+      places: [
+        { model: ["typesafe/jev-latest"], ...CALL_PLACE },
+        { model: ["openrouter/acme/decider"], line: 2, column: 1 },
+      ],
       models: ["acme/decider", "acme/decider", "jev-latest", "jev-latest"],
     },
   );

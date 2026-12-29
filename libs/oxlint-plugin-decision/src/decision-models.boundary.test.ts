@@ -81,7 +81,7 @@ const refusesTheModel = Effect.fn(function* test(model: string) {
   deepStrictEqual({ exit: run.exit, received }, { exit: "failed", received: [] }, outputOf(run));
   assertInclude(
     outputOf(run),
-    'model must be a decision model: "typesafe/jev-latest", "typesafe/jev-preview", "typesafe/jev-<major>.<minor>.<patch>", "cloudflare/@cf/cloudflare/clef", "clef-2", "clef-flash" or "clef-omni", or "openrouter/<vendor>/<model>"',
+    'model must be a decision model: "typesafe/jev-latest", "typesafe/jev-preview", "typesafe/jev-<major>.<minor>.<patch>", "cloudflare/@cf/cloudflare/clef", "cloudflare/@cf/cloudflare/clef-2", "cloudflare/@cf/cloudflare/clef-flash" or "cloudflare/@cf/cloudflare/clef-omni", or "openrouter/<vendor>/<model>"',
   );
 });
 

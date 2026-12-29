@@ -70,7 +70,7 @@ Result: `vp exec oxlint -c oxlint.config.ts` on a file that logs `user.email` pr
 | `function`            | function declarations, function expressions, arrow functions                                                                                                        | the first line of the function  |
 | `call`                | call expressions (`f()`, `a.b()`); `new X()` is not a call target                                                                                                   | the whole call                  |
 | `jsx`                 | JSX elements                                                                                                                                                        | the opening tag                 |
-| `file`                | the whole file; needs `letTheModelReadTheWholeFile: true`                                                                                                           | line 1                          |
+| `file`                | the whole file, unless it holds no text; needs `letTheModelReadTheWholeFile: true`                                                                                  | line 1                          |
 
 For a function stored in a variable, a property or a class member, the snippet includes the name that holds it, so a question about the function's name works for `const getUser = async () => {}` and `exports.getUser = async () => {}` too.
 
