@@ -84,6 +84,24 @@ const refines = Effect.fn(function* test() {
   deepStrictEqual(second.seen, first.seen);
 });
 
+/** @hime5 oxlint-plugin-decision.test.refinement.two-functions */
+const TWO_FUNCTIONS = `function short() {\n${LOG_CALL}\n}\nfunction long() {\n${Str.repeat(PADDING_LINES)("// Context\n")}${LOG_CALL}\n}\n`;
+
+const refinesOnlyTheLong = Effect.fn(function* test() {
+  const { id, question, location } = FILE_RULE;
+  const { lintFile } = yield* projectWith({
+    text: TWO_FUNCTIONS,
+    replies: Effect.succeed(findsTheCall),
+    setup: { rules: [{ id, question, location, target: "function" }] },
+  });
+  const { run, findings } = yield* lintFile;
+  const lines = pipe(
+    findings,
+    Arr.map(({ span: { line } }) => ({ line })),
+  );
+  deepStrictEqual(lines, [{ line: 2 }, { line: 605 }], outputOf(run));
+});
+
 const refused = replying({ status: 401, json: { detail: { message: "bad key" } } });
 
 const outOfCredit = replying({ status: 402, json: { detail: { message: "Payment required" } } });
@@ -253,6 +271,8 @@ const retriesCorruptCache = Effect.fn(function* test() {
 
 layer(nodeServices, { excludeTestServices: true })("refining a large file's location", (it) => {
   it.effect("narrows a range with full context and caches every request", refines);
+
+  it.effect("goes on after the call in a short function is found", refinesOnlyTheLong);
 
   it.effect(
     "keeps later findings when a refinement fails, without more requests",

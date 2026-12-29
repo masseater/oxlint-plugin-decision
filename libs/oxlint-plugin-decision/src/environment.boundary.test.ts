@@ -361,6 +361,32 @@ const failsForTheKey = Effect.fn(function* test({ name, model, unset, missing }:
   );
 });
 
+const lintNothing = (ci: string): ReturnType<typeof lintWith> =>
+  lintWith({ TYPESAFE_API_KEY: "", CI: "1" }, { ci }, { "a.js": "export const one = 1;\n" });
+
+const missesTheKeyWithoutAMatch = Effect.fn(function* test() {
+  const { run: failing } = yield* lintNothing("fail");
+  const { run: skipping } = yield* lintNothing("skip");
+  deepStrictEqual(
+    {
+      failing: { exit: failing.exit, findings: findingLines(failing) },
+      skipping: { exit: skipping.exit, stderr: skipping.stderr },
+    },
+    {
+      failing: {
+        exit: "failed",
+        findings: [
+          "a.js:1:1: oxlint-plugin-decision: TYPESAFE_API_KEY is not set; the typesafe questions about this file have no answer [Error/decision(logs)]",
+        ],
+      },
+      skipping: {
+        exit: "passed",
+        stderr: "oxlint-plugin-decision: TYPESAFE_API_KEY is not set, skipping typesafe models\n",
+      },
+    },
+  );
+});
+
 /** @hime5 oxlint-plugin-decision.test.environment.broken-keys */
 const BROKEN_KEYS = [
   { name: "TYPESAFE_API_KEY", model: "typesafe/jev-latest" },
@@ -511,6 +537,8 @@ layer(nodeServices, { excludeTestServices: true })("without the credentials", (i
   it.effect.each(CREDENTIALS)("$missing a run in CI warns when ci is skip", warnsAboutTheKey);
 
   it.effect.each(CREDENTIALS)("$missing a run in CI fails when ci is fail", failsForTheKey);
+
+  it.effect("a run in CI says so also when no code matches a rule", missesTheKeyWithoutAMatch);
 
   it.effect.each(BROKEN_KEYS)("$name with a line break is named and not sent", namesTheBrokenKey);
 
