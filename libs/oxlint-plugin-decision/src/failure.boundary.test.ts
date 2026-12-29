@@ -33,6 +33,10 @@ const FAILS =
 /** @hime5 oxlint-plugin-decision.test.failure.jev-passes */
 const JEV_PASSES = `${PASSES}: typesafe/jev-latest`;
 
+/** @hime5 oxlint-plugin-decision.test.failure.unlocated */
+const UNLOCATED =
+  "oxlint-plugin-decision: the decision model did not answer where a violation is, so it is reported where the code starts";
+
 /** @hime5 oxlint-plugin-decision.test.failure.log-finding */
 const LOG_FINDING = `log.js:1:1: [any-call] typesafe/jev-latest answered yes (0.95 >= 0.80): ${CALL_RULE.question} [Error/decision(any-call)]`;
 
@@ -233,6 +237,40 @@ const countsByReason = Effect.fn(function* test() {
   ]);
 });
 
+const failsOnBothQuestions = Effect.fn(function* failsOnBothQuestions(
+  ci: string,
+  variables: Readonly<Record<string, string>>,
+) {
+  const { env } = yield* fakeProvider(
+    answering(({ type, snippet }) => {
+      if (type === "choice" || Str.startsWith("one(")(snippet)) {
+        return { type: "refusal" };
+      }
+      return yes();
+    }),
+  );
+  return yield* lintOnce({
+    files: { "log.js": "one(\n  1,\n);\ntwo(\n  2,\n);\n" },
+    setup: { ci, rules: [{ ...CALL_RULE, location: { question: "Which line?" } }] },
+    env: { ...env, ...variables },
+  });
+});
+
+const tellsTheKindsApart = Effect.fn(function* test() {
+  const inCi = yield* failsOnBothQuestions("fail", { CI: "true" });
+  const outside = yield* failsOnBothQuestions("skip", {});
+  const [finding = "", ...failures] = findingLines(inCi);
+  assertInclude(finding, "log.js:4:1: [any-call]");
+  deepStrictEqual(failures, [
+    "log.js:1:1: oxlint-plugin-decision: typesafe/jev-latest: refused to answer; 1 questions about this file have no answer [Error/decision(any-call)]",
+    "log.js:4:1: oxlint-plugin-decision: typesafe/jev-latest: refused to answer while locating [any-call]; the finding is reported where the code starts [Error/decision(any-call)]",
+  ]);
+  strictEqual(
+    outside.stderr,
+    `${JEV_PASSES}: refused to answer (first in log.js)\n${UNLOCATED}: typesafe/jev-latest: refused to answer (first in log.js)\n`,
+  );
+});
+
 const warnsInCiWhenSpent = Effect.fn(function* test({ status, message }: (typeof SPENT)[number]) {
   const { env, requests } = yield* fakeProvider(
     replying({ status, json: { detail: { message } } }),
@@ -349,6 +387,8 @@ layer(nodeServices, { excludeTestServices: true })("CI when ci is fail", (it) =>
   it.effect.each(NO_ANSWERS)("fails when the provider $name", failsInCi);
 
   it.effect("fails once for each reason", countsByReason);
+
+  it.effect("fails for a missing answer and for a missing line", tellsTheKindsApart);
 
   it.effect.each(HIDDEN)("says why it fails when $name hides it", saysWhatIsHidden);
 });
