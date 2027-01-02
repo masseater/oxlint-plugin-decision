@@ -168,7 +168,10 @@ const NOWHERE = {
 /** @hime5 oxlint-plugin-decision.test.requests.addresses */
 const ADDRESSES = [
   { model: "typesafe/jev-latest", url: "https://api.typesafe.ai/v1/systemone" },
-  { model: "openrouter/acme/decider", url: "https://openrouter.ai/api/v1/decisions" },
+  {
+    model: "openrouter/acme/decider",
+    url: "https://gateway.ai.cloudflare.com/v1/account/default/openrouter/v1/decisions",
+  },
   {
     model: "cloudflare/@cf/cloudflare/clef",
     url: "https://api.cloudflare.com/client/v4/accounts/account/ai/run/@cf/cloudflare/clef",

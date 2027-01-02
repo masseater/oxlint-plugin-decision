@@ -121,6 +121,32 @@ const namesTheCaller = Effect.fn(function* test() {
   ]);
 });
 
+const sendsOpenRouterThroughTheGateway = Effect.fn(function* test() {
+  const { env, requests } = yield* fakeProvider(saysYes);
+  const setup = { ...SETUP, model: "openrouter/acme/decider" };
+  yield* lintOnce({ files: FILES, setup, env });
+  const received = yield* requests;
+  deepStrictEqual(
+    pipe(
+      received,
+      Arr.map(({ headers }) => ({
+        openRouter: headers["authorization"],
+        gateway: headers["cf-aig-authorization"],
+        collectLog: headers["cf-aig-collect-log"],
+        metadata: headers["cf-aig-metadata"],
+      })),
+    ),
+    [
+      {
+        openRouter: "Bearer openrouter-key",
+        gateway: "Bearer cloudflare-token",
+        collectLog: DEFAULT_REQUEST.collectLog,
+        metadata: DEFAULT_REQUEST.metadata,
+      },
+    ],
+  );
+});
+
 const passesOnNo = Effect.fn(function* test() {
   const { env } = yield* fakeProvider(answering(no));
   const run = yield* lintOnce({ files: FILES, setup: SETUP, env });
@@ -194,6 +220,11 @@ layer(nodeServices, { excludeTestServices: true })("the cloudflare provider", (i
   );
 
   it.effect("sends the repository and where it runs to the configured gateway", namesTheCaller);
+
+  it.effect(
+    "carries the token of the gateway next to the key of OpenRouter",
+    sendsOpenRouterThroughTheGateway,
+  );
 
   it.effect("passes on a no answer", passesOnNo);
 
