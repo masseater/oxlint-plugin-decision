@@ -29,9 +29,9 @@ catalogs:
   stack:
     "@effect/tsgo": 0.81.1
     effect: 4.2.3
-    fallow: 4.1.0
-    fallow-type-aware: 4.1.0
-    tsrs: 7.1.0
+    fallow: 4.2.0
+    fallow-type-aware: 4.2.0
+    tsrs: 7.1.2
     typescript: 7.1.2
     vite-plus: 1.12.0
 overrides:
@@ -54,6 +54,8 @@ permissions:
     skills: true
 audit:
   ignorePrune: true
+patchedDependencies:
+  "@effect/tsgo@0.81.1": patches/@effect__tsgo@0.81.1.patch # exit: npm:@effect/tsgo@>0.81.1
 minimumReleaseAgeExcludePrune: true
 minimumReleaseAgeExclude:
   - "@r_masseater/*"
