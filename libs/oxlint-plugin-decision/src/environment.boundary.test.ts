@@ -320,6 +320,12 @@ const CREDENTIALS = [
     missing: "OPENROUTER_API_KEY",
   },
   {
+    name: "openrouter",
+    model: "openrouter/acme/decider",
+    unset: { CLOUDFLARE_API_TOKEN: "" },
+    missing: "CLOUDFLARE_API_TOKEN",
+  },
+  {
     name: "cloudflare",
     model: "cloudflare/@cf/cloudflare/clef-flash",
     unset: { CLOUDFLARE_ACCOUNT_ID: " " },
@@ -391,6 +397,8 @@ const missesTheKeyWithoutAMatch = Effect.fn(function* test() {
 const BROKEN_KEYS = [
   { name: "TYPESAFE_API_KEY", model: "typesafe/jev-latest" },
   { name: "OPENROUTER_API_KEY", model: "openrouter/acme/decider" },
+  { name: "CLOUDFLARE_API_TOKEN", model: "openrouter/acme/decider" },
+  { name: "CLOUDFLARE_AI_GATEWAY_ID", model: "openrouter/acme/decider" },
   { name: "CLOUDFLARE_API_TOKEN", model: "cloudflare/@cf/cloudflare/clef-flash" },
   { name: "CLOUDFLARE_AI_GATEWAY_ID", model: "cloudflare/@cf/cloudflare/clef-flash" },
 ] as const;

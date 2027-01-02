@@ -5,7 +5,7 @@
 
 An [Oxlint](https://oxc.rs/docs/guide/usage/linter.html) plugin that turns a plain-English question about your code into a lint rule and lets a decision model answer it.
 
-A decision model does not write text. It returns a probability for a yes/no question, which makes it fast and cheap enough to run over a codebase. The default is [Clef](https://developers.cloudflare.com/workers-ai/models/clef-flash/) on Cloudflare Workers AI. Jev through the Typesafe System One API, and any decision model that [OpenRouter](https://openrouter.ai/docs/api-reference/decisions) serves, also work. The plugin never asks a chat model.
+A decision model does not write text. It returns a probability for a yes/no question, which makes it fast and cheap enough to run over a codebase. The default is [Clef](https://developers.cloudflare.com/workers-ai/models/clef-flash/) on Cloudflare Workers AI. Jev through the Typesafe System One API, and any decision model that [OpenRouter](https://openrouter.ai/docs/api-reference/decisions) serves, also work. Requests to OpenRouter go through Cloudflare AI Gateway. The plugin never asks a chat model.
 
 This is a fork of [oxlint-plugin-jev](https://github.com/wobsoriano/oxlint-plugin-jev) by [Robert Soriano](https://github.com/wobsoriano).
 
@@ -93,24 +93,24 @@ To run a rule only where an environment variable is set, give it `env: ["NAME"]`
 
 Set `model` for the plugin or for one rule. The types and the settings check accept only these decision models.
 
-| Model                                                                                                                                               | Credentials                                     |
-| --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
-| `cloudflare/@cf/cloudflare/clef`, `cloudflare/@cf/cloudflare/clef-2`, `cloudflare/@cf/cloudflare/clef-flash`, `cloudflare/@cf/cloudflare/clef-omni` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
-| `typesafe/jev-latest`, `typesafe/jev-preview`, `typesafe/jev-<major>.<minor>.<patch>`                                                               | `TYPESAFE_API_KEY`                              |
-| `openrouter/<vendor>/<model>`                                                                                                                       | `OPENROUTER_API_KEY`                            |
+| Model                                                                                                                                               | Credentials                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| `cloudflare/@cf/cloudflare/clef`, `cloudflare/@cf/cloudflare/clef-2`, `cloudflare/@cf/cloudflare/clef-flash`, `cloudflare/@cf/cloudflare/clef-omni` | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`                       |
+| `typesafe/jev-latest`, `typesafe/jev-preview`, `typesafe/jev-<major>.<minor>.<patch>`                                                               | `TYPESAFE_API_KEY`                                                    |
+| `openrouter/<vendor>/<model>`                                                                                                                       | `OPENROUTER_API_KEY`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` |
 
-The default is `cloudflare/@cf/cloudflare/clef-flash`. The part after `openrouter/` goes to OpenRouter as it is, so use an id from its [list of decision models](https://openrouter.ai/api/v1/models?output_modalities=decisions). Any other model fails at the first request.
+The default is `cloudflare/@cf/cloudflare/clef-flash`. The part after `openrouter/` goes to OpenRouter as it is, so use an id from its [list of decision models](https://openrouter.ai/api/v1/models?output_modalities=decisions). Any other model fails at the first request. The Cloudflare token for it needs the permission `AI Gateway Run`, and the key of OpenRouter pays for the answers.
 
 These variables are optional.
 
-| Variable                                                              | Effect                                                                                                                                  |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare go through, `default` when it is not set    |
-| `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                             |
-| `NODE_USE_ENV_PROXY`                                                  | `1` makes Node.js send the requests through the proxy in `HTTPS_PROXY`, which it ignores otherwise                                      |
-| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another HTTP endpoint that serves the same API, without a user name, password, query or fragment in the URL. Redirects are not followed |
+| Variable                                                              | Effect                                                                                                                                              |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_AI_GATEWAY_ID`                                            | The [AI Gateway](https://developers.cloudflare.com/ai-gateway/) that requests to Cloudflare and OpenRouter go through, `default` when it is not set |
+| `CLOUDFLARE_AI_GATEWAY_COLLECT_LOG`                                   | `true` lets the AI Gateway keep a log of the requests, which hold your code                                                                         |
+| `NODE_USE_ENV_PROXY`                                                  | `1` makes Node.js send the requests through the proxy in `HTTPS_PROXY`, which it ignores otherwise                                                  |
+| `CLOUDFLARE_API_BASE_URL`, `TYPESAFE_BASE_URL`, `OPENROUTER_BASE_URL` | Another HTTP endpoint that serves the same API, without a user name, password, query or fragment in the URL. Redirects are not followed             |
 
-Requests to Cloudflare also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
+Requests to Cloudflare and OpenRouter also carry the tool's name, the repository's owner and name, and where the run happens (such as `local` or `github-actions`) in the `cf-aig-metadata` header.
 
 When `OTEL_TRACES_EXPORTER` is `otlp` and `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` or `OTEL_EXPORTER_OTLP_ENDPOINT` is set, each run that asks a model sends OpenTelemetry traces to that endpoint; a run that finds every answer saved sends none. They hold the request URLs, which include the Cloudflare account id, and the SQL statements for the saved answers, but not your code or credentials. An endpoint that does not answer delays the end of the run by up to 3.5 seconds, or by the milliseconds in `OTEL_EXPORTER_OTLP_TRACES_TIMEOUT`.
 

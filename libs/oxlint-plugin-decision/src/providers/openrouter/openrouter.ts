@@ -1,7 +1,8 @@
-import { Schema } from "effect";
+import { Config, Effect, Redacted, Schema } from "effect";
 
-import { bareCall } from "#/providers/bare-call.ts";
-import { baseUrlFrom } from "#/providers/base-url.ts";
+import { baseUrlFrom, requestUrl } from "#/providers/base-url.ts";
+import { credentialFrom } from "#/providers/credential.ts";
+import { GATEWAY_ENV, gatewayPath, throughGateway } from "#/providers/gateway.ts";
 import type { DecisionProvider } from "#/providers/provider.ts";
 import { fileWires, snippetWires } from "#/providers/wire.ts";
 
@@ -23,17 +24,39 @@ const WINDOW_TOKENS = 64_000;
 /** @hime5 oxlint-plugin-decision.openrouter.provider */
 export const openrouter = {
   name: "openrouter",
-  requiredEnv: [API_KEY],
+  requiredEnv: [API_KEY, ...GATEWAY_ENV],
   models: Schema.TemplateLiteral([Schema.String, "/", Schema.String]).check(
     Schema.isPattern(VENDOR_MODEL),
   ),
   modelsText: '"openrouter/<vendor>/<model>"',
-  endpoint: baseUrlFrom({ env: BASE_URL, fallback: "https://openrouter.ai/api/v1" }),
+  endpoint: Config.all({
+    own: baseUrlFrom({ env: BASE_URL, fallback: "" }),
+    path: gatewayPath,
+  }).pipe(
+    Config.map(
+      ({ own, path }) => own || `https://gateway.ai.cloudflare.com/v1/${path}/openrouter/v1`,
+    ),
+  ),
   wires: (model, asks) => {
     if (JEV.test(model)) {
       return fileWires(WINDOW_TOKENS, asks);
     }
     return snippetWires(WINDOW_TOKENS, asks);
   },
-  call: bareCall({ tokenEnv: API_KEY, baseUrlEnv: BASE_URL, path: "/decisions" }),
+  call: Effect.fn(function* callThroughGateway({ endpoint, cwd }, model) {
+    const gateway = yield* throughGateway(cwd);
+    const token = yield* credentialFrom(API_KEY);
+    const url = yield* requestUrl({ env: BASE_URL, url: `${endpoint}/decisions` });
+    return {
+      url,
+      model,
+      token,
+      headers: {
+        "cf-aig-authorization": `Bearer ${Redacted.value(gateway.token)}`,
+        "cf-aig-collect-log": gateway.collectLog,
+        "cf-aig-metadata": gateway.metadata,
+      },
+      reply: { kind: "bare" },
+    };
+  }),
 } as const satisfies DecisionProvider;
