@@ -1,8 +1,7 @@
 import { reasonOf } from "@r_masseater/quinvaro";
-import { Array as Arr, Duration, Effect, pipe } from "effect";
+import { Array as Arr, Cause, Duration, Effect, pipe } from "effect";
 
 import type { NoAnswer } from "#/ask/index.ts";
-import { runOrElse } from "#/run-or-else.ts";
 
 import { posted } from "./posted-jobs.ts";
 import type { JobsCall } from "./posted-jobs.ts";
@@ -28,29 +27,34 @@ const settledWithout = ({ jobs, leftMs }: JobsCall, noAnswer: NoAnswer): WorkerR
   tookMs: leftMs,
 });
 
-const giveUpWorker = (backstopMs: number, reason: string): NoAnswer => {
+const giveUpWorker = Effect.fn(function* giveUpWorker(backstopMs: number, reason: string) {
   if (reason === SYNCKIT_TIMEOUT) {
-    forgetWorker(backstopMs);
+    yield* forgetWorker(backstopMs);
     const message = `it did not answer within ${Duration.format(Duration.millis(backstopMs))}`;
-    return { kind: "late", cause: { kind: "worker-failure", message } };
+    return { kind: "late", cause: { kind: "worker-failure", message } } satisfies NoAnswer;
   }
   const cause = { kind: "worker-failure", message: reason } as const;
-  retireWorker(backstopMs, cause);
-  return { kind: "failed", cause };
-};
+  yield* retireWorker(backstopMs, cause);
+  return { kind: "failed", cause } satisfies NoAnswer;
+});
 
-export const callWorker = (call: JobsCall): WorkerReply => {
+const answeredBy = Effect.fn(function* answeredBy(call: JobsCall, backstopMs: number) {
+  const worker = yield* workerWith(backstopMs);
+  if (worker.kind === "resting") {
+    return settledWithout(call, { kind: "failed", cause: worker.cause });
+  }
+  const reply = worker.call(posted(call));
+  yield* keepWorker(backstopMs, worker);
+  return reply;
+});
+
+export const callWorker = (call: JobsCall): Effect.Effect<WorkerReply> => {
   const backstopMs = call.timeoutMs + MARGIN_MS;
-  const settling = Effect.sync(() => {
-    const worker = workerWith(backstopMs);
-    if (worker.kind === "resting") {
-      return settledWithout(call, { kind: "failed", cause: worker.cause });
-    }
-    const reply = worker.call(posted(call));
-    keepWorker(backstopMs, worker);
-    return reply;
-  });
-  return settling.pipe(
-    runOrElse((thrown) => settledWithout(call, giveUpWorker(backstopMs, reasonOf(thrown)))),
+  return answeredBy(call, backstopMs).pipe(
+    Effect.catchCause((cause) =>
+      giveUpWorker(backstopMs, cause.pipe(Cause.squash, reasonOf)).pipe(
+        Effect.map((noAnswer) => settledWithout(call, noAnswer)),
+      ),
+    ),
   );
 };

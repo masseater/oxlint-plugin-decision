@@ -1,4 +1,4 @@
-import { Array as Arr, Match, Option, Predicate, pipe } from "effect";
+import { Array as Arr, Match, Option, Predicate, Schema, pipe } from "effect";
 
 import type { Candidate, SyntaxNode } from "./candidate.ts";
 
@@ -73,8 +73,12 @@ interface Owned {
   readonly owner: Option.Option<SyntaxNode>;
 }
 
-const isNode = (value: unknown): value is SyntaxNode =>
-  Predicate.hasProperty(value, "type") && Predicate.isString(value.type);
+const isNode = Schema.is(
+  Schema.declare(
+    (value): value is SyntaxNode =>
+      Predicate.hasProperty(value, "type") && Predicate.isString(value.type),
+  ),
+);
 
 const isDeclared = (child: SyntaxNode, key: string, parent: SyntaxNode): boolean =>
   DECLARING_TYPES.has(child.type) || (DECLARING_KEYS.has(key) && !TYPE_LISTS.has(parent.type));

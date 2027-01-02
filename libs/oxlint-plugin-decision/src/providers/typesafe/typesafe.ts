@@ -1,9 +1,10 @@
 import { Array as Arr, Schema, pipe } from "effect";
 
-import { bareCall } from "#/providers/bare-call.ts";
 import { baseUrlFrom } from "#/providers/base-url.ts";
 import type { DecisionProvider } from "#/providers/provider.ts";
 import { fileWires } from "#/providers/wire.ts";
+
+import { bareCall } from "./bare-call.ts";
 
 /** @hime5 oxlint-plugin-decision.typesafe.api-key */
 const API_KEY = "TYPESAFE_API_KEY";

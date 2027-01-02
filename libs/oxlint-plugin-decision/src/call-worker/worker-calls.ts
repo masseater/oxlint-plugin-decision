@@ -21,14 +21,15 @@ interface WorkerService {
   readonly close: Effect.Effect<WorkerReply["troubles"]>;
 }
 
-export const serveCalls = ({ settle, close }: WorkerService): void => {
-  runAsWorker((call: WorkerCall): Promise<WorkerReply> => {
-    if (call.kind === "jobs") {
-      return settle(received(call));
-    }
-    return close.pipe(
-      Effect.map((troubles) => ({ settled: {}, troubles, tookMs: 0 })),
-      Effect.runPromise,
-    );
+export const serveCalls = ({ settle, close }: WorkerService): Effect.Effect<void> =>
+  Effect.sync(() => {
+    runAsWorker((call: WorkerCall): Promise<WorkerReply> => {
+      if (call.kind === "jobs") {
+        return settle(received(call));
+      }
+      return close.pipe(
+        Effect.map((troubles) => ({ settled: {}, troubles, tookMs: 0 })),
+        Effect.runPromise,
+      );
+    });
   });
-};

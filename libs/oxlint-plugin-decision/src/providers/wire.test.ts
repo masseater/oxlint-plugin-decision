@@ -14,14 +14,17 @@ type Question = ReturnType<typeof questionAt>;
 /** @hime5 oxlint-plugin-decision.test.wire.runs */
 const RUNS = 200;
 
-/** @hime5 oxlint-plugin-decision.test.wire.one */
-const ONE = 1;
+/** @hime5 oxlint-plugin-decision.test.wire.lone-count */
+const LONE_COUNT = 1;
 
 /** @hime5 oxlint-plugin-decision.test.wire.start */
 const START = 0;
 
+/** @hime5 oxlint-plugin-decision.test.wire.replayed-seed */
+const REPLAYED_SEED = 1;
+
 /** @hime5 oxlint-plugin-decision.test.wire.fixed-seeds */
-const FIXED_SEEDS: readonly number[] = [ONE];
+const FIXED_SEEDS: readonly number[] = [REPLAYED_SEED];
 
 /** @hime5 oxlint-plugin-decision.test.wire.window */
 const WINDOW = 40_000;
@@ -102,7 +105,8 @@ const askOf = ({ snippet, around, question, located }: PlannedAsk): Ask => ({
   }),
 });
 
-const nameOf = (text: string): string => `${Str.slice(START, ONE)(text)}${String(text.length)}`;
+const nameOf = (text: string): string =>
+  `${Str.slice(START, LONE_COUNT)(text)}${String(text.length)}`;
 
 const namesOf = (texts: readonly string[]): readonly string[] => pipe(texts, Arr.map(nameOf));
 
@@ -161,7 +165,7 @@ const sentIn = ({ request, asked, fits }: Wire): Sent => {
 };
 
 const textBytesOf = (name: string): number =>
-  bytesOf(Str.slice(START, ONE)(name)) * Number(Str.slice(ONE)(name));
+  bytesOf(Str.slice(START, LONE_COUNT)(name)) * Number(Str.slice(LONE_COUNT)(name));
 
 const together = (requests: readonly Sent[]): Sent => ({
   snippets: Arr.dedupe(
@@ -209,7 +213,7 @@ const repeatsText = ({ snippets, contexts }: Sent): boolean =>
 const isEmpty = ({ reads }: Sent): boolean => Arr.isReadonlyArrayEmpty(reads);
 
 const isOverfull = (sent: Sent): boolean =>
-  sent.reads.length > ONE && !isWithinLimits(sent, WRAPPING_BYTES);
+  sent.reads.length > LONE_COUNT && !isWithinLimits(sent, WRAPPING_BYTES);
 
 const isMisjudged = (sent: Sent): boolean => {
   if (sent.fits) {
@@ -223,17 +227,17 @@ const isNeedless =
   ([one, next]: readonly [Sent, Sent]): boolean => {
     const both = together([one, next]);
     const isApart =
-      both.snippets.length > ONE ||
-      both.contexts.length > ONE ||
+      both.snippets.length > LONE_COUNT ||
+      both.contexts.length > LONE_COUNT ||
       one.contexts.length !== next.contexts.length;
     return !(perSnippet && isApart) && isWithinLimits(both, -WRAPPING_BYTES);
   };
 
 const sendsNeedless = (requests: readonly Sent[], perSnippet: boolean): boolean =>
-  pipe(Arr.zip(requests, Arr.drop(requests, ONE)), Arr.some(isNeedless(perSnippet)));
+  pipe(Arr.zip(requests, Arr.drop(requests, LONE_COUNT)), Arr.some(isNeedless(perSnippet)));
 
 const isMixed = ({ snippets, contexts }: Sent): boolean =>
-  snippets.length > ONE || contexts.length > ONE;
+  snippets.length > LONE_COUNT || contexts.length > LONE_COUNT;
 
 const wiresOf = ({ asks, perSnippet }: Plan): readonly Wire[] => {
   const all = pipe(asks, Arr.map(askOf));
@@ -421,7 +425,7 @@ oracleProperty<Plan, readonly string[]>({
       {
         name: STATES.overfullFile,
         enters: [STATES.overfullFile],
-        build: shortAsks(LIMITS.questions + ONE, false),
+        build: shortAsks(LIMITS.questions + LONE_COUNT, false),
       },
       {
         name: STATES.fullSnippet,
@@ -431,7 +435,7 @@ oracleProperty<Plan, readonly string[]>({
       {
         name: STATES.overfullSnippet,
         enters: [STATES.overfullSnippet],
-        build: shortAsks(LIMITS.questions + ONE, true),
+        build: shortAsks(LIMITS.questions + LONE_COUNT, true),
       },
       {
         name: STATES.bytes,

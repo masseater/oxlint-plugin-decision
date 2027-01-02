@@ -3,7 +3,6 @@ import {
   Array as Arr,
   Console,
   Effect,
-  Function as Fn,
   Number as Num,
   Option,
   Predicate,
@@ -42,7 +41,7 @@ interface ExplainRun {
 }
 
 /** @hime5 oxlint-plugin-decision.explain.explainer */
-type Explainer = (judged: Judged, place: Place) => void;
+type Explainer = (judged: Judged, place: Place) => Effect.Effect<void>;
 
 const fromSetting = (setting: ExplainSetting): Option.Option<Print> => {
   if (Predicate.isString(setting)) {
@@ -61,8 +60,11 @@ const fromEnv = (value: string): Option.Option<Print> => {
   );
 };
 
-const printFor = (setting: ExplainSetting): Option.Option<Print> =>
-  Option.match(envOf(EXPLAIN_ENV), { onNone: () => fromSetting(setting), onSome: fromEnv });
+const printFor = (setting: ExplainSetting): Effect.Effect<Option.Option<Print>> =>
+  Effect.map(
+    envOf(EXPLAIN_ENV),
+    Option.match({ onNone: () => fromSetting(setting), onSome: fromEnv }),
+  );
 
 const probabilitiesIn = ({ settled }: SettledAsk): Readonly<Record<string, number>> => {
   if (settled.kind === "answered") {
@@ -144,13 +146,14 @@ const explanationOf = (
   };
 };
 
-export const explainerFor = (run: ExplainRun): Explainer =>
-  Option.match(printFor(run.setting), {
-    onNone: (): Explainer => Fn.constVoid,
-    onSome:
-      (print): Explainer =>
-      (judged, place) => {
-        const line = print(explanationOf(run, judged, place));
-        Effect.runFork(Console.error(line));
-      },
-  });
+export const explainerFor = (run: ExplainRun): Effect.Effect<Explainer> =>
+  Effect.map(
+    printFor(run.setting),
+    Option.match({
+      onNone: (): Explainer => () => Effect.void,
+      onSome:
+        (print): Explainer =>
+        (judged, place) =>
+          Console.error(print(explanationOf(run, judged, place))),
+    }),
+  );

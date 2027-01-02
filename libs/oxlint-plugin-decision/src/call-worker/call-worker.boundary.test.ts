@@ -32,7 +32,7 @@ const UNCLONEABLE: KeyedAsk = { ...ASK, about: new Proxy(ASK.about, {}) };
 
 const askWith =
   (cwd: string) =>
-  (ask: KeyedAsk): WorkerReply =>
+  (ask: KeyedAsk): Effect.Effect<WorkerReply> =>
     callWorker({
       cwd,
       leftMs: NO_TIME,
@@ -57,7 +57,8 @@ const reasonsIn = ({ settled }: WorkerReply): readonly string[] =>
 const goesOn = Effect.gen(function* test() {
   const fs = yield* FileSystem.FileSystem;
   const cwd = yield* fs.makeTempDirectoryScoped();
-  const replies = pipe([ASK, UNCLONEABLE, ASK], Arr.map(askWith(cwd)));
+  const asks = [ASK, UNCLONEABLE, ASK];
+  const replies = yield* Effect.forEach(asks, askWith(cwd), { concurrency: 1 });
   deepStrictEqual(pipe(replies, Arr.map(reasonsIn)), [[SERVED], ["the worker failed"], [SERVED]]);
 });
 
@@ -67,11 +68,12 @@ const PACKAGE = new URL("../..", import.meta.url);
 const asking = (timeoutMs: number): string => `
   import { noAnswerReason } from "#/ask/index.ts";
   import { callWorker } from "#/call-worker/index.ts";
+  import { Effect } from "effect";
   const jobs = [
     { provider: "typesafe", endpoint: "", model: "jev-latest", asks: [${toJson(ASK)}] },
   ];
   const call = { cwd: ".", leftMs: 0, timeoutMs: ${String(timeoutMs)}, jobs };
-  const ask = () => console.log(noAnswerReason(callWorker(call).settled.one));
+  const ask = () => console.log(noAnswerReason(Effect.runSync(callWorker(call)).settled.one));
 `;
 
 const asksTwice = (timeoutMs: number): string => `${asking(timeoutMs)}

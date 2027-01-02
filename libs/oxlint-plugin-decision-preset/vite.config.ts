@@ -3,10 +3,7 @@ import { lockedCache } from "@r_masseater/msch/locked-inputs";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  msch: {
-    oracles: true,
-    publish: { installSize: "0 B" },
-  },
+  presets: { oracles: true, "published-library": { installSize: "0 B" } },
   pack: await library({ directory: import.meta.dirname }),
   test: { testTimeout: 120_000 },
   run: {

@@ -103,15 +103,16 @@ const isShutOut = ({ cause: { kind }, retryAfterMs }: SendFailure): boolean =>
 
 const modelAt = ({ endpoint, model }: Destination): string => `${endpoint} ${model}`;
 
-const restAfter = (destination: Destination, failure: SendFailure): void => {
-  if (isShutOut(failure)) {
-    const source = Bool.match(failure.cause.kind === "busy", {
-      onTrue: () => modelAt(destination),
-      onFalse: () => destination.endpoint,
-    });
-    rests.add(source, nowMs(), failure);
-  }
-};
+const restAfter = (destination: Destination, failure: SendFailure): Effect.Effect<void> =>
+  Effect.sync(() => {
+    if (isShutOut(failure)) {
+      const source = Bool.match(failure.cause.kind === "busy", {
+        onTrue: () => modelAt(destination),
+        onFalse: () => destination.endpoint,
+      });
+      rests.add(source, nowMs(), failure);
+    }
+  });
 
 const restOf = (destination: Destination): Option.Option<Rest> => {
   const now = nowMs();
@@ -169,11 +170,11 @@ const nextWaitOf = Effect.fnUntraced(function* nextWaitOf(
   const wait = yield* waitAfter(failure, MutableRef.get(failures));
   MutableRef.update(failures, Arr.append(failure));
   if (Option.isNone(wait)) {
-    restAfter(toSend, failure);
+    yield* restAfter(toSend, failure);
     return yield* Effect.fail<NoAnswer>({ kind: "failed", cause });
   }
   if (nowMs() + wait.value >= toSend.deadline) {
-    restAfter(toSend, failure);
+    yield* restAfter(toSend, failure);
     return yield* Effect.fail(outOfTime(toSend, failure, wait.value));
   }
   return wait.value;

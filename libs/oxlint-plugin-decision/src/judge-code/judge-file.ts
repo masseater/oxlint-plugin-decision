@@ -1,9 +1,8 @@
 import type { Context } from "@oxlint/plugins";
-import { Array as Arr, Result, pipe } from "effect";
+import { Array as Arr, Effect, pipe } from "effect";
 
 import { noteFirst, warnOnce } from "#/notices.ts";
 import { CI_BEHAVIOR } from "#/options/index.ts";
-import { startAsking } from "#/settle-asks/index.ts";
 
 import { policyFor, unsetEnvOf } from "./environment.ts";
 import type { AskingPolicy } from "./environment.ts";
@@ -11,6 +10,7 @@ import { failForUnanswered } from "./failures.ts";
 import type { ModelMatches } from "./judge-matches.ts";
 import type { Match, ModelRef, ResolvedOptions, ResolvedRule } from "./match.ts";
 import { fileIn, reportModels } from "./report.ts";
+import { startAsking } from "./settle-asks/index.ts";
 
 /** @hime5 oxlint-plugin-decision.judge-file.file-start */
 const FILE_START = { start: { line: 1, column: 0 }, end: { line: 1, column: 0 } } as const;
@@ -48,31 +48,30 @@ interface MissingCredentials {
   readonly unset: readonly string[];
 }
 
-const withCredentials = ([model, reporter]: readonly [ModelRef, Context]): Result.Result<
+const withCredentials = ([model, reporter]: readonly [ModelRef, Context]): Effect.Effect<
   ModelRef,
   MissingCredentials
 > => {
   const { name, requiredEnv } = model.provider;
-  const unset = unsetEnvOf(requiredEnv);
-  if (Arr.isReadonlyArrayEmpty(unset)) {
-    return Result.succeed(model);
-  }
-  return Result.fail({ provider: name, reporter, unset });
+  return unsetEnvOf(requiredEnv).pipe(
+    Effect.filterOrFail(Arr.isReadonlyArrayEmpty, (unset) => ({ provider: name, reporter, unset })),
+    Effect.as(model),
+  );
 };
 
-const reportMissing = (
+const reportMissing = Effect.fn(function* reportMissing(
   { provider, reporter, unset }: MissingCredentials,
   file: string,
   policy: AskingPolicy,
-): void => {
+) {
   const reason = `${pipe(unset, Arr.join(", "))} is not set`;
   if (policy === CI_BEHAVIOR.skip) {
-    warnOnce(`missing:${provider}`, `${reason}, skipping ${provider} models`);
-  } else if (noteFirst(`raised-missing:${provider}`)) {
+    yield* warnOnce(`missing:${provider}`, `${reason}, skipping ${provider} models`);
+  } else if (yield* noteFirst(`raised-missing:${provider}`)) {
     const questions = `the ${provider}`;
-    failForUnanswered({ file, reporter, loc: FILE_START, reason, questions });
+    yield* failForUnanswered({ file, reporter, loc: FILE_START, reason, questions });
   }
-};
+});
 
 const matchesFor = ({ id }: ModelRef, matches: readonly Match[]): readonly Match[] =>
   pipe(
@@ -101,29 +100,32 @@ const askingFor = ({ first, options }: CollectedFile): ReturnType<typeof startAs
   return startAsking({ cwd, timeoutMs: options.timeoutMs, linted });
 };
 
-const reportFile = (collected: CollectedFile, policy: AskingPolicy): void => {
+const reportFile = Effect.fn(function* reportFile(collected: CollectedFile, policy: AskingPolicy) {
   const { first, options, activeRules, matches } = collected;
   const file = fileIn(first);
-  const [usable, missing] = Arr.partition(modelsOf([...activeRules.values()]), withCredentials);
+  const [usable, missing] = yield* Effect.partition(
+    modelsOf([...activeRules.values()]),
+    withCredentials,
+    { concurrency: 1 },
+  );
   for (const one of missing) {
-    reportMissing(one, file, policy);
+    yield* reportMissing(one, file, policy);
   }
   const models = modelMatchesOf(usable, matches);
   if (Arr.isReadonlyArrayNonEmpty(models)) {
     const asking = askingFor(collected);
-    reportModels({ file, explain: options.explain, policy, asking }, models);
-    asking.finish();
+    yield* reportModels({ file, explain: options.explain, policy, asking }, models);
+    yield* asking.finish;
   }
-};
+});
 
-export const judgeFile = (file: CollectedFile): void => {
-  const policy = policyFor(file.options.ci);
+export const judgeFile = Effect.fn(function* judgeFile(file: CollectedFile) {
+  const policy = yield* policyFor(file.options.ci);
   if (policy === CI_BEHAVIOR.off) {
-    warnOnce(
+    return yield* warnOnce(
       "ci-off",
       'CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.',
     );
-  } else {
-    reportFile(file, policy);
   }
-};
+  return yield* reportFile(file, policy);
+});

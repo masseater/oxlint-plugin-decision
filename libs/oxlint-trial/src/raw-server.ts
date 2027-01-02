@@ -3,8 +3,8 @@ import { Effect } from "effect";
 import type { Scope } from "effect";
 import { NetAddress } from "effect/net";
 
-export const rawServer = (answer: string): Effect.Effect<string, never, Scope.Scope> =>
-  Effect.gen(function* start() {
+export const rawServer: (answer: string) => Effect.Effect<string, never, Scope.Scope> = Effect.fn(
+  function* rawServer(answer) {
     const { address, run } = yield* make({ host: "127.0.0.1", port: 0 });
     const answering = run(
       Effect.fnUntraced(function* respond(socket) {
@@ -17,4 +17,6 @@ export const rawServer = (answer: string): Effect.Effect<string, never, Scope.Sc
     );
     yield* Effect.forkScoped(answering);
     return NetAddress.formatUrlUnsafe(address);
-  }).pipe(Effect.orDie);
+  },
+  Effect.orDie,
+);

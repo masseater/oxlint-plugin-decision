@@ -13,14 +13,17 @@ type Target = ResolvedRule["target"];
 /** @hime5 oxlint-plugin-decision.test.nodes.runs */
 const RUNS = 200;
 
-/** @hime5 oxlint-plugin-decision.test.nodes.one */
-const ONE = 1;
+/** @hime5 oxlint-plugin-decision.test.nodes.first-line */
+const FIRST_LINE = 1;
 
 /** @hime5 oxlint-plugin-decision.test.nodes.start */
 const START = 0;
 
+/** @hime5 oxlint-plugin-decision.test.nodes.replayed-seed */
+const REPLAYED_SEED = 1;
+
 /** @hime5 oxlint-plugin-decision.test.nodes.fixed-seeds */
-const FIXED_SEEDS: readonly number[] = [ONE];
+const FIXED_SEEDS: readonly number[] = [REPLAYED_SEED];
 
 /** @hime5 oxlint-plugin-decision.test.nodes.most-lines */
 const MOST_LINES = 6;
@@ -162,7 +165,7 @@ const codeOf = ({ target, before, column, terminator }: Placed): string => {
 
 const underlinedOf = (plan: Placed): Location => {
   const { target, before, column } = plan;
-  const line = before + ONE;
+  const line = before + FIRST_LINE;
   const [first] = BLOCKS[target];
   switch (target) {
     case "function":
@@ -172,12 +175,12 @@ const underlinedOf = (plan: Placed): Location => {
     }
     case "file": {
       const [top] = Str.split(codeOf(plan), LINE_TERMINATORS[plan.terminator]);
-      return spanOf(ONE, START, top.length);
+      return spanOf(FIRST_LINE, START, top.length);
     }
     case "call": {
       return {
         start: { line, column },
-        end: { line: line + BLOCKS.call.length - ONE, column: ONE },
+        end: { line: line + BLOCKS.call.length - FIRST_LINE, column: FIRST_LINE },
       };
     }
     default: {

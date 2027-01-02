@@ -162,14 +162,14 @@ const writePending =
       }).pipe(Effect.flatMap(noted), Effect.asVoid);
     });
 
-const closeFolder =
-  (keeper: Keeper) =>
-  (folder: FolderAnswers): Effect.Effect<void, never, StoreServices | Troubles> =>
-    Effect.gen(function* close() {
-      wakeShelf(folder.shelf);
-      yield* writePending(keeper)(folder);
-      yield* closeShelf(folder.shelf);
-    });
+const closeFolder = (
+  keeper: Keeper,
+): ((folder: FolderAnswers) => Effect.Effect<void, never, StoreServices | Troubles>) =>
+  Effect.fn(function* close(folder: FolderAnswers) {
+    yield* wakeShelf(folder.shelf);
+    yield* writePending(keeper)(folder);
+    yield* closeShelf(folder.shelf);
+  });
 
 export class AnswerStore extends Context.Service<
   AnswerStore,

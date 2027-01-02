@@ -1,6 +1,6 @@
 import type { Context, Location } from "@oxlint/plugins";
 import { relativeTo } from "@r_masseater/quinvaro";
-import { Array as Arr, Option, String as Str, pipe } from "effect";
+import { Array as Arr, Clock, Effect, Option, String as Str, pipe } from "effect";
 
 import type { AskingPolicy } from "./environment.ts";
 import { explainerFor } from "./explain.ts";
@@ -25,26 +25,31 @@ interface FileRun {
 
 const isViolation = (judged: Judged): judged is Violation => judged.outcome.kind === "violated";
 
-const reportViolation = ({ match, outcome }: Violation, loc: Location): void => {
-  const { rule, reporter } = match;
-  reporter.report({
-    loc,
-    messageId: "yes",
-    data: {
-      id: rule.id,
-      model: outcome.served,
-      score: outcome.yes.toFixed(DECIMALS),
-      cutoff: rule.cutoff.toFixed(DECIMALS),
-      question: rule.message ?? rule.question,
-    },
+const reportViolation = ({ match, outcome }: Violation, loc: Location): Effect.Effect<void> =>
+  Effect.sync(() => {
+    const { rule, reporter } = match;
+    reporter.report({
+      loc,
+      messageId: "yes",
+      data: {
+        id: rule.id,
+        model: outcome.served,
+        score: outcome.yes.toFixed(DECIMALS),
+        cutoff: rule.cutoff.toFixed(DECIMALS),
+        question: rule.message ?? rule.question,
+      },
+    });
   });
-};
 
-const reportTooLong = ({ match, model }: Judged, noAnswer: Failure["noAnswer"]): void => {
-  const { reporter, loc, rule } = match;
-  const data = { id: rule.id, reason: reasonOf({ model, noAnswer }) };
-  reporter.report({ loc, messageId: "tooLong", data });
-};
+const reportTooLong = (
+  { match, model }: Judged,
+  noAnswer: Failure["noAnswer"],
+): Effect.Effect<void> =>
+  Effect.sync(() => {
+    const { reporter, loc, rule } = match;
+    const data = { id: rule.id, reason: reasonOf({ model, noAnswer }) };
+    reporter.report({ loc, messageId: "tooLong", data });
+  });
 
 const failureOf = (
   { model, match, outcome }: Judged,
@@ -64,33 +69,36 @@ export const fileIn = ({ cwd, filename }: Context): string =>
     onSome: ({ length }) => Str.takeRight(filename, length),
   });
 
-export const reportModels = (run: FileRun, models: readonly ModelMatches[]): void => {
+export const reportModels = Effect.fn(function* reportModels(
+  run: FileRun,
+  models: readonly ModelMatches[],
+) {
   const { file } = run;
-  const started = performance.now();
-  const judged = judgeMatches(run.asking, models);
-  const places = placesOf(run.asking, pipe(judged, Arr.filter(isViolation)));
-  const explain = explainerFor({
+  const started = yield* Clock.currentTimeMillis;
+  const judged = yield* judgeMatches(run.asking, models);
+  const places = yield* placesOf(run.asking, pipe(judged, Arr.filter(isViolation)));
+  const explain = yield* explainerFor({
     setting: run.explain,
     file,
-    durationMs: Math.round(performance.now() - started),
+    durationMs: (yield* Clock.currentTimeMillis) - started,
   });
-  const failures = pipe(
+  const failures = yield* Effect.forEach(
     judged,
-    Arr.map((one) => {
+    Effect.fnUntraced(function* reportJudged(one) {
       const place = Option.getOrElse(Option.fromUndefinedOr(places.get(one)), (): Place => ({
         loc: one.match.loc,
         asked: [],
         noAnswer: Option.none(),
       }));
-      explain(one, place);
+      yield* explain(one, place);
       if (isViolation(one)) {
-        reportViolation(one, place.loc);
+        yield* reportViolation(one, place.loc);
       } else if (one.outcome.kind === "unreadable") {
-        reportTooLong(one, one.outcome.noAnswer);
+        yield* reportTooLong(one, one.outcome.noAnswer);
       }
       return failureOf(one, place);
     }),
-    Arr.getSomes,
+    { concurrency: 1 },
   );
-  reportFailures({ file, policy: run.policy }, failures);
-};
+  yield* reportFailures({ file, policy: run.policy }, Arr.getSomes(failures));
+});

@@ -1,8 +1,8 @@
 import { Config } from "effect";
 
-import { requestUrl } from "./base-url.ts";
-import { credentialFrom } from "./credential.ts";
-import type { DecisionProvider } from "./provider.ts";
+import { requestUrl } from "#/providers/base-url.ts";
+import { credentialFrom } from "#/providers/credential.ts";
+import type { DecisionProvider } from "#/providers/provider.ts";
 
 /** @hime5 oxlint-plugin-decision.bare-call.setting */
 interface BareCallSetting {

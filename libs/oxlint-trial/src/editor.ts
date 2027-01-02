@@ -96,11 +96,8 @@ const messagesAbout = (
     Effect.orDie,
   );
 
-export const startEditor = ({
-  project,
-  ...server
-}: Server): Effect.Effect<Editor, never, Scope.Scope> =>
-  Effect.gen(function* start() {
+export const startEditor: (server: Server) => Effect.Effect<Editor, never, Scope.Scope> = Effect.fn(
+  function* startEditor({ project, ...server }) {
     const uri = `file://${project}`;
     const typed = yield* Queue.unbounded<string>();
     const printed = yield* SubscriptionRef.make("");
@@ -132,4 +129,5 @@ export const startEditor = ({
         );
       },
     };
-  });
+  },
+);

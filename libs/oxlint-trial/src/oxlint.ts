@@ -1,4 +1,5 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
+import { NODE_MODULES_DIRECTORY } from "@r_masseater/glossary";
 import {
   Array as Arr,
   Config,
@@ -66,7 +67,14 @@ const exitOf = (code: number): string => EXITS[code] ?? `exited with ${String(co
 
 const start = Effect.fn(function* start({ cwd, args, env, stdin = Stream.empty }: OxlintCall) {
   const path = yield* Path.Path;
-  const bin = path.join(import.meta.dirname, "..", "node_modules", "oxlint", "bin", "oxlint");
+  const bin = path.join(
+    import.meta.dirname,
+    "..",
+    NODE_MODULES_DIRECTORY,
+    "oxlint",
+    "bin",
+    "oxlint",
+  );
   const inherited = yield* inheritedEnv;
   return yield* ChildProcess.make(bin, args, {
     cwd,
@@ -76,8 +84,8 @@ const start = Effect.fn(function* start({ cwd, args, env, stdin = Stream.empty }
   });
 });
 
-export const startOxlint = (call: OxlintCall): Effect.Effect<StartedOxlint, never, Scope.Scope> =>
-  Effect.gen(function* started() {
+export const startOxlint: (call: OxlintCall) => Effect.Effect<StartedOxlint, never, Scope.Scope> =
+  Effect.fn(function* startOxlint(call) {
     const node = yield* Layer.build(nodeServices);
     const process = yield* start(call).pipe(Effect.provideContext(node));
     const output = process.stdout.pipe(Stream.decodeText(), Stream.orDie);
@@ -94,4 +102,4 @@ export const startOxlint = (call: OxlintCall): Effect.Effect<StartedOxlint, neve
       ended: Effect.orDie(ended),
       kill: process.kill({ killSignal: "SIGKILL" }).pipe(Effect.orDie),
     };
-  }).pipe(Effect.orDie);
+  }, Effect.orDie);

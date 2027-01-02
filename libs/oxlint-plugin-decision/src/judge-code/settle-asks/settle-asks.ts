@@ -1,5 +1,6 @@
 import {
   Array as Arr,
+  Effect,
   MutableRef,
   Number as Num,
   Option,
@@ -44,8 +45,8 @@ interface Progress {
 
 /** @hime5 oxlint-plugin-decision.settle-asks.asking */
 interface Asking {
-  readonly settle: (models: readonly ModelAsks[]) => readonly (readonly Settled[])[];
-  readonly finish: () => void;
+  readonly settle: (models: readonly ModelAsks[]) => Effect.Effect<readonly (readonly Settled[])[]>;
+  readonly finish: Effect.Effect<void>;
 }
 
 /** @hime5 oxlint-plugin-decision.settle-asks.in-time */
@@ -126,19 +127,20 @@ const timelinessOf = (settled: readonly Settled[], isLate: Source["isLate"]): Ti
   );
 };
 
-const restAfter = (linted: string, settledJobs: Progress["settledJobs"]): void => {
-  const now = nowMs();
-  for (const { nameIn, isLate, rests } of SOURCES) {
-    const bySource = Arr.groupBy(settledJobs, ({ job }) => nameIn(job));
-    for (const [source, jobs] of Rec.toEntries(bySource)) {
-      const settled = pipe(
-        jobs,
-        Arr.flatMap((one) => one.settled),
-      );
-      rests.finish({ source, linted, now, timeliness: timelinessOf(settled, isLate) });
+const restAfter = (linted: string, settledJobs: Progress["settledJobs"]): Effect.Effect<void> =>
+  Effect.sync(() => {
+    const now = nowMs();
+    for (const { nameIn, isLate, rests } of SOURCES) {
+      const bySource = Arr.groupBy(settledJobs, ({ job }) => nameIn(job));
+      for (const [source, jobs] of Rec.toEntries(bySource)) {
+        const settled = pipe(
+          jobs,
+          Arr.flatMap((one) => one.settled),
+        );
+        rests.finish({ source, linted, now, timeliness: timelinessOf(settled, isLate) });
+      }
     }
-  }
-};
+  });
 
 const restOf = (job: Job, now: number): ReturnType<LateRests["at"]> =>
   pipe(
@@ -157,17 +159,17 @@ const restingOnes = (jobs: Jobs): readonly [SettledByKey, Jobs] => {
   return [Rec.fromEntries(pipe(resting, Arr.flatMap(Rec.toEntries))), open];
 };
 
-const askWorker = (
+const askWorker = Effect.fn(function* askWorker(
   { cwd, timeoutMs }: AskingScope,
   progress: MutableRef.MutableRef<Progress>,
   jobs: Jobs,
-): SettledByKey => {
+) {
   if (Arr.isReadonlyArrayEmpty(jobs)) {
     return {};
   }
   const { usedMs, settledJobs } = MutableRef.get(progress);
   const leftMs = Num.clamp(timeoutMs - usedMs, { minimum: 0, maximum: timeoutMs });
-  const { settled, troubles, tookMs } = callWorker({ cwd, leftMs, timeoutMs, jobs });
+  const { settled, troubles, tookMs } = yield* callWorker({ cwd, leftMs, timeoutMs, jobs });
   MutableRef.set(progress, {
     usedMs: usedMs + tookMs,
     settledJobs: [
@@ -178,33 +180,32 @@ const askWorker = (
       ),
     ],
   });
-  warnOfTroubles(troubles);
+  yield* warnOfTroubles(troubles);
   return settled;
-};
+});
 
 export const startAsking = (scope: AskingScope): Asking => {
   const progress = MutableRef.make<Progress>({ usedMs: 0, settledJobs: [] });
   return {
-    settle: (models): readonly (readonly Settled[])[] => {
-      const jobs = jobsFor(models);
+    settle: Effect.fn(function* settle(models) {
+      const jobs = yield* jobsFor(models);
       const asks = pipe(
         jobs,
         Arr.flatMap((job) => job.asks),
       );
-      const saved = savedOnes(readSaved(scope.cwd, asks));
+      const kept = yield* readSaved(scope.cwd, asks);
+      const saved = savedOnes(kept);
       const [resting, open] = restingOnes(missingJobs(jobs, saved));
       const settled = {
         ...saved,
         ...resting,
-        ...askWorker(scope, progress, open),
+        ...(yield* askWorker(scope, progress, open)),
       };
       return pipe(
         jobs,
         Arr.map((job) => settledAsks(job, settled)),
       );
-    },
-    finish: (): void => {
-      restAfter(scope.linted, MutableRef.get(progress).settledJobs);
-    },
+    }),
+    finish: Effect.suspend(() => restAfter(scope.linted, MutableRef.get(progress).settledJobs)),
   };
 };

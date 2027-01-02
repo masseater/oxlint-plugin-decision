@@ -1,5 +1,5 @@
 import type { Location } from "@oxlint/plugins";
-import { Array as Arr, Function as Fn, Option, Record as Rec, Result, pipe } from "effect";
+import { Array as Arr, Effect, Function as Fn, Option, Record as Rec, Result, pipe } from "effect";
 
 import type { Ask, NoAnswer } from "#/ask/index.ts";
 
@@ -65,12 +65,9 @@ const nextStep = (search: Search): SearchStep => {
   return { ...search, ranges, ask: lineAsk(match, search.locationQuestion, ranges) };
 };
 
-const askedOf = (
-  asking: Asking,
-  steps: readonly SearchStep[],
-): readonly (readonly [SearchStep, Settled])[] => {
+const askedOf = Effect.fn(function* askedOf(asking: Asking, steps: readonly SearchStep[]) {
   const byModel = Rec.values(Arr.groupBy(steps, ({ violation }) => violation.model.id));
-  const answers = asking.settle(
+  const answers = yield* asking.settle(
     pipe(
       byModel,
       Arr.map((same) => ({
@@ -86,7 +83,7 @@ const askedOf = (
     Arr.zip(byModel, answers),
     Arr.flatMap(([same, settled]) => Arr.zip(same, settled)),
   );
-};
+});
 
 const spotAt = (
   loc: Location,
@@ -125,22 +122,23 @@ const readLine = ([step, settled]: readonly [SearchStep, Settled]): Result.Resul
   );
 };
 
-export const placesOf = (asking: Asking, violations: readonly Violation[]): Places => {
-  const [known, begun] = pipe(
-    violations,
-    Arr.map(beginning),
-    Arr.getSomes,
-    Arr.partition(Fn.identity),
-  );
-  const places = new Map<Judged, Place>(known);
-  let searches: readonly Search[] = begun;
-  while (Arr.isReadonlyArrayNonEmpty(searches)) {
-    const steps = pipe(searches, Arr.map(nextStep));
-    const [found, narrowed] = Arr.partition(askedOf(asking, steps), readLine);
-    for (const [judged, place] of found) {
-      places.set(judged, place);
+const begunWith = (
+  violations: readonly Violation[],
+): readonly [readonly Found[], readonly Search[]] =>
+  pipe(violations, Arr.map(beginning), Arr.getSomes, Arr.partition(Fn.identity));
+
+export const placesOf: (asking: Asking, violations: readonly Violation[]) => Effect.Effect<Places> =
+  Effect.fn(function* placesOf(asking, violations) {
+    const [known, begun] = begunWith(violations);
+    const places = new Map<Judged, Place>(known);
+    let searches: readonly Search[] = begun;
+    while (Arr.isReadonlyArrayNonEmpty(searches)) {
+      const answered = yield* askedOf(asking, pipe(searches, Arr.map(nextStep)));
+      const [found, narrowed] = Arr.partition(answered, readLine);
+      for (const [judged, place] of found) {
+        places.set(judged, place);
+      }
+      searches = narrowed;
     }
-    searches = narrowed;
-  }
-  return places;
-};
+    return places;
+  });

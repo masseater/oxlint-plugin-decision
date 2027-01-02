@@ -19,6 +19,7 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@effect/sql-sqlite-node": "catalog:",
+    "@r_masseater/glossary": "catalog:",
     "@r_masseater/quinvaro": "catalog:",
     "effect": "catalog:stack",
     "oxlint": "catalog:"

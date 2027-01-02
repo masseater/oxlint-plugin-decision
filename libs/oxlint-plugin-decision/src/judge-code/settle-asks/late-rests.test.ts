@@ -204,7 +204,7 @@ const fileArbitrary = record({
 
 oracleProperty<readonly File[], readonly string[]>({
   id: "oxlint-plugin-decision.late-rests.asked-again",
-  owns: ["src/settle-asks/late-rests.ts#makeLateRests"],
+  owns: ["src/judge-code/settle-asks/late-rests.ts#makeLateRests"],
   law: {
     statement:
       "A model that left two files in a row without an answer in time, and a provider that two files in a row could not reach, is asked nothing for the length of its rest, and what would have been asked meanwhile fails for the reason of the last file. After that it is asked again, and one more late file stops it again. A file answered in time starts the count anew, and a file that is linted again with the same text does not count twice.",
