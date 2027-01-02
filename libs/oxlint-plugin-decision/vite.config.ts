@@ -3,13 +3,7 @@ import { lockedCache } from "@r_masseater/msch/locked-inputs";
 import { defineConfig } from "vite-plus";
 
 export default defineConfig({
-  msch: {
-    fallow: {
-      dynamicallyLoaded: ["src/worker.ts"],
-    },
-    oracles: true,
-    publish: { installSize: "13 MB" },
-  },
+  presets: { oracles: true, "published-library": { installSize: "13 MB" } },
   pack: await library({
     directory: import.meta.dirname,
     entry: { worker: "src/worker.ts" },

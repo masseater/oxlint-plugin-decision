@@ -1,5 +1,13 @@
 import { toJson } from "@r_masseater/quinvaro";
-import { Array as Arr, Effect, Record as Rec, Schema, String as Str, pipe } from "effect";
+import {
+  Array as Arr,
+  Effect,
+  Function as Fn,
+  Record as Rec,
+  Schema,
+  String as Str,
+  pipe,
+} from "effect";
 import type { SqlClient, SqlError } from "effect/sql";
 
 import type { KeyedAsk } from "#/ask/index.ts";
@@ -29,15 +37,13 @@ const keysOf = (asks: readonly KeyedAsk[]): readonly string[] =>
     Arr.map(({ key }) => key),
   );
 
-const isRunning = (pid: number): boolean => {
-  try {
-    return globalThis.process.kill(pid, SIGNAL_PROBE);
-  } catch (error) {
-    return isNotPermitted(error);
-  }
-};
+const isRunning = (pid: number): Effect.Effect<boolean> =>
+  Effect.try({
+    try: () => globalThis.process.kill(pid, SIGNAL_PROBE),
+    catch: isNotPermitted,
+  }).pipe(Effect.match({ onFailure: Fn.identity, onSuccess: Fn.identity }));
 
-const isAlive = (owner: string): boolean => {
+const isAlive = (owner: string): Effect.Effect<boolean> => {
   const [pid] = Str.split(owner, OWNER_SEPARATOR);
   return isRunning(Number(pid));
 };
@@ -108,7 +114,8 @@ const heldByOthers = Effect.fnUntraced(function* heldByOthers(
       Arr.map((one) => one.owner),
     ),
   );
-  const alive = new Set(pipe([...owners], Arr.filter(isAlive)));
+  const running = yield* Effect.filter([...owners], isAlive, { concurrency: 1 });
+  const alive = new Set(running);
   const held = pipe(
     claims,
     Arr.filter((one) => alive.has(one.owner)),

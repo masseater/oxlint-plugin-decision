@@ -119,7 +119,12 @@ const connect = Effect.fnUntraced(function* connect(cwd: string, scope: Scope.Cl
 
 const fileIn = Effect.fnUntraced(function* fileIn(cwd: string) {
   const fs = yield* FileSystem.FileSystem;
-  const info = yield* fs.stat(databaseIn(cwd)).pipe(Effect.option);
+  const info = yield* fs.stat(databaseIn(cwd)).pipe(
+    Effect.asSome,
+    Effect.catchReason("PlatformError", "NotFound", () =>
+      Effect.succeed(Option.none<FileSystem.File.Info>()),
+    ),
+  );
   return info.pipe(Option.map(({ dev, ino }) => `${String(dev)}/${String(Option.getOrNull(ino))}`));
 });
 
@@ -145,13 +150,14 @@ export const closeShelf = ({ state }: Shelf): Effect.Effect<void> =>
     return Scope.close(before.scope, Exit.void);
   });
 
-export const wakeShelf = ({ state }: Shelf): void => {
-  if (MutableRef.get(state).kind === "resting") {
-    MutableRef.set(state, { kind: "closed" });
-  }
-};
+export const wakeShelf = ({ state }: Shelf): Effect.Effect<void> =>
+  Effect.sync(() => {
+    if (MutableRef.get(state).kind === "resting") {
+      MutableRef.set(state, { kind: "closed" });
+    }
+  });
 
-const isSound = (cwd: string): Effect.Effect<boolean> =>
+const isSound = (cwd: string): Effect.Effect<boolean, SqlError.SqlError> =>
   Effect.scoped(
     Effect.gen(function* check() {
       const layer = SqliteClient.layer({ filename: databaseIn(cwd), busyTimeout: NATIVE_WAIT });
@@ -160,7 +166,7 @@ const isSound = (cwd: string): Effect.Effect<boolean> =>
       const [row] = yield* sql`PRAGMA quick_check(1)`;
       return isSoundRow(row);
     }),
-  ).pipe(Effect.orElseSucceed(() => false));
+  ).pipe(Effect.catchIf(isBroken, () => Effect.succeed(false)));
 
 const removeBroken = Effect.fnUntraced(function* removeBroken(cwd: string) {
   if (yield* isSound(cwd)) {
@@ -172,7 +178,7 @@ const removeBroken = Effect.fnUntraced(function* removeBroken(cwd: string) {
   }
 });
 
-const repair = (cwd: string): Effect.Effect<unknown, StoreError, StoreServices> =>
+const repair = (cwd: string): Effect.Effect<Option.Option<void>, StoreError, StoreServices> =>
   once({ in: folderIn(cwd), name: "repair" }, removeBroken(cwd));
 
 /** @internal */
@@ -204,16 +210,17 @@ const patiently = <Value>(
   return connectionTo(shelf).pipe(Effect.flatMap(work), Effect.retry({ while: isBusy, schedule }));
 };
 
-const afresh =
-  <Value>(shelf: Shelf, use: Use<Value>) =>
-  (error: StoreError): Effect.Effect<Value, StoreError, StoreServices> =>
-    Effect.gen(function* again() {
-      yield* closeShelf(shelf);
-      if (isBroken(error)) {
-        yield* repair(shelf.cwd);
-      }
-      return yield* patiently(shelf, use);
-    });
+const afresh = <Value>(
+  shelf: Shelf,
+  use: Use<Value>,
+): ((error: StoreError) => Effect.Effect<Value, StoreError, StoreServices>) =>
+  Effect.fn(function* again(reason: StoreError) {
+    yield* closeShelf(shelf);
+    if (isBroken(reason)) {
+      yield* repair(shelf.cwd);
+    }
+    return yield* patiently(shelf, use);
+  });
 
 export type Used<Value> =
   | { readonly kind: "done"; readonly value: Value }
@@ -227,15 +234,13 @@ const causeOf = (error: StoreError): unknown => {
   return error;
 };
 
-const giveUp =
-  (shelf: Shelf) =>
-  (error: StoreError): Effect.Effect<Used<never>> =>
-    Effect.gen(function* rest() {
-      yield* closeShelf(shelf);
-      MutableRef.set(shelf.state, { kind: "resting", until: nowMs() + REST_MS });
-      const trouble = `the answers are not saved in ${databaseIn(shelf.cwd)}: ${error.pipe(causeOf, reasonOf)}`;
-      return { kind: "failed", trouble } as const;
-    });
+const giveUp = (shelf: Shelf): ((error: StoreError) => Effect.Effect<Used<never>>) =>
+  Effect.fn(function* rest(failure: StoreError) {
+    yield* closeShelf(shelf);
+    MutableRef.set(shelf.state, { kind: "resting", until: nowMs() + REST_MS });
+    const trouble = `the answers are not saved in ${databaseIn(shelf.cwd)}: ${failure.pipe(causeOf, reasonOf)}`;
+    return { kind: "failed", trouble } as const;
+  });
 
 const isResting = ({ state }: Shelf): boolean => {
   const now = MutableRef.get(state);

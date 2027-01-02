@@ -1,5 +1,5 @@
 import type { Context, Location } from "@oxlint/plugins";
-import { Array as Arr, Record as Rec, String as Str } from "effect";
+import { Array as Arr, Effect, Record as Rec, String as Str } from "effect";
 
 import { isOutOfBudget, isTooLong, noAnswerReason } from "#/ask/index.ts";
 import type { NoAnswer } from "#/ask/index.ts";
@@ -49,15 +49,17 @@ interface Warning {
   readonly file: string;
 }
 
-const warnAbout = ({ kind, outcome, reason, file }: Warning): void => {
+const warnAbout = ({ kind, outcome, reason, file }: Warning): Effect.Effect<void> => {
   const text = TEXTS[kind][outcome];
-  warnOnce(`${text} ${withoutRequestIds(reason)}`, `${text}: ${reason} (first in ${file})`);
+  return warnOnce(`${text} ${withoutRequestIds(reason)}`, `${text}: ${reason} (first in ${file})`);
 };
 
-const failRun = (failed: Omit<Warning, "outcome">): void => {
-  warnAbout({ ...failed, outcome: "fails" });
-  globalThis.process.exitCode = 1;
-};
+const failRun = Effect.fn(function* failRun(failed: Omit<Warning, "outcome">) {
+  yield* warnAbout({ ...failed, outcome: "fails" });
+  yield* Effect.sync(() => {
+    globalThis.process.exitCode = 1;
+  });
+});
 
 /** @hime5 oxlint-plugin-decision.failures.unanswered-report */
 interface UnansweredReport {
@@ -68,31 +70,35 @@ interface UnansweredReport {
   readonly questions: string;
 }
 
-export const failForUnanswered = ({
+export const failForUnanswered = Effect.fn(function* failForUnanswered({
   file,
   reporter,
   loc,
   reason,
   questions,
-}: UnansweredReport): void => {
+}: UnansweredReport) {
   reporter.report({ loc, messageId: "unanswered", data: { reason, questions } });
-  failRun({ kind: "unanswered", reason, file });
-};
+  yield* failRun({ kind: "unanswered", reason, file });
+});
 
 export const reasonOf = ({ model, noAnswer }: Pick<Failure, "model" | "noAnswer">): string =>
   `${model.id}: ${noAnswerReason(noAnswer)}`;
 
-const failInCi = (file: string, failure: Failure, same: readonly Failure[]): void => {
+const failInCi = Effect.fn(function* failInCi(
+  file: string,
+  failure: Failure,
+  same: readonly Failure[],
+) {
   const { kind, match } = failure;
   const { reporter, loc, rule } = match;
   const reason = reasonOf(failure);
   if (kind === "unanswered") {
-    failForUnanswered({ file, reporter, loc, reason, questions: String(same.length) });
+    yield* failForUnanswered({ file, reporter, loc, reason, questions: String(same.length) });
   } else {
     reporter.report({ loc, messageId: "unlocated", data: { id: rule.id, reason } });
-    failRun({ kind, reason, file });
+    yield* failRun({ kind, reason, file });
   }
-};
+});
 
 const mayFailTheRun = ({ noAnswer }: Failure): boolean =>
   !isOutOfBudget(noAnswer) && !isTooLong(noAnswer);
@@ -103,13 +109,15 @@ const kindOfFailure = (failure: Failure): string =>
 export const reportFailures = (
   { file, policy }: FailureScope,
   failures: readonly Failure[],
-): void => {
-  for (const same of Rec.values(Arr.groupBy(failures, kindOfFailure))) {
-    const first = Arr.headNonEmpty(same);
-    if (policy === CI_BEHAVIOR.fail && mayFailTheRun(first)) {
-      failInCi(file, first, same);
-    } else {
-      warnAbout({ kind: first.kind, outcome: "passes", reason: reasonOf(first), file });
-    }
-  }
-};
+): Effect.Effect<void> =>
+  Effect.forEach(
+    Rec.values(Arr.groupBy(failures, kindOfFailure)),
+    (same) => {
+      const first = Arr.headNonEmpty(same);
+      if (policy === CI_BEHAVIOR.fail && mayFailTheRun(first)) {
+        return failInCi(file, first, same);
+      }
+      return warnAbout({ kind: first.kind, outcome: "passes", reason: reasonOf(first), file });
+    },
+    { concurrency: 1, discard: true },
+  );

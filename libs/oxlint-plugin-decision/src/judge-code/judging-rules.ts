@@ -1,5 +1,12 @@
 import type { Context, CreateOnceRule, VisitorWithHooks } from "@oxlint/plugins";
-import { Array as Arr, Function as Fn, Record as Rec, pipe } from "effect";
+import {
+  Array as Arr,
+  Context as Services,
+  Effect,
+  Function as Fn,
+  Record as Rec,
+  pipe,
+} from "effect";
 
 import { ruleOptionsSchema } from "#/options/index.ts";
 
@@ -34,23 +41,28 @@ const collectingVisitor = (
       matches.join(rule, context);
       collectFile(node);
     },
-    "Program:exit": matches.finish,
+    "Program:exit": (): void => {
+      Effect.runSyncWith(Services.empty())(matches.finish);
+    },
     after: matches.drop,
   };
 };
 
-const visitorFor =
-  (matches: FileMatches, rule: CheckedRule): CreateOnceRule["createOnce"] =>
-  (context): VisitorWithHooks => {
-    if (isSwitchedOff()) {
-      warnSwitchedOff();
-      return {};
-    }
-    if (Arr.isReadonlyArrayNonEmpty(unsetEnvOf(rule.env ?? []))) {
-      return {};
-    }
-    return collectingVisitor(matches, rule, context);
-  };
+const visitorFor: (
+  matches: FileMatches,
+  rule: CheckedRule,
+  context: Context,
+) => Effect.Effect<VisitorWithHooks> = Effect.fn(function* visitorFor(matches, rule, context) {
+  if (yield* isSwitchedOff) {
+    yield* warnSwitchedOff;
+    return {};
+  }
+  const unset = yield* unsetEnvOf(rule.env ?? []);
+  if (Arr.isReadonlyArrayNonEmpty(unset)) {
+    return {};
+  }
+  return collectingVisitor(matches, rule, context);
+});
 
 /** @hime5 oxlint-plugin-decision.judging-rules.judging */
 interface Judging {
@@ -77,7 +89,7 @@ export const judgingRules = ({
           schema,
           messages: MESSAGES,
         },
-        createOnce: visitorFor(matches, rule),
+        createOnce: (context) => visitorFor(matches, rule, context).pipe(Effect.runSync),
       },
     ]),
     Rec.fromEntries,

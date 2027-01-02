@@ -1,15 +1,16 @@
-import { Array as Arr, Boolean as Bool, pipe } from "effect";
+import { Array as Arr, Boolean as Bool, Effect, pipe } from "effect";
 
 import { isTooLong } from "#/ask/index.ts";
 import type { Ask, NoAnswer } from "#/ask/index.ts";
-import type { startAsking } from "#/settle-asks/index.ts";
 
 import { verdictAsk } from "./asks.ts";
 import type { Match, ModelRef } from "./match.ts";
+import type { startAsking } from "./settle-asks/index.ts";
 
 export type Asking = ReturnType<typeof startAsking>;
 
-export type Settled = ReturnType<Asking["settle"]>[number][number];
+/** @hime5 oxlint-plugin-decision.judge-code.judge-matches.settled */
+export type Settled = Effect.Success<ReturnType<Asking["settle"]>>[number][number];
 
 /** @hime5 oxlint-plugin-decision.judge-matches.model-matches */
 export interface ModelMatches {
@@ -85,15 +86,15 @@ const outcomeOf = (
   return { kind: "passed", ...verdict };
 };
 
-export const judgeMatches = (
+export const judgeMatches: (
   asking: Asking,
   models: readonly ModelMatches[],
-): readonly Judged[] => {
+) => Effect.Effect<readonly Judged[]> = Effect.fn(function* judgeMatches(asking, models) {
   const asked = pipe(
     models,
     Arr.map(({ model, matches }) => ({ model, asks: pipe(matches, Arr.map(verdictAsk)) })),
   );
-  const settled = asking.settle(asked);
+  const settled = yield* asking.settle(asked);
   return pipe(
     Arr.zip(models, Arr.zip(asked, settled)),
     Arr.flatMap(([{ model, matches }, [{ asks }, answers]]) =>
@@ -108,4 +109,4 @@ export const judgeMatches = (
       ),
     ),
   );
-};
+});

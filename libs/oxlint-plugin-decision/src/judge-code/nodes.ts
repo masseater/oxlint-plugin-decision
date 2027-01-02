@@ -148,11 +148,8 @@ const nameText = (reporter: Context, name: SyntaxNode): string => {
   return textOf(reporter, name);
 };
 
-const nameIn = (node: SyntaxNode, reporter: Context): string | undefined =>
-  nameNodeOf(node).pipe(
-    Option.map((name) => nameText(reporter, name)),
-    Option.getOrUndefined,
-  );
+const nameIn = (node: SyntaxNode, reporter: Context): Option.Option<string> =>
+  nameNodeOf(node).pipe(Option.map((name) => nameText(reporter, name)));
 
 export const isSelected = (
   reporter: Context,
@@ -161,7 +158,8 @@ export const isSelected = (
 ): boolean =>
   Option.match(Option.fromUndefinedOr(select), {
     onNone: () => true,
-    onSome: (selects) => selects(node, { name: nameIn(node, reporter), context: reporter }),
+    onSome: (selects) =>
+      selects(node, { name: Option.getOrUndefined(nameIn(node, reporter)), context: reporter }),
   });
 
 export const snippetNodeFor = (node: SyntaxNode): SyntaxNode =>

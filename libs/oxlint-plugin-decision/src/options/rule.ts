@@ -1,9 +1,7 @@
 import type { Context, ESTree } from "@oxlint/plugins";
 import { Array as Arr, Option, Predicate, Record as Rec, Schema, pipe } from "effect";
 
-import { optionsError } from "#/options-error.ts";
-
-import { STRICT, checked } from "./checked.ts";
+import { STRICT, allowed, checked } from "./checked.ts";
 import { CutoffOffset } from "./cutoff.ts";
 import { ModelSpecSchema } from "./model-spec.ts";
 
@@ -77,8 +75,6 @@ const RuleLocationSchema = Schema.Struct({
   cutoffOffset: Schema.optionalKey(CutoffOffset),
 });
 
-const isSelect = (input: unknown): input is Select => Predicate.isFunction(input);
-
 /** @hime5 oxlint-plugin-decision.rule.rule */
 const RuleSchema = Schema.Struct({
   id: RuleId,
@@ -88,7 +84,11 @@ const RuleSchema = Schema.Struct({
   cutoffOffset: Schema.optionalKey(CutoffOffset),
   env: Schema.NonEmptyString.pipe(Schema.Array, Schema.optionalKey),
   message: Schema.optionalKey(Schema.NonEmptyString),
-  select: Schema.optionalKey(Schema.declare(isSelect, { expected: "a function" })),
+  select: Schema.optionalKey(
+    Schema.declare((input): input is Select => Predicate.isFunction(input), {
+      expected: "a function",
+    }),
+  ),
   location: Schema.optionalKey(RuleLocationSchema),
   model: Schema.optionalKey(ModelSpecSchema),
   context: Schema.optionalKey(RuleContextSchema),
@@ -118,6 +118,18 @@ const showsTheWholeFile = ({ target, context }: CheckedRule): boolean =>
 const looksOutsideTheFile = ({ target, context }: CheckedRule): boolean =>
   target === TargetSchema.enums.file && context.scope !== SOURCE_SCOPE.node;
 
+const complaintAbout = (rule: CheckedRule, isAllowed: boolean): Option.Option<string> => {
+  if (showsTheWholeFile(rule) && !isAllowed) {
+    return Option.some(
+      `rule "${rule.id}" shows the model the whole file, which needs letTheModelReadTheWholeFile: true`,
+    );
+  }
+  return Option.liftPredicate(
+    `rule "${rule.id}" asks about the whole file, which has nothing around it, so context.scope cannot be "${rule.context.scope}"`,
+    () => looksOutsideTheFile(rule),
+  );
+};
+
 const checkedRule = (written: DecisionRule): CheckedRule => {
   const id = pipe(
     Option.fromNullishOr(written),
@@ -129,17 +141,7 @@ const checkedRule = (written: DecisionRule): CheckedRule => {
     `rule "${id}"`,
   );
   const rule = { ...DEFAULTS, ...written };
-  if (showsTheWholeFile(rule) && !isAllowed) {
-    throw optionsError(
-      `rule "${rule.id}" shows the model the whole file, which needs letTheModelReadTheWholeFile: true`,
-    );
-  }
-  if (looksOutsideTheFile(rule)) {
-    throw optionsError(
-      `rule "${rule.id}" asks about the whole file, which has nothing around it, so context.scope cannot be "${rule.context.scope}"`,
-    );
-  }
-  return rule;
+  return allowed(rule, complaintAbout(rule, isAllowed));
 };
 
 const repeatedIdOf = (rules: readonly DecisionRule[]): Option.Option<string> =>
@@ -150,13 +152,19 @@ const repeatedIdOf = (rules: readonly DecisionRule[]): Option.Option<string> =>
   );
 
 export const checkedRules = (rules: readonly DecisionRule[]): readonly CheckedRule[] => {
-  if (Predicate.isNullish(rules) || !Arr.isReadonlyArrayNonEmpty(rules)) {
-    throw optionsError("rules must list at least one rule");
-  }
-  const all = pipe(rules, Arr.map(checkedRule));
-  const repeated = repeatedIdOf(all);
-  if (Option.isSome(repeated)) {
-    throw optionsError(`rule id "${repeated.value}" is used more than once`);
-  }
-  return all;
+  const written = allowed(
+    Option.getOrElse(Option.fromNullishOr(rules), (): readonly DecisionRule[] => []),
+    Option.liftPredicate(
+      "rules must list at least one rule",
+      () => Predicate.isNullish(rules) || Arr.isReadonlyArrayEmpty(rules),
+    ),
+  );
+  const all = pipe(written, Arr.map(checkedRule));
+  return allowed(
+    all,
+    pipe(
+      repeatedIdOf(all),
+      Option.map((id) => `rule id "${id}" is used more than once`),
+    ),
+  );
 };

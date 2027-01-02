@@ -19,17 +19,16 @@ const connect = Effect.fn(function* connect(cwd: string) {
   return Context.get(context, SqliteClient.SqliteClient);
 });
 
-export const replaceAnswers = (
-  cwd: string,
-  type: "noul" | "choice",
-  answer: object,
-): Effect.Effect<number> =>
-  Effect.gen(function* replace() {
+export const replaceAnswers = Effect.fn(
+  function* replaceAnswers(cwd: string, type: "noul" | "choice", answer: object) {
     const sql = yield* connect(cwd);
     const { length } =
       yield* sql`UPDATE answers SET answer = ${toJson(answer)} WHERE json_extract(answer, '$.type') = ${type} RETURNING key`;
     return length;
-  }).pipe(Effect.scoped, Effect.orDie);
+  },
+  Effect.scoped,
+  Effect.orDie,
+);
 
 export const refuseSharedMemory = Effect.fn(function* refuseSharedMemory(cwd: string) {
   const memory = `${savedAnswersIn(cwd).file}-shm`;
@@ -42,7 +41,8 @@ export const whileLocked = <Value, Failure, Needs>(
   cwd: string,
   work: Effect.Effect<Value, Failure, Needs>,
 ): Effect.Effect<Value, never, Needs> =>
-  Effect.gen(function* lock() {
-    const sql = yield* connect(cwd);
-    return yield* sql.withTransaction(work);
-  }).pipe(Effect.scoped, Effect.orDie);
+  connect(cwd).pipe(
+    Effect.flatMap((sql) => sql.withTransaction(work)),
+    Effect.scoped,
+    Effect.orDie,
+  );

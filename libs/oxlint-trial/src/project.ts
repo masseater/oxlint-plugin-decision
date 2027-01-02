@@ -1,5 +1,6 @@
 import { layer as nodeServices } from "@effect/platform-node/NodeServices";
 import type { NodeServices } from "@effect/platform-node/NodeServices";
+import { NODE_MODULES_DIRECTORY, PACKAGE_JSON_FILE } from "@r_masseater/glossary";
 import { toJson } from "@r_masseater/quinvaro";
 import {
   Array as Arr,
@@ -125,8 +126,8 @@ const onNode = <Value, Failure>(
     Effect.orDie,
   );
 
-export const writeFiles = (cwd: string, files: Files): Effect.Effect<void> =>
-  Effect.gen(function* write() {
+export const writeFiles = Effect.fn(
+  function* writeFiles(cwd: string, files: Files) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const built = path.join(import.meta.dirname, "../../oxlint-plugin-decision/dist/index.mjs");
@@ -136,44 +137,49 @@ export const writeFiles = (cwd: string, files: Files): Effect.Effect<void> =>
       yield* fs.makeDirectory(path.dirname(file), { recursive: true });
       yield* fs.writeFileString(file, install(text));
     }
-  }).pipe(onNode, Effect.scoped);
+  },
+  onNode,
+  Effect.scoped,
+);
 
-export const makeFolder = (files: Files): Effect.Effect<string, never, Scope.Scope> =>
-  Effect.gen(function* make() {
-    const fs = yield* FileSystem.FileSystem;
-    const created = yield* fs.makeTempDirectoryScoped({ prefix: "decision-" });
-    const cwd = yield* fs.realPath(created);
-    yield* writeFiles(cwd, files);
-    return cwd;
-  }).pipe(onNode);
+export const makeFolder = Effect.fn(function* makeFolder(files: Files) {
+  const fs = yield* FileSystem.FileSystem;
+  const created = yield* fs.makeTempDirectoryScoped({ prefix: "decision-" });
+  const cwd = yield* fs.realPath(created);
+  yield* writeFiles(cwd, files);
+  return cwd;
+}, onNode);
 
 const installPackage = Effect.fn(function* installPackage(cwd: string, workspace: string) {
   const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const source = path.join(import.meta.dirname, "../..", workspace);
-  const written = yield* fs.readFileString(path.join(source, "package.json"));
+  const written = yield* fs.readFileString(path.join(source, PACKAGE_JSON_FILE));
   const { name, type, publishConfig } = yield* decodeManifest(written);
-  const installed = path.join(cwd, "node_modules", name);
+  const installed = path.join(cwd, NODE_MODULES_DIRECTORY, name);
   yield* fs.makeDirectory(installed, { recursive: true });
   yield* fs.writeFileString(
-    path.join(installed, "package.json"),
+    path.join(installed, PACKAGE_JSON_FILE),
     toJson({ name, type, exports: publishConfig.exports }),
   );
   return { built: path.join(source, "dist"), dist: path.join(installed, "dist") };
 });
 
-export const installPreset = (cwd: string): Effect.Effect<void> =>
-  Effect.gen(function* install() {
+export const installPreset = Effect.fn(
+  function* installPreset(cwd: string) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const plugin = yield* installPackage(cwd, "oxlint-plugin-decision");
     yield* fs.symlink(plugin.built, plugin.dist);
     const preset = yield* installPackage(cwd, "oxlint-plugin-decision-preset");
     yield* fs.copy(preset.built, preset.dist);
-    const effect = path.join("node_modules", "effect");
+    const effect = path.join(NODE_MODULES_DIRECTORY, "effect");
     yield* fs.symlink(path.join(import.meta.dirname, "..", effect), path.join(cwd, effect));
-    yield* fs.writeFileString(path.join(cwd, ".gitignore"), "node_modules\n");
-  }).pipe(onNode, Effect.scoped);
+    yield* fs.writeFileString(path.join(cwd, ".gitignore"), `${NODE_MODULES_DIRECTORY}\n`);
+  },
+  onNode,
+  Effect.scoped,
+);
 
 export const makeProject = ({ files, ...use }: Project): ReturnType<typeof makeFolder> =>
   makeFolder({ ...pluginFiles(use), ...files });

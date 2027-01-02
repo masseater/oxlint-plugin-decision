@@ -26,14 +26,27 @@ const LINES = /^L(?<first>\d+)(?:-L(?<last>\d+))?$/u;
 /** @hime5 oxlint-trial.replies.ok */
 const OK = 200;
 
-/** @hime5 oxlint-trial.replies.one */
-const ONE = 1;
+/** @hime5 oxlint-trial.replies.the-taken */
+const THE_TAKEN = 1;
 
-export const yes = (): unknown => ({ type: "noul", noul: 0.95 });
+/** @hime5 oxlint-trial.replies.noul-reply */
+interface NoulReply {
+  readonly type: "noul";
+  readonly noul: number;
+}
 
-export const no = (): unknown => ({ type: "noul", noul: 0.05 });
+/** @hime5 oxlint-trial.replies.choice-reply */
+interface ChoiceReply {
+  readonly type: "choice";
+  readonly choice: string;
+  readonly probabilities: Readonly<Record<string, number>>;
+}
 
-export const yesIf = (holds: boolean): unknown => Bool.match(holds, { onTrue: yes, onFalse: no });
+export const yes = (): NoulReply => ({ type: "noul", noul: 0.95 });
+
+export const no = (): NoulReply => ({ type: "noul", noul: 0.05 });
+
+export const yesIf = (holds: boolean): NoulReply => Bool.match(holds, { onTrue: yes, onFalse: no });
 
 /** @hime5 oxlint-trial.replies.chosen */
 interface Chosen {
@@ -41,7 +54,7 @@ interface Chosen {
   readonly probability: number;
 }
 
-export const choose = ({ choice, probability }: Chosen): unknown => ({
+export const choose = ({ choice, probability }: Chosen): ChoiceReply => ({
   type: "choice",
   choice,
   probabilities: { [choice]: probability },
@@ -111,7 +124,7 @@ export const inTurn = (repliers: readonly Replier[], afterwards: Replier): Effec
     Effect.map(
       (left): Replier =>
         (received) =>
-          Ref.modify(left, (all) => [Arr.head(all), Arr.drop(all, ONE)] as const).pipe(
+          Ref.modify(left, (all) => [Arr.head(all), Arr.drop(all, THE_TAKEN)] as const).pipe(
             Effect.map(Option.getOrElse(() => afterwards)),
             Effect.flatMap((reply) => reply(received)),
           ),

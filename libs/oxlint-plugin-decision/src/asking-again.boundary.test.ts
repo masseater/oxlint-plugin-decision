@@ -65,11 +65,11 @@ const afterADrop = Effect.fn(function* test({ drops }: (typeof DROPS)[number]) {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.asking-again.one */
-const ONE = 1;
+/** @hime5 oxlint-plugin-decision.test.asking-again.next-time */
+const NEXT_TIME = 1;
 
 const waitsBetween = (times: readonly number[]): readonly number[] =>
-  Arr.zipWith(times, Arr.drop(times, ONE), (before, after) => after - before);
+  Arr.zipWith(times, Arr.drop(times, NEXT_TIME), (before, after) => after - before);
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.two-seconds */
 const TWO_SECONDS = 2000;
@@ -125,13 +125,13 @@ const withoutAnAnswer = Effect.fn(function* test() {
   );
 });
 
-/** @hime5 oxlint-plugin-decision.test.asking-again.one-second */
-const ONE_SECOND = 1000;
+/** @hime5 oxlint-plugin-decision.test.asking-again.reset-in-ms */
+const RESET_IN_MS = 1000;
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.named-waits */
 const NAMED_WAITS = [
   { header: "retry-after", valueAt: (): string => "1" },
-  { header: "x-ratelimit-reset", valueAt: (now: number): string => String(now + ONE_SECOND) },
+  { header: "x-ratelimit-reset", valueAt: (now: number): string => String(now + RESET_IN_MS) },
 ] as const;
 
 const afterTheWait = Effect.fn(function* test({ header, valueAt }: (typeof NAMED_WAITS)[number]) {
@@ -145,7 +145,7 @@ const afterTheWait = Effect.fn(function* test({ header, valueAt }: (typeof NAMED
   const { times, seen } = yield* lintOneCall({ reply, timeoutMs: 20_000 });
   deepStrictEqual(seen, { findings: 1, requests: 2 });
   const waited = Num.sumAll(waitsBetween(times));
-  assertTrue(waited >= ONE_SECOND, `${String(waited)} ms`);
+  assertTrue(waited >= RESET_IN_MS, `${String(waited)} ms`);
 });
 
 /** @hime5 oxlint-plugin-decision.test.asking-again.final */

@@ -1,4 +1,4 @@
-import { Result } from "effect";
+import { Option, Result } from "effect";
 import type { Schema } from "effect";
 
 import { optionsError } from "#/options-error.ts";
@@ -11,3 +11,9 @@ export const checked = <Value>(
   what: string,
 ): Value =>
   Result.getOrThrowWith(decoded, ({ message }) => optionsError(`invalid ${what}: ${message}`));
+
+export const allowed = <Value>(value: Value, complaint: Option.Option<string>): Value =>
+  Option.match(complaint, {
+    onNone: () => value,
+    onSome: (message) => Result.getOrThrowWith(Result.fail(message), optionsError),
+  });

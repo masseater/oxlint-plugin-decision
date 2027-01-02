@@ -158,8 +158,8 @@ const collectTraces = Effect.gen(function* collectTraces() {
   return { traces: Ref.get(received), route: HttpRouter.add("POST", "/v1/traces", collect) };
 });
 
-export const fakeProvider = (reply: Replier): Effect.Effect<FakeProvider, never, Scope.Scope> =>
-  Effect.gen(function* start() {
+export const fakeProvider: (reply: Replier) => Effect.Effect<FakeProvider, never, Scope.Scope> =
+  Effect.fn(function* fakeProvider(reply) {
     const received = yield* Ref.make<readonly Received[]>([]);
     const handler = receive.pipe(
       Effect.tap((one) => Ref.update(received, (all) => [...all, one])),
@@ -179,4 +179,4 @@ export const fakeProvider = (reply: Replier): Effect.Effect<FakeProvider, never,
     const requests = Ref.get(received);
     const asked = requests.pipe(Effect.map(Arr.flatMap((one) => one.asked)));
     return { env: envFor(url), requests, asked, traces, forget: Ref.set(received, []) };
-  }).pipe(Effect.orDie);
+  }, Effect.orDie);

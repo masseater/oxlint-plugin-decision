@@ -10,11 +10,11 @@ type DecisionRule = Parameters<typeof checkedRules>[0][number];
 /** @hime5 oxlint-plugin-decision.test.resolved-options.runs */
 const RUNS = 400;
 
-/** @hime5 oxlint-plugin-decision.test.resolved-options.one */
-const ONE = 1;
+/** @hime5 oxlint-plugin-decision.test.resolved-options.least-count */
+const LEAST_COUNT = 1;
 
-/** @hime5 oxlint-plugin-decision.test.resolved-options.none */
-const NONE = 0;
+/** @hime5 oxlint-plugin-decision.test.resolved-options.no-ids */
+const NO_IDS = 0;
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.mostly */
 const MOSTLY = 12;
@@ -22,8 +22,11 @@ const MOSTLY = 12;
 /** @hime5 oxlint-plugin-decision.test.resolved-options.default-models */
 const DEFAULT_MODELS: readonly string[] = ["cloudflare/@cf/cloudflare/clef-flash"];
 
+/** @hime5 oxlint-plugin-decision.test.resolved-options.replayed-seed */
+const REPLAYED_SEED = 1;
+
 /** @hime5 oxlint-plugin-decision.test.resolved-options.fixed-seeds */
-const FIXED_SEEDS: readonly number[] = [ONE];
+const FIXED_SEEDS: readonly number[] = [REPLAYED_SEED];
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.most-rules */
 const MOST_RULES = 3;
@@ -140,7 +143,7 @@ const onceEach = (names: readonly string[]): readonly string[] => [...new Set(na
 
 const isRefused = (plan: Plan): boolean => {
   const ids = idsOf(plan.rules);
-  return ids.length === NONE || onceEach(ids).length < ids.length || listsOtherModel(plan);
+  return ids.length === NO_IDS || onceEach(ids).length < ids.length || listsOtherModel(plan);
 };
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.states */
@@ -191,7 +194,7 @@ const statesIn = (plan: Plan): readonly string[] => {
         rules,
         Arr.some(({ model = shared }) => onceEach(model).length < model.length),
       ),
-    [STATES.noRules]: ids.length === NONE,
+    [STATES.noRules]: ids.length === NO_IDS,
     [STATES.repeatedId]: onceEach(ids).length < ids.length,
     [STATES.otherModel]: listsOtherModel(plan),
   };
@@ -209,7 +212,7 @@ const MODELS = {
 } as const;
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.coded */
-const CODED: Written = { timeoutMs: ONE, model: [MODELS.first] };
+const CODED: Written = { timeoutMs: LEAST_COUNT, model: [MODELS.first] };
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.reaching */
 const REACHING: Readonly<Record<keyof typeof STATES, Plan>> = {
@@ -241,14 +244,14 @@ const valueAt = (observations: readonly Observation[], checkpoint: string): unkn
 /** @hime5 oxlint-plugin-decision.test.resolved-options.model-arbitrary */
 const modelArbitrary = oneof(
   { weight: MOSTLY, arbitrary: constantFrom(...DECISION_MODELS) },
-  { weight: ONE, arbitrary: constantFrom(...OTHER_MODELS) },
+  { weight: LEAST_COUNT, arbitrary: constantFrom(...OTHER_MODELS) },
 );
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.models-arbitrary */
-const modelsArbitrary = array(modelArbitrary, { minLength: ONE, maxLength: MOST_MODELS });
+const modelsArbitrary = array(modelArbitrary, { minLength: LEAST_COUNT, maxLength: MOST_MODELS });
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.count-arbitrary */
-const countArbitrary = integer({ min: ONE, max: MOST_MS });
+const countArbitrary = integer({ min: LEAST_COUNT, max: MOST_MS });
 
 /** @hime5 oxlint-plugin-decision.test.resolved-options.written-arbitrary */
 const writtenArbitrary = record(

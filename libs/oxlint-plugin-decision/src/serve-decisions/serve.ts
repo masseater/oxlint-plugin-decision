@@ -6,7 +6,11 @@ import { Troubles } from "#/troubles.ts";
 import { workerServices } from "./services.ts";
 import { settleJobs } from "./settle-jobs.ts";
 
-export const serveDecisions = (): void => {
+/**
+ * @hime5 oxlint-plugin-decision.serve.serve-decisions
+ * @internal
+ */
+export const serveDecisions = Effect.suspend(() => {
   const runtime = ManagedRuntime.make(workerServices);
   const close = Effect.gen(function* close() {
     const services = yield* runtime.contextEffect;
@@ -14,5 +18,5 @@ export const serveDecisions = (): void => {
     yield* runtime.disposeEffect;
     return yield* take;
   });
-  serveCalls({ settle: (call) => runtime.runPromise(settleJobs(call)), close });
-};
+  return serveCalls({ settle: (call) => runtime.runPromise(settleJobs(call)), close });
+});

@@ -30,17 +30,22 @@
     "skills"
   ],
   "type": "module",
-  "sideEffects": false,
+  "sideEffects": [
+    "./dist/worker.mjs",
+    "./src/worker.ts"
+  ],
   "imports": {
     "#/*": "./src/*"
   },
   "exports": {
     ".": "./src/index.ts",
+    "./worker": "./src/worker.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
     "exports": {
       ".": "./dist/index.mjs",
+      "./worker": "./dist/worker.mjs",
       "./package.json": "./package.json"
     },
     "access": "public",

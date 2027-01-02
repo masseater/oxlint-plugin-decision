@@ -19,14 +19,14 @@ type Replier = ReturnType<typeof answering>;
 /** @hime5 oxlint-plugin-decision.test.kept-answers.setup */
 const SETUP = { timeoutMs: 60_000, rules: [LOG_RULE] };
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.two */
-const TWO = "log(1);\nlog(2);\n";
+/** @hime5 oxlint-plugin-decision.test.kept-answers.two-logs */
+const TWO_LOGS = "log(1);\nlog(2);\n";
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.three */
-const THREE = `${TWO}log(3);\n`;
+/** @hime5 oxlint-plugin-decision.test.kept-answers.three-logs */
+const THREE_LOGS = `${TWO_LOGS}log(3);\n`;
 
-/** @hime5 oxlint-plugin-decision.test.kept-answers.four */
-const FOUR = `${THREE}log(4);\n`;
+/** @hime5 oxlint-plugin-decision.test.kept-answers.four-logs */
+const FOUR_LOGS = `${THREE_LOGS}log(4);\n`;
 
 const findsLogs = answering(({ snippet }) => yesIf(Str.startsWith("log(")(snippet)));
 
@@ -46,9 +46,9 @@ const keptProject = Effect.fn(function* keptProject(
 });
 
 const movedCalls = Effect.fn(function* test() {
-  const { cwd, lintProject } = yield* keptProject({ "a.js": FOUR });
+  const { cwd, lintProject } = yield* keptProject({ "a.js": FOUR_LOGS });
   const first = yield* lintProject;
-  yield* writeFiles(cwd, { "a.js": `log(0);\n${FOUR}`, "b.js": THREE });
+  yield* writeFiles(cwd, { "a.js": `log(0);\n${FOUR_LOGS}`, "b.js": THREE_LOGS });
   const second = yield* lintProject;
   deepStrictEqual(
     { first: first.seen, second: second.seen },
@@ -79,7 +79,7 @@ const repeatedCalls = Effect.fn(function* test() {
 
 const parallelRuns = Effect.fn(function* test() {
   const { asked, lintProject } = yield* keptProject(
-    { "a.js": TWO, "b.js": THREE, "c.js": FOUR },
+    { "a.js": TWO_LOGS, "b.js": THREE_LOGS, "c.js": FOUR_LOGS },
     (received) => Effect.delay(findsLogs(received), "300 millis"),
   );
   const runs = yield* Effect.all([lintProject, lintProject, lintProject, lintProject], {
@@ -150,7 +150,7 @@ const NOT_SAVED = "answers are not saved";
 const SAVED = savedAnswersIn(".");
 
 const withoutFolder = Effect.fn(function* test() {
-  const files = { "a.js": TWO, "b.js": FOUR, [SAVED.folder]: "a file, not a folder" };
+  const files = { "a.js": TWO_LOGS, "b.js": FOUR_LOGS, [SAVED.folder]: "a file, not a folder" };
   const { lintProject } = yield* keptProject(files);
   const { run, seen } = yield* lintProject;
   deepStrictEqual(seen, { findings: 6, asked: 4 }, outputOf(run));
@@ -158,7 +158,7 @@ const withoutFolder = Effect.fn(function* test() {
 });
 
 const repaired = Effect.fn(function* test() {
-  const files = { "a.js": TWO, "b.js": FOUR, [SAVED.file]: "not a database" };
+  const files = { "a.js": TWO_LOGS, "b.js": FOUR_LOGS, [SAVED.file]: "not a database" };
   const { lintProject } = yield* keptProject(files);
   const first = yield* lintProject;
   const second = yield* lintProject;
@@ -171,8 +171,8 @@ const repaired = Effect.fn(function* test() {
 
 const beyondRepair = Effect.fn(function* test() {
   const files = {
-    "a.js": TWO,
-    "b.js": FOUR,
+    "a.js": TWO_LOGS,
+    "b.js": FOUR_LOGS,
     [SAVED.file]: "not a database",
     [`${SAVED.folder}/repair.lock/file`]: "a folder, not a lock",
   };
@@ -197,7 +197,7 @@ const nextToAnother = Effect.fn(function* test() {
   const fs = yield* FileSystem.FileSystem;
   const another = `${SAVED.folder}/answers.db`;
   const written = "the answers of another version";
-  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO, [another]: written });
+  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO_LOGS, [another]: written });
   const first = yield* lintProject;
   const second = yield* lintProject;
   const left = yield* fs.readFileString(`${cwd}/${another}`);
@@ -209,7 +209,7 @@ const nextToAnother = Effect.fn(function* test() {
 });
 
 const laidOutAnew = Effect.fn(function* test() {
-  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO });
+  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO_LOGS });
   yield* lintProject;
   yield* damagePages(cwd);
   const second = yield* lintProject;
@@ -226,7 +226,7 @@ const TWICE = { findings: 2, asked: 4 };
 
 const keptWithoutMemory = Effect.fn(function* test() {
   const fs = yield* FileSystem.FileSystem;
-  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO });
+  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO_LOGS });
   yield* lintProject;
   const memory = yield* refuseSharedMemory(cwd);
   const refused = yield* lintProject;
@@ -238,7 +238,7 @@ const keptWithoutMemory = Effect.fn(function* test() {
 
 const usableAgain = Effect.fn(function* test() {
   const fs = yield* FileSystem.FileSystem;
-  const files = { "a.js": TWO, [SAVED.folder]: "a file, not a folder" };
+  const files = { "a.js": TWO_LOGS, [SAVED.folder]: "a file, not a folder" };
   const { cwd, lintProject } = yield* keptProject(files);
   yield* lintProject;
   yield* fs.remove(savedAnswersIn(cwd).folder);
@@ -248,9 +248,9 @@ const usableAgain = Effect.fn(function* test() {
 });
 
 const lockedDatabase = Effect.fn(function* test() {
-  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO });
+  const { cwd, lintProject } = yield* keptProject({ "a.js": TWO_LOGS });
   yield* lintProject;
-  yield* writeFiles(cwd, { "a.js": THREE });
+  yield* writeFiles(cwd, { "a.js": THREE_LOGS });
   const { run, seen } = yield* whileLocked(cwd, lintProject);
   deepStrictEqual(seen, { findings: 3, asked: 3 }, outputOf(run));
   assertInclude(run.stderr, NOT_SAVED);

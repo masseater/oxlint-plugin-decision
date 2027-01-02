@@ -3,7 +3,6 @@ import { Context, Effect, Layer } from "effect";
 import { SqlClient } from "effect/sql";
 
 import type { KeyedAsk } from "#/ask/index.ts";
-import { runOrElse } from "#/run-or-else.ts";
 
 import { databaseIn, savedFor } from "./database.ts";
 import type { SavedAnswers } from "./database.ts";
@@ -22,8 +21,9 @@ const read = Effect.fnUntraced(function* read(cwd: string, asks: readonly KeyedA
   return yield* savedFor(sql, asks);
 });
 
-export const readSaved = (cwd: string, asks: readonly KeyedAsk[]): SavedAnswers =>
+export const readSaved = (cwd: string, asks: readonly KeyedAsk[]): Effect.Effect<SavedAnswers> =>
   read(cwd, asks).pipe(
     Effect.scoped,
-    runOrElse(() => ({})),
+    Effect.tapError(Effect.logDebug),
+    Effect.catchCause(() => Effect.succeed<SavedAnswers>({})),
   );

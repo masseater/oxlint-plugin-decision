@@ -1,5 +1,5 @@
 import type { Context } from "@oxlint/plugins";
-import { MutableRef, Option, String as Str } from "effect";
+import { Effect, MutableRef, Option, String as Str } from "effect";
 
 import { judgeFile } from "./judge-file.ts";
 import type { ActiveRule, CollectedFile } from "./judge-file.ts";
@@ -25,7 +25,7 @@ const CLOSED: FileState = { kind: "closed" };
 interface FileMatches {
   readonly join: (rule: CheckedRule, reporter: Context) => void;
   readonly collect: (rule: CheckedRule, node: SyntaxNode) => void;
-  readonly finish: () => void;
+  readonly finish: Effect.Effect<void>;
   readonly drop: () => void;
 }
 
@@ -80,12 +80,13 @@ export const fileMatches = (
         file.matches.push(...Option.toArray(found));
       }
     },
-    finish: (): void => {
+    finish: Effect.suspend(() => {
       const file = MutableRef.getAndSet(state, CLOSED);
       if (file.kind === "open") {
-        judgeFile(file);
+        return judgeFile(file);
       }
-    },
+      return Effect.void;
+    }),
     drop: (): void => {
       MutableRef.set(state, CLOSED);
     },
