@@ -67,7 +67,7 @@ export default defineConfig({
   ignorePatterns: ["decision-plugin.mjs", "oxlint.config.ts"],
   rules: {
     "team/no-pii-in-logs": "error",
-    "team/name-matches-behavior": "warn",
+    "team/name-matches-behavior": "error",
   },
 });
 ```

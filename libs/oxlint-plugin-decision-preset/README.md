@@ -35,7 +35,7 @@ export default defineConfig({
   jsPlugins: ["@r_masseater/oxlint-plugin-decision-preset/plugin"],
   rules: {
     "decision-preset/exclusive-status": "error",
-    "decision-preset/unnecessary-use-effect": "warn",
+    "decision-preset/unnecessary-use-effect": "error",
   },
 });
 ```

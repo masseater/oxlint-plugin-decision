@@ -23,7 +23,7 @@ const SOLUTION = {
   jsPlugins: [`${PACKAGE_NAME}/plugin`],
   rules: {
     "decision-preset/exclusive-status": "error",
-    "decision-preset/unnecessary-use-effect": "warn",
+    "decision-preset/unnecessary-use-effect": "error",
   },
 } as const;
 
@@ -38,7 +38,7 @@ const MISTAKES = [
     name: "the decision prefix",
     config: {
       ...SOLUTION,
-      rules: { "decision/exclusive-status": "error", "decision/unnecessary-use-effect": "warn" },
+      rules: { "decision/exclusive-status": "error", "decision/unnecessary-use-effect": "error" },
     },
     refusal: "Plugin 'decision' not found",
   },
@@ -97,7 +97,7 @@ const reportsBoth = Effect.fn(function* test() {
     findingLines(run),
     [
       `a.tsx:3:3: [exclusive-status] ${model} answered yes (0.95 >= 0.90): 状態は排他的なstatusを持つ判別共用体で表し、booleanフラグの組を使わない。 [Error/decision-preset(exclusive-status)]`,
-      `a.tsx:4:3: [unnecessary-use-effect] ${model} answered yes (0.95 >= 0.90): useEffectは外部システムとの同期にだけ使い、値の導出・状態の調整・イベント起因の処理は、レンダリング中かイベントハンドラーで行う。 [Warning/decision-preset(unnecessary-use-effect)]`,
+      `a.tsx:4:3: [unnecessary-use-effect] ${model} answered yes (0.95 >= 0.90): useEffectは外部システムとの同期にだけ使い、値の導出・状態の調整・イベント起因の処理は、レンダリング中かイベントハンドラーで行う。 [Error/decision-preset(unnecessary-use-effect)]`,
     ],
     outputOf(run),
   );

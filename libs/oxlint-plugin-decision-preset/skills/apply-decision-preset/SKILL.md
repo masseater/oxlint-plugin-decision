@@ -24,7 +24,7 @@ export default defineConfig({
   jsPlugins: ["@r_masseater/oxlint-plugin-decision-preset/plugin"],
   rules: {
     "decision-preset/exclusive-status": "error",
-    "decision-preset/unnecessary-use-effect": "warn",
+    "decision-preset/unnecessary-use-effect": "error",
   },
 });
 ```
@@ -96,7 +96,7 @@ The preset has no credentials of its own. Without the variables of the model the
 
 ### MEDIUM: Expecting reports in CI
 
-When the `CI` environment variable is set, the plugin warns `CI is set, so no decision model is asked` and every rule passes. Turn the rules on in CI with the setting under the name of the plugin, and give the job the credentials.
+When the `CI` environment variable is set, the plugin asks no model, prints nothing about it, and every rule passes. Turn the rules on in CI with the setting under the name of the plugin, and give the job the credentials.
 
 ```ts
 export default defineConfig({

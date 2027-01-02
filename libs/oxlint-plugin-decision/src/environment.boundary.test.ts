@@ -21,10 +21,6 @@ const FILES = { "a.js": "log(1);\nlog(2);\n" };
 /** @hime5 oxlint-plugin-decision.test.environment.places */
 const PLACES = ["a.js:1:1", "a.js:2:1"];
 
-/** @hime5 oxlint-plugin-decision.test.environment.off-in-ci */
-const OFF_IN_CI =
-  'oxlint-plugin-decision: CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.\n';
-
 const lintWith = Effect.fn(function* lintWith(
   variables: Readonly<Record<string, string>>,
   setup: object = {},
@@ -53,7 +49,7 @@ const inCi = Effect.fn(function* test(value: string) {
   const { run, requests } = yield* lintWith({ CI: value });
   deepStrictEqual(
     { exit: run.exit, requests, stderr: run.stderr },
-    { exit: "passed", requests: 0, stderr: OFF_IN_CI },
+    { exit: "passed", requests: 0, stderr: "" },
   );
 });
 

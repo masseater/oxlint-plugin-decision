@@ -150,7 +150,7 @@ A rule's own `model` field overrides the plugin's, and an array of models asks e
 
 ### Make the rules run in CI
 
-When the `CI` variable is set to anything but `0`, `false`, `off` or `no`, the default `ci: "off"` asks no model, warns `CI is set, so no decision model is asked`, and lets the run pass. Choose:
+When the `CI` variable is set to anything but `0`, `false`, `off` or `no`, the default `ci: "off"` asks no model, prints nothing about it, and lets the run pass. Choose:
 
 - `ci: "fail"`: ask in CI, and fail the run when credentials are missing or a question gets no answer. The questions without an answer are a diagnostic of their own with the reason, next to the findings of the other questions. The reason is on stderr too, because a disable comment or `--quiet` can hide the diagnostic. A provider answer that says the credit or budget is spent (HTTP 402, 403 or 429) only warns.
 - `ci: "skip"`: ask in CI, but only warn about missing credentials and failed requests, as outside CI.
@@ -213,7 +213,7 @@ Without the variables, the plugin warns `<VARIABLE> is not set, skipping <provid
 ## Completion
 
 1. Run `vp exec oxlint -c oxlint.config.ts <a file that breaks the rule> <a file that follows it>` with the credentials set. The first file gets a `<plugin name>(<rule id>)` diagnostic and the second gets none.
-2. Run the same command with `CI=1`. With `ci: "fail"` or `"skip"` the diagnostic still appears; stderr does not say `CI is set, so no decision model is asked`.
+2. Run the same command with `CI=1`. With `ci: "fail"` or `"skip"` the diagnostic still appears; without it the run passes and prints nothing.
 3. Answers are cached in the folder `node_modules/.cache/oxlint-plugin-decision` under the directory Oxlint runs in, or under the workspace folder in an editor. A second run sends no request for unchanged code, question, context and model.
 
 When a rule reports the wrong code or nothing, read <skill:@r_masseater/oxlint-plugin-decision#tune-decision-rules>.

@@ -121,11 +121,7 @@ const reportFile = Effect.fn(function* reportFile(collected: CollectedFile, poli
 
 export const judgeFile = Effect.fn(function* judgeFile(file: CollectedFile) {
   const policy = yield* policyFor(file.options.ci);
-  if (policy === CI_BEHAVIOR.off) {
-    return yield* warnOnce(
-      "ci-off",
-      'CI is set, so no decision model is asked. Set ci to "fail" or "skip" to run the rules in CI.',
-    );
+  if (policy !== CI_BEHAVIOR.off) {
+    yield* reportFile(file, policy);
   }
-  return yield* reportFile(file, policy);
 });

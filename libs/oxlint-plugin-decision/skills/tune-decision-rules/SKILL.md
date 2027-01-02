@@ -61,7 +61,7 @@ Find the cause in this order:
 
 1. The rule is not turned on as `"<plugin name>/<rule id>"` in `oxlint.config.ts`.
 2. stderr says `OXLINT_PLUGIN_DECISION is off`: unset that variable. Or it says `<VARIABLE> is not set, skipping <provider> models`: the credentials are missing.
-3. stderr says `CI is set, so no decision model is asked`: `CI` is set and `ci` is `"off"` (the default). Set `ci: "fail"` or `"skip"`.
+3. `CI` is set and `ci` is `"off"` (the default). stderr says nothing about it. Set `ci: "fail"` or `"skip"`.
 4. A variable that the rule names in `env` is unset or empty. stderr says nothing about it.
 5. No node matched: `select` returned `false`, `context: { scope: "comment" }` skips matches without a comment above them, or the code is not of the target's node types (`new X()` is not a `call`).
 
